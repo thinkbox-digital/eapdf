@@ -1,0 +1,93 @@
+diff --git a/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/font/PDCIDFont.java b/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/font/PDCIDFont.java
+--- a/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/font/PDCIDFont.java
++++ b/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/font/PDCIDFont.java
+@@ -50,6 +50,8 @@
+     protected final PDType0Font parent;
+ 
+     private final Map<Integer, Float> widths = new HashMap<>();
++    // Store horizontal ranges without expanding them into individual CIDs.
++    private final List<WidthRange> widthRanges = new ArrayList<>();
+     private float defaultWidth;
+     private float averageWidth;
+ 
+@@ -134,9 +136,9 @@
+                     int startRange = firstCode.intValue();
+                     int endRange = secondCode.intValue();
+                     float width = rangeWidth.floatValue();
+-                    for (int i = startRange; i <= endRange; i++)
++                    if (endRange >= startRange)
+                     {
+-                        widths.put(i, width);
++                        widthRanges.add(new WidthRange(startRange, endRange, width));
+                     }
+                 }
+             }
+@@ -276,7 +278,9 @@
+         Float width = widths.get(cid);
+         if (width == null)
+         {
+-            width = getDefaultWidth();
++            WidthRange range = widthRanges.stream()
++                    .filter(candidate -> candidate.rangeMatches(cid)).findFirst().orElse(null);
++            width = range == null ? getDefaultWidth() : range.width;
+         }
+         return width;
+     }
+@@ -284,7 +288,8 @@
+     @Override
+     public boolean hasExplicitWidth(int code) throws IOException
+     {
+-        return widths.get(codeToCID(code)) != null;
++        int cid = codeToCID(code);
++        return widths.containsKey(cid) || widthRanges.stream().anyMatch(range -> range.rangeMatches(cid));
+     }
+ 
+     @Override
+@@ -352,7 +357,7 @@
+         if (Float.compare(averageWidth, 0) == 0)
+         {
+             float totalWidths = 0.0f;
+-            int characterCount = 0;
++            long characterCount = 0;
+             if (!widths.isEmpty())
+             {
+                 for (Float width : widths.values())
+@@ -364,6 +369,15 @@
+                     }
+                 }
+             }
++            for (WidthRange range : widthRanges)
++            {
++                if (range.width > 0)
++                {
++                    long count = range.rangeEnd - range.rangeStart + 1;
++                    totalWidths += count * range.width;
++                    characterCount += count;
++                }
++            }
+             if (characterCount != 0)
+             {
+                 averageWidth = totalWidths / characterCount;
+@@ -472,4 +486,22 @@
+             return verticalDisplacment;
+         }
+     }
++    private static class WidthRange
++    {
++        final int rangeStart;
++        final int rangeEnd;
++        final float width;
++
++        WidthRange(int start, int end, float width)
++        {
++            rangeStart = start;
++            rangeEnd = end;
++            this.width = width;
++        }
++
++        boolean rangeMatches(int cid)
++        {
++            return cid >= rangeStart && cid <= rangeEnd;
++        }
++    }
+ }

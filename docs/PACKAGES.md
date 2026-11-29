@@ -21,7 +21,7 @@ EA-PDF resolves these builds from the checked-in Maven repository.
 | Library | Version | Why it is patched |
 | --- | --- | --- |
 | Apache FontBox | `3.0.8-eapdf.1` | Handles malformed or overlapping character-map ranges and limits nested Type 1 and Type 2 glyph subroutines when reading embedded fonts. [Recipe and hashes](../third_party/fontbox/lock.json) |
-| Apache PDFBox | `3.0.8-eapdf.1` | Lets the Desktop Viewer reuse the document’s cross-reference index when reading compressed objects, avoiding repeated index construction. [PDFBOX-6268](https://issues.apache.org/jira/browse/PDFBOX-6268) · [Recipe and hashes](../third_party/pdfbox/lock.json) |
+| Apache PDFBox | `3.0.8-eapdf.2` | Reuses the cross-reference index for compressed objects and stores CID font width ranges without expanding them into individual entries. [PDFBOX-6268](https://issues.apache.org/jira/browse/PDFBOX-6268) · [PDFBOX-6319](https://issues.apache.org/jira/browse/PDFBOX-6319) · [Recipe and hashes](../third_party/pdfbox/lock.json) |
 | java-libpst | `0.9.3-eapdf.1` | Bounds PST decoding, checks for cancellation, and reports a limit failure so the Creator can stop the conversion and flag the incomplete source. [Recipe and hashes](../third_party/java-libpst/lock.json) |
 
 The Validator also bundles local veraPDF source overrides for `core`, `parser`,

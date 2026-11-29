@@ -96,6 +96,7 @@ public final class ReleaseReaderSmoke extends Application {
         await(() -> field("opening") == null && !Boolean.TRUE.equals(field("busy")),
                 "canceled opening cleanup");
         check(fx(this::current) == null, "Canceled PDF never became the active document");
+        checkRenderFailureRecovery();
         checkMetadataDecoding();
         checkOrientationAndAssociatedFiles();
         runAttachmentImageChecks();
@@ -216,6 +217,58 @@ public final class ReleaseReaderSmoke extends Application {
             }
         } finally {
             Files.deleteIfExists(pdf);
+        }
+    }
+
+    static void checkRenderFailureRecovery() throws Exception {
+        try (var geometry = new PDDocument()) {
+            geometry.addPage(new PDPage(PDRectangle.LETTER));
+            geometry.addPage(new PDPage(PDRectangle.LETTER));
+            var messages = new ArrayList<String>();
+            java.util.function.Function<Boolean, com.dlsc.pdfviewfx.PDFView.Document> renderer =
+                    fail -> new com.dlsc.pdfviewfx.PDFView.Document() {
+                        @Override public BufferedImage renderPage(int page, float scale) {
+                            if (fail && page == 0) throw new OutOfMemoryError("Simulated render failure");
+                            return new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+                        }
+                        @Override public int getNumberOfPages() { return 2; }
+                        @Override public boolean isLandscape(int page) { return false; }
+                        @Override public java.awt.print.Pageable getPageable() { return null; }
+                        @Override public void close() {}
+                    };
+            var reader = fx(() -> {
+                var viewport = new ContinuousReader(page -> {}, (page, point) -> {}, messages::add);
+                viewport.resize(500, 500);
+                viewport.setDocument(geometry, renderer.apply(true), 0);
+                viewport.layout();
+                return viewport;
+            });
+            await(() -> messages.equals(List.of("Insufficient memory to render this page.")),
+                    "render failure completion");
+            fx(() -> {
+                reader.goToPage(1);
+                reader.layout();
+                return null;
+            });
+            await(() -> reader.lookupAll(".image-view").stream()
+                    .anyMatch(node -> node instanceof ImageView image && image.getImage() != null),
+                    "successful rendering after a failed page");
+            fx(() -> {
+                messages.clear();
+                reader.setDocument(geometry, renderer.apply(true), 0);
+                reader.layout();
+                reader.setDocument(geometry, renderer.apply(false), 1);
+                reader.layout();
+                return null;
+            });
+            await(() -> reader.lookupAll(".image-view").stream()
+                    .anyMatch(node -> node instanceof ImageView image && image.getImage() != null),
+                    "successful rendering after replacing a document with an active render");
+            fx(() -> {
+                check(messages.isEmpty(), "A canceled render must not report a stale failure");
+                reader.clear();
+                return null;
+            });
         }
     }
 

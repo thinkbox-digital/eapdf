@@ -50,7 +50,7 @@ Generated from resolved Maven POMs and installed Python distribution metadata. R
 | Creator | org.apache.logging.log4j:log4j-api | 2.26.1 | Apache-2.0 |
 | Creator | org.apache.pdfbox:fontbox | 3.0.8-eapdf.1 | Apache-2.0 |
 | Creator | org.apache.pdfbox:pdfbox-io | 3.0.8 | Apache-2.0 |
-| Creator | org.apache.pdfbox:pdfbox | 3.0.8 | Apache-2.0 |
+| Creator | org.apache.pdfbox:pdfbox | 3.0.8-eapdf.2 | Apache-2.0 |
 | Creator | org.apache.pdfbox:xmpbox | 3.0.8 | Apache-2.0 |
 | Creator | org.apache.poi:poi-ooxml-lite | 6.0.0 | Apache License, Version 2.0 |
 | Creator | org.apache.poi:poi-ooxml | 6.0.0 | Apache License, Version 2.0 |
@@ -89,7 +89,7 @@ Generated from resolved Maven POMs and installed Python distribution metadata. R
 | Java validator | org.apache.logging.log4j:log4j-api | 2.26.1 | Apache-2.0 |
 | Java validator | org.apache.pdfbox:fontbox | 3.0.8-eapdf.1 | Apache-2.0 |
 | Java validator | org.apache.pdfbox:pdfbox-io | 3.0.8 | Apache-2.0 |
-| Java validator | org.apache.pdfbox:pdfbox | 3.0.8 | Apache-2.0 |
+| Java validator | org.apache.pdfbox:pdfbox | 3.0.8-eapdf.2 | Apache-2.0 |
 | Java validator | org.apache.poi:poi | 6.0.0 | Apache License, Version 2.0 |
 | Java validator | org.eclipse.angus:angus-activation | 2.0.3 | EDL 1.0 |
 | Java validator | org.eclipse.angus:angus-mail | 2.0.5 | EPL 2.0; GPL2 w/ CPE; EDL 1.0 |
