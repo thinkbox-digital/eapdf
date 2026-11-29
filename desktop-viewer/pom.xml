@@ -9,7 +9,7 @@
   <name>EA-PDF Desktop Viewer</name>
 
   <properties>
-    <revision>0.11.0</revision>
+    <revision>0.11.1</revision>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>21</maven.compiler.release>
     <eapdf.build.directory>${project.basedir}/target</eapdf.build.directory>
@@ -29,6 +29,11 @@
     <dependencies>
       <dependency>
         <groupId>org.apache.pdfbox</groupId>
+        <artifactId>pdfbox</artifactId>
+        <version>3.0.8-eapdf.2</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.pdfbox</groupId>
         <artifactId>fontbox</artifactId>
         <version>3.0.8-eapdf.1</version>
       </dependency>
@@ -44,7 +49,7 @@
     <dependency>
       <groupId>org.apache.pdfbox</groupId>
       <artifactId>pdfbox</artifactId>
-      <version>3.0.8-eapdf.1</version>
+      <version>3.0.8-eapdf.2</version>
     </dependency>
     <dependency>
       <groupId>org.openjfx</groupId>

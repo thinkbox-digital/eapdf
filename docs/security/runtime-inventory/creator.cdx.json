@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "EA-PDF creator",
-      "version": "2.4.0-beta.3"
+      "version": "2.7.0-beta.2"
     },
     "properties": [
       {
@@ -356,13 +356,13 @@
       "type": "library",
       "group": "com.google.errorprone",
       "name": "error_prone_annotations",
-      "version": "2.36.0",
-      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.36.0",
-      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.36.0",
+      "version": "2.53.0",
+      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
+      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "77440e270b0bc9a249903c5a076c36a722c4886ca4f42675f2903a1c53ed61a5"
+          "content": "cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644"
         }
       ],
       "properties": [
@@ -552,13 +552,13 @@
       "type": "library",
       "group": "com.google.j2objc",
       "name": "j2objc-annotations",
-      "version": "3.0.0",
-      "purl": "pkg:maven/com.google.j2objc/j2objc-annotations@3.0.0",
-      "bom-ref": "pkg:maven/com.google.j2objc/j2objc-annotations@3.0.0",
+      "version": "3.1",
+      "purl": "pkg:maven/com.google.j2objc/j2objc-annotations@3.1",
+      "bom-ref": "pkg:maven/com.google.j2objc/j2objc-annotations@3.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "88241573467ddca44ffd4d74aa04c2bbfd11bf7c17e0c342c94c9de7a70a7c64"
+          "content": "84d3a150518485f8140ea99b8a985656749629f6433c92b80c75b36aba3b099b"
         }
       ],
       "properties": [
@@ -587,34 +587,6 @@
         {
           "alg": "SHA-256",
           "content": "292aca022c47aeae2baac705fd15ee2cbf01eb24ca9726d9a41539733ffe03f9"
-        }
-      ],
-      "properties": [
-        {
-          "name": "eapdf:hash-scope",
-          "value": "resolved dependency JAR before application shading and local class overrides"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "name": "The Apache Software License, Version 2.0",
-            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
-          }
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "group": "com.google.oauth-client",
-      "name": "google-oauth-client-jetty",
-      "version": "1.39.0",
-      "purl": "pkg:maven/com.google.oauth-client/google-oauth-client-jetty@1.39.0",
-      "bom-ref": "pkg:maven/com.google.oauth-client/google-oauth-client-jetty@1.39.0",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "150f30d261ab17e162c9f41a851462e0e05da50cbbf31bfabc9e6f216baf31b2"
         }
       ],
       "properties": [
@@ -664,13 +636,13 @@
       "type": "library",
       "group": "com.pff",
       "name": "java-libpst",
-      "version": "0.9.3",
-      "purl": "pkg:maven/com.pff/java-libpst@0.9.3",
-      "bom-ref": "pkg:maven/com.pff/java-libpst@0.9.3",
+      "version": "0.9.3-eapdf.1",
+      "purl": "pkg:maven/com.pff/java-libpst@0.9.3-eapdf.1",
+      "bom-ref": "pkg:maven/com.pff/java-libpst@0.9.3-eapdf.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "039cd61635ded94dba67f909d3b1763e13f9c23d02f9750eb6259af10e1dabdb"
+          "content": "7629fa59f47f034cef97ceefca62e1d6cd5ff6e57a8b87a4e0d7202a723add61"
         }
       ],
       "properties": [
@@ -832,13 +804,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-core",
-      "version": "1.1.114-eapdf.1",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114-eapdf.1",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114-eapdf.1",
+      "version": "1.1.114-eapdf.2",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114-eapdf.2",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114-eapdf.2",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8ea6c5b90ce7ca51a1c05169a22bfe48bf1dc0a55c4b043dc197d296c35118c2"
+          "content": "a052f1ceee39d01c67cb0f9d481c8499f915e2e4787b129461fc8bfc97803b71"
         }
       ],
       "properties": [
@@ -860,13 +832,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-pdfbox",
-      "version": "1.1.114-eapdf.1",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114-eapdf.1",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114-eapdf.1",
+      "version": "1.1.114-eapdf.2",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114-eapdf.2",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114-eapdf.2",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "025227d6065e873877cdc2a3d4684b031f54539d3901fc2ba8611f08ae474d81"
+          "content": "eab89a08a21985cef93e58f47e14a4c90c631a4dcb3396b55e5bab205afce3ef"
         }
       ],
       "properties": [
@@ -888,13 +860,13 @@
       "type": "library",
       "group": "io.grpc",
       "name": "grpc-api",
-      "version": "1.70.0",
-      "purl": "pkg:maven/io.grpc/grpc-api@1.70.0",
-      "bom-ref": "pkg:maven/io.grpc/grpc-api@1.70.0",
+      "version": "1.86.0",
+      "purl": "pkg:maven/io.grpc/grpc-api@1.86.0",
+      "bom-ref": "pkg:maven/io.grpc/grpc-api@1.86.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "45faf2ac1bf2791e8fdabce53684a86b62c99b84cba26fb13a5ba3f4abf80d6c"
+          "content": "3e048f3dc30deafb3e0439c6fdcedd52147aa410085d34284200a2f561938817"
         }
       ],
       "properties": [
@@ -916,13 +888,13 @@
       "type": "library",
       "group": "io.grpc",
       "name": "grpc-context",
-      "version": "1.70.0",
-      "purl": "pkg:maven/io.grpc/grpc-context@1.70.0",
-      "bom-ref": "pkg:maven/io.grpc/grpc-context@1.70.0",
+      "version": "1.86.0",
+      "purl": "pkg:maven/io.grpc/grpc-context@1.86.0",
+      "bom-ref": "pkg:maven/io.grpc/grpc-context@1.86.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "eb2824831c0ac03e741efda86b141aa863a481ebc4aaf5a5c1f13a481dbb40ff"
+          "content": "449dbd2f312f278cc0f75f46a7621f51de0f56f7fe6808453083f19df9830906"
         }
       ],
       "properties": [
@@ -1320,13 +1292,13 @@
       "type": "library",
       "group": "org.apache.pdfbox",
       "name": "pdfbox",
-      "version": "3.0.8",
-      "purl": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8",
-      "bom-ref": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8",
+      "version": "3.0.8-eapdf.2",
+      "purl": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8-eapdf.2",
+      "bom-ref": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8-eapdf.2",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "97647cfbde61ebcfc06b4cf8c9b0ffcaaee073396eceb4a7f6836a9b9128903c"
+          "content": "72249b3a99f61131616675318b8e595137f71fc1892c391e9f7a77b8aedfbf2d"
         }
       ],
       "properties": [
@@ -1781,13 +1753,94 @@
       ]
     },
     {
+      "type": "library",
+      "group": "com.pff",
+      "name": "java-libpst",
+      "version": "0.9.3",
+      "purl": "pkg:maven/com.pff/java-libpst@0.9.3",
+      "bom-ref": "pkg:maven/com.pff/java-libpst@0.9.3",
+      "properties": [
+        {
+          "name": "eapdf:scope",
+          "value": "Upstream advisory matching for 0.9.3-eapdf.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "io.github.openhtmltopdf",
+      "name": "openhtmltopdf-core",
+      "version": "1.1.114",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114",
+      "properties": [
+        {
+          "name": "eapdf:scope",
+          "value": "Upstream advisory matching for 1.1.114-eapdf.2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "io.github.openhtmltopdf",
+      "name": "openhtmltopdf-pdfbox",
+      "version": "1.1.114",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114",
+      "properties": [
+        {
+          "name": "eapdf:scope",
+          "value": "Upstream advisory matching for 1.1.114-eapdf.2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "org.apache.pdfbox",
+      "name": "fontbox",
+      "version": "3.0.8",
+      "purl": "pkg:maven/org.apache.pdfbox/fontbox@3.0.8",
+      "bom-ref": "pkg:maven/org.apache.pdfbox/fontbox@3.0.8",
+      "properties": [
+        {
+          "name": "eapdf:scope",
+          "value": "Upstream advisory matching for 3.0.8-eapdf.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "org.apache.pdfbox",
+      "name": "pdfbox",
+      "version": "3.0.8",
+      "purl": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8",
+      "bom-ref": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8",
+      "properties": [
+        {
+          "name": "eapdf:scope",
+          "value": "Upstream advisory matching for 3.0.8-eapdf.2"
+        }
+      ]
+    },
+    {
       "type": "file",
-      "name": "emailtopdfa-2.4.0-beta.3.jar",
-      "bom-ref": "artifact:emailtopdfa-2.4.0-beta.3.jar",
+      "name": "emailtopdfa-2.7.0-beta.2.jar",
+      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.2.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3da4aaf0a153c0185788c6f78924b66776a59b385013c8a52cb3338602b5740b"
+          "content": "c511534e564dabd666cb2ea8f88892439cd1ac4d67233984ff6035b9940b0443"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "name": "emailtopdfa-2.7.0-beta.2-gui.jar",
+      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.2-gui.jar",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef24ef70b4502cd09220f26580a23569e27095d09f97a3e15e375b39e791e7d5"
         }
       ]
     }

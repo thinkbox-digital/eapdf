@@ -113,9 +113,10 @@ def python_components():
     return sorted(components.values(),key=lambda c:c['name'])
 
 
-def write_bom(output,name,components,artifacts=()):
+def write_bom(output,name,components,artifacts=(), *, version=None):
+    version = version or (ROOT/'VERSION').read_text().strip()
     value = {'bomFormat':'CycloneDX','specVersion':'1.5','version':1,
-        'metadata':{'component':{'type':'application','name':name,'version':(ROOT/'VERSION').read_text().strip()},
+        'metadata':{'component':{'type':'application','name':name,'version':version},
                     'properties':[{'name':'eapdf:scope','value':'Resolved runtime dependency inventory; licensing/advisory review is separate. Local patches are recorded by source and artifact hashes.'}]},
         'components':list(components)}
     for artifact in artifacts:
@@ -134,6 +135,15 @@ def upstream_maven_components(components):
         yield {key: component[key] for key in ('type', 'group', 'name')} | {
             'version': upstream, 'purl': purl, 'bom-ref': purl,
             'properties': [{'name': 'eapdf:scope', 'value': 'Upstream advisory matching for ' + version}]}
+
+
+def desktop_version(jar):
+    with ZipFile(jar) as package:
+        properties = package.read('eapdf/viewer/viewer-build.properties').decode()
+    for line in properties.splitlines():
+        if line.startswith('version=') and line[8:].strip():
+            return line[8:].strip()
+    raise ValueError('Missing desktop viewer version in ' + jar.name)
 
 
 def desktop_components(dependencies, jar):
@@ -200,7 +210,8 @@ def main():
             parser.error('--desktop-jar and --desktop-dependencies must be supplied together')
         desktop = desktop_components(args.desktop_dependencies, args.desktop_jar)
         write_bom(args.output/'desktop-viewer.cdx.json', 'EA-PDF desktop viewer',
-                  desktop + list(upstream_maven_components(desktop)), [args.desktop_jar])
+                  desktop + list(upstream_maven_components(desktop)), [args.desktop_jar],
+                  version=desktop_version(args.desktop_jar))
     for package in args.browser_zip:
         browser_inventory(args.output/(package.stem + '.cdx.json'), package)
     (args.output/'python-runtime-versions.txt').write_text('# Installed runtime closure; platform-specific snapshot, no artifact-hash lock.\n'+''.join(c['name']+'=='+c['version']+'\n' for c in python))

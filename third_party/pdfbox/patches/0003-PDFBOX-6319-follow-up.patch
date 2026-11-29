@@ -1,0 +1,30 @@
+diff --git a/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/font/PDCIDFont.java b/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/font/PDCIDFont.java
+--- a/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/font/PDCIDFont.java
++++ b/pdfbox/src/main/java/org/apache/pdfbox/pdmodel/font/PDCIDFont.java
+@@ -149,7 +149,7 @@
+     {
+         // default position vector and vertical displacement vector
+         COSArray dw2Array = dict.getCOSArray(COSName.DW2);
+-        if (dw2Array != null)
++        if (dw2Array != null && dw2Array.size() >= 2)
+         {
+             COSBase base0 = dw2Array.getObject(0);
+             COSBase base1 = dw2Array.getObject(1);
+@@ -164,7 +164,7 @@
+         COSArray w2Array = dict.getCOSArray(COSName.W2);
+         if (w2Array != null)
+         {
+-            for (int i = 0; i < w2Array.size(); i++)
++            for (int i = 0; i < w2Array.size() - 1; i++)
+             {
+                 COSNumber c = (COSNumber) w2Array.getObject(i);
+                 COSBase next = w2Array.getObject(++i);
+@@ -373,7 +373,7 @@
+             {
+                 if (range.width > 0)
+                 {
+-                    long count = range.rangeEnd - range.rangeStart + 1;
++                    long count = (long) range.rangeEnd - range.rangeStart + 1;
+                     totalWidths += count * range.width;
+                     characterCount += count;
+                 }

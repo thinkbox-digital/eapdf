@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify or reproduce the PDFBox 3.0.8 backport of PDFBOX-6268 (Git, JDK 21, Python 3)."""
+"""Verify or reproduce the PDFBox 3.0.8 backports of PDFBOX-6268 and PDFBOX-6319 (Git, JDK 21, Python 3)."""
 import argparse
 from collections import Counter
 import hashlib
@@ -16,7 +16,8 @@ LOCK = json.loads((ROOT / 'third_party/pdfbox/lock.json').read_text())
 UPSTREAM = '3.0.8'
 VERSION = LOCK['version']
 SOURCES = ('org/apache/pdfbox/cos/COSDocument.java',
-           'org/apache/pdfbox/pdfparser/BaseParser.java')
+           'org/apache/pdfbox/pdfparser/BaseParser.java',
+           'org/apache/pdfbox/pdmodel/font/PDCIDFont.java')
 MAVEN_METADATA = 'META-INF/maven/org.apache.pdfbox/pdfbox'
 MARKER = 'META-INF/eapdf-pdfbox-backport.json'
 
@@ -78,7 +79,7 @@ def build(destination):
                 for path in classes.rglob('*.class'):
                     contents[path.relative_to(classes).as_posix()] = path.read_bytes()
                 contents['META-INF/MANIFEST.MF'] = contents['META-INF/MANIFEST.MF'].replace(
-                    f'Bundle-Version: {UPSTREAM}\r\n'.encode(), f'Bundle-Version: {UPSTREAM}.eapdf1\r\n'.encode())
+                    f'Bundle-Version: {UPSTREAM}\r\n'.encode(), f'Bundle-Version: {VERSION.replace("-eapdf.", ".eapdf")}\r\n'.encode())
             else:
                 for name in SOURCES:
                     contents[name] = (source / name).read_bytes()

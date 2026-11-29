@@ -1,5 +1,9 @@
 # Project status
 
+**Current bug fix.** Creator, Java validator, and Desktop Viewer builds use the
+PDFBox 3.0.8-eapdf.2 backport for CID width ranges. The viewer releases its
+render slot after a failed page so other pages can render.
+
 **Release verification.** The [package acceptance check](../TECHNICAL_GUIDE.md#release-package-acceptance)
 exercises the creator, standalone validator, and packaged readers on the same
 six generated profiles. It checks explicit collection metadata against validated
@@ -7,9 +11,9 @@ children, runs the packaged Creator and Validator GUIs, and launches the Desktop
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.7.0-beta.1** includes the Full browser reader **1.15.0** and
-Desktop Viewer **0.11.0**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.1).
+Main release **2.7.0-beta.2** includes the Full browser reader **1.16.0** and
+Desktop Viewer **0.11.1**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.2).
 
 The creator removes the separate PST transport header file.
 It still reads the stored header to populate message fields and embeds the

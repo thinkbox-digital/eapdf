@@ -494,13 +494,16 @@ final class ContinuousReader extends Region implements AutoCloseable {
                     throw new IllegalStateException("The renderer returned no page image.");
                 }
                 image = SwingFXUtils.toFXImage(pixels, null);
+            } catch (OutOfMemoryError error) {
+                failure = "Insufficient memory to render this page.";
             } catch (RuntimeException error) {
                 failure = error.getMessage();
                 if (failure == null || failure.isBlank()) failure = "Page could not be rendered.";
+            } finally {
+                Image ready = image;
+                String message = failure;
+                Platform.runLater(() -> showRendered(index, ticket, ready, message));
             }
-            Image ready = image;
-            String message = failure;
-            Platform.runLater(() -> showRendered(index, ticket, ready, message));
         });
     }
 

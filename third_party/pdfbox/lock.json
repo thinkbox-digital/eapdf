@@ -1,7 +1,9 @@
 {
-  "version": "3.0.8-eapdf.1",
+  "version": "3.0.8-eapdf.2",
   "upstream_commits": [
-    "1719c7dedc4482885c432fa95e57a426f2fc2984"
+    "1719c7dedc4482885c432fa95e57a426f2fc2984",
+    "4b0c4741d6e3ca9deb39d5610061e9edba3ae01d",
+    "0461e2964b6c7565694c6e01129c79438b22ee78"
   ],
   "inputs": [
     {
@@ -34,20 +36,28 @@
     {
       "path": "third_party/pdfbox/patches/0001-PDFBOX-6268.patch",
       "sha256": "a755352f846c808e1dbcdc96d41a5b32940c09a319166cf655e8de99db7c167f"
+    },
+    {
+      "path": "third_party/pdfbox/patches/0002-PDFBOX-6319.patch",
+      "sha256": "329793572f65ea83ae30912899bfed67165fba607254d6a92373e054edff35e7"
+    },
+    {
+      "path": "third_party/pdfbox/patches/0003-PDFBOX-6319-follow-up.patch",
+      "sha256": "dd78114ed4c05f4c0a0efc2fbbb3ba84dd7270ce50e557e47d52887db531192a"
     }
   ],
   "artifacts": [
     {
-      "path": "third_party/maven/org/apache/pdfbox/pdfbox/3.0.8-eapdf.1/pdfbox-3.0.8-eapdf.1-sources.jar",
-      "sha256": "8e92274a489f9821b56e939ca1e2c8973abf0ca671cc3452ceef8f6e0549479e"
+      "path": "third_party/maven/org/apache/pdfbox/pdfbox/3.0.8-eapdf.2/pdfbox-3.0.8-eapdf.2-sources.jar",
+      "sha256": "f54b0dd77e0881ce2f2f94319733e23fb7e0856ff9f03d53e8b85f4dd031b558"
     },
     {
-      "path": "third_party/maven/org/apache/pdfbox/pdfbox/3.0.8-eapdf.1/pdfbox-3.0.8-eapdf.1.jar",
-      "sha256": "c37a997072f8f675687232deb2deddd0b5f3c392429296db47cc5d3b9ff5b78f"
+      "path": "third_party/maven/org/apache/pdfbox/pdfbox/3.0.8-eapdf.2/pdfbox-3.0.8-eapdf.2.jar",
+      "sha256": "72249b3a99f61131616675318b8e595137f71fc1892c391e9f7a77b8aedfbf2d"
     },
     {
-      "path": "third_party/maven/org/apache/pdfbox/pdfbox/3.0.8-eapdf.1/pdfbox-3.0.8-eapdf.1.pom",
-      "sha256": "e10a49e0e89accbf3f925ed2b11f4201155e13c7d8bdd2877a0c12c528b80c9d"
+      "path": "third_party/maven/org/apache/pdfbox/pdfbox/3.0.8-eapdf.2/pdfbox-3.0.8-eapdf.2.pom",
+      "sha256": "1c2bc07a902c09da93e59badfa861cca39d140fb763c6082077a4aa524d3ccde"
     }
   ]
 }

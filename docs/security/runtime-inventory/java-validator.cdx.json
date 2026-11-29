@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "EA-PDF Java validator",
-      "version": "2.4.0-beta.3"
+      "version": "2.7.0-beta.2"
     },
     "properties": [
       {
@@ -678,13 +678,13 @@
       "type": "library",
       "group": "org.apache.pdfbox",
       "name": "pdfbox",
-      "version": "3.0.8",
-      "purl": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8",
-      "bom-ref": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8",
+      "version": "3.0.8-eapdf.2",
+      "purl": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8-eapdf.2",
+      "bom-ref": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8-eapdf.2",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "97647cfbde61ebcfc06b4cf8c9b0ffcaaee073396eceb4a7f6836a9b9128903c"
+          "content": "72249b3a99f61131616675318b8e595137f71fc1892c391e9f7a77b8aedfbf2d"
         }
       ],
       "properties": [
@@ -1115,13 +1115,41 @@
       ]
     },
     {
+      "type": "library",
+      "group": "org.apache.pdfbox",
+      "name": "fontbox",
+      "version": "3.0.8",
+      "purl": "pkg:maven/org.apache.pdfbox/fontbox@3.0.8",
+      "bom-ref": "pkg:maven/org.apache.pdfbox/fontbox@3.0.8",
+      "properties": [
+        {
+          "name": "eapdf:scope",
+          "value": "Upstream advisory matching for 3.0.8-eapdf.1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "org.apache.pdfbox",
+      "name": "pdfbox",
+      "version": "3.0.8",
+      "purl": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8",
+      "bom-ref": "pkg:maven/org.apache.pdfbox/pdfbox@3.0.8",
+      "properties": [
+        {
+          "name": "eapdf:scope",
+          "value": "Upstream advisory matching for 3.0.8-eapdf.2"
+        }
+      ]
+    },
+    {
       "type": "file",
-      "name": "eapdf-validator-2.4.0-beta.3.jar",
-      "bom-ref": "artifact:eapdf-validator-2.4.0-beta.3.jar",
+      "name": "eapdf-validator-2.7.0-beta.2.jar",
+      "bom-ref": "artifact:eapdf-validator-2.7.0-beta.2.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f5f8a4a0c7714103a8adea5f09f7b8a799154b7df34874185632af8c57a0ebac"
+          "content": "c8b9e7901ae974a8c6de0127f6039503ea72071cd78333f5d9da372c6d680545"
         }
       ]
     }
