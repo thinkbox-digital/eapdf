@@ -29,6 +29,11 @@
     <dependencies>
       <dependency>
         <groupId>org.apache.pdfbox</groupId>
+        <artifactId>pdfbox</artifactId>
+        <version>3.0.8-eapdf.2</version>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.pdfbox</groupId>
         <artifactId>fontbox</artifactId>
         <version>3.0.8-eapdf.1</version>
       </dependency>
