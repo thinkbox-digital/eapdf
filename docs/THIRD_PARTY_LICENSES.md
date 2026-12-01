@@ -21,8 +21,7 @@ unreleased dependency changes.
 
 ## Renderer and patched dependencies
 
-The creator uses **openhtmltopdf 1.1.114-eapdf.1** under LGPL-2.1-or-later, not
-the earlier 1.1.97 dependency. [Renderer provenance](RENDERER.md) records pinned
+The creator uses **OpenHTMLtoPDF 1.2.1-eapdf.2** under LGPL-2.1-or-later. [Renderer provenance](RENDERER.md) records pinned
 upstream/patch commits, builds and replacement instructions; [library packages](PACKAGES.md)
 describes distribution of maintained patched libraries. Keep the applicable
 license, modification/corresponding-source records and replacement/relinking
@@ -56,7 +55,7 @@ release bytes; do not carry forward an old packaging result as a new audit.
 
 ## Python and ancillary tools
 
-The working-tree requirements currently select pikepdf 10.18.1 and pypdf 7.1.0;
+The working-tree requirements currently select pikepdf 10.18.3 and pypdf 7.2.0;
 these dependency refreshes must be reconciled with the intended release and
 installed Python environment. See the lock and runtime inventory for exact
 versions and declared licenses. Installing/rebuilding a release is distinct from

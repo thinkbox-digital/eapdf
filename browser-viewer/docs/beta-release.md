@@ -1,9 +1,9 @@
 # Reader beta
 
-Full reader **1.16.0** is included with **EA-PDF 2.7.0-beta.2**. The
+Full reader **1.17.0** is included with **EA-PDF 2.7.0-beta.3**. The
 Even More Lite reader is distributed by the Lite edition.
 
-Get the browser ZIP from the [release page](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.2),
+Get the browser ZIP from the [release page](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.3),
 then follow the [installation guide](../README.md#install).
 
 Full includes search, filtering, independent CSV/XMP export, Conversations, Portfolio

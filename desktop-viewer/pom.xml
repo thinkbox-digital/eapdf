@@ -9,7 +9,7 @@
   <name>EA-PDF Desktop Viewer</name>
 
   <properties>
-    <revision>0.11.1</revision>
+    <revision>0.11.2</revision>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>21</maven.compiler.release>
     <eapdf.build.directory>${project.basedir}/target</eapdf.build.directory>
@@ -27,6 +27,10 @@
   </repositories>
   <dependencyManagement>
     <dependencies>
+      <dependency><groupId>org.controlsfx</groupId><artifactId>controlsfx</artifactId><version>11.2.7</version></dependency>
+      <dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId><version>3.22.0</version></dependency>
+      <dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>2.0.20</version></dependency>
+      <dependency><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId><version>2.53.0</version></dependency>
       <dependency>
         <groupId>org.apache.pdfbox</groupId>
         <artifactId>pdfbox</artifactId>
@@ -44,7 +48,7 @@
     <dependency>
       <groupId>com.dlsc.pdfviewfx</groupId>
       <artifactId>pdfviewfx</artifactId>
-      <version>3.6.1</version>
+      <version>3.6.2</version>
     </dependency>
     <dependency>
       <groupId>org.apache.pdfbox</groupId>
@@ -54,6 +58,11 @@
     <dependency>
       <groupId>org.openjfx</groupId>
       <artifactId>javafx-controls</artifactId>
+      <version>${javafx.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.openjfx</groupId>
+      <artifactId>javafx-swing</artifactId>
       <version>${javafx.version}</version>
     </dependency>
     <dependency>
@@ -85,7 +94,7 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>
-        <version>3.9.0</version>
+        <version>3.11.0</version>
         <executions>
           <execution>
             <id>bundle-javafx-graphics</id>

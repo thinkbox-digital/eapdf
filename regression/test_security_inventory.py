@@ -4,10 +4,28 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from scripts.security_inventory import desktop_version, maven_components, write_bom
+from scripts.security_inventory import desktop_version, maven_components, pom_licenses, write_bom
 
 
 class SecurityInventoryTests(unittest.TestCase):
+    def test_pom_licenses_resolve_parents_in_an_isolated_repository(self):
+        with TemporaryDirectory() as directory:
+            repository = Path(directory)
+            parent = repository / 'example' / 'parent' / '1' / 'parent-1.pom'
+            child = repository / 'example' / 'nested' / 'child' / '1' / 'child-1.pom'
+            parent.parent.mkdir(parents=True)
+            child.parent.mkdir(parents=True)
+            parent.write_text(
+                '<project xmlns="http://maven.apache.org/POM/4.0.0">'
+                '<licenses><license><name>Example License</name></license></licenses></project>'
+            )
+            child.write_text(
+                '<project xmlns="http://maven.apache.org/POM/4.0.0">'
+                '<parent><groupId>example</groupId><artifactId>parent</artifactId>'
+                '<version>1</version></parent><groupId>example.nested</groupId></project>'
+            )
+            self.assertEqual([{'license': {'name': 'Example License'}}], pom_licenses(child))
+
     def test_desktop_sbom_uses_the_packaged_viewer_version(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
