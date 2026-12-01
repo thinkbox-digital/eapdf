@@ -1,5 +1,22 @@
 # Project status
 
+**Dependency update.** The Creator uses OpenHTMLtoPDF 1.2.1-eapdf.2 with
+all five EA-PDF patches. The Java Validator uses veraPDF validation-model
+1.31.245, parser 1.31.76, and core 1.31.59. The Python validator locks
+pypdf 7.2.0 and lxml 6.2.1.
+See the [renderer patch review](RENDERER.md#dependency-provenance).
+
+The OpenHTMLtoPDF clean rebuild matched the locked artifacts. The veraPDF source
+comparison covered every local override and found identical upstream source in
+the upgraded modules. Arlington 1.30.4 retained both EA-PDF adapters with
+identical patched-source hashes. All three editions passed their Creator, Java
+Validator and Desktop Viewer builds, Python dependency checks, and a PDF.js
+canvas smoke test using the pinned Node and npm versions.
+
+JAXB 2.3.2 retains the established packaging. Version 2.3.9 introduces
+overlapping Istack classes and overlaps with Secure's TXW runtime.
+The Desktop Viewer remains on JavaFX 23.0.2 for Java 21 compatibility.
+
 **Current bug fix.** Creator, Java validator, and Desktop Viewer builds use the
 PDFBox 3.0.8-eapdf.2 backport for CID width ranges. The viewer releases its
 render slot after a failed page so other pages can render.
@@ -11,9 +28,9 @@ children, runs the packaged Creator and Validator GUIs, and launches the Desktop
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.7.0-beta.2** includes the Full browser reader **1.16.0** and
-Desktop Viewer **0.11.1**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.2).
+Main release **2.7.0-beta.3** includes the Full browser reader **1.17.0** and
+Desktop Viewer **0.11.2**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.3).
 
 The creator removes the separate PST transport header file.
 It still reads the stored header to populate message fields and embeds the

@@ -3,6 +3,7 @@ import hashlib
 from pathlib import Path
 import sys
 import tarfile
+import time
 import urllib.request
 
 root = Path(sys.argv[1]); root.mkdir(parents=True, exist_ok=True)
@@ -12,6 +13,9 @@ artifacts = [
 ]
 for name, url, algorithm, expected in artifacts:
     archive = root / name
+    # GitHub redirects release downloads to a URL with a short-lived signature.
+    if url.startswith('https://github.com/'):
+        url = f'{url}?download={time.time_ns()}'
     with urllib.request.urlopen(url, timeout=120) as response, archive.open('wb') as output:
         while chunk := response.read(1024 * 1024): output.write(chunk)
     with archive.open('rb') as source:

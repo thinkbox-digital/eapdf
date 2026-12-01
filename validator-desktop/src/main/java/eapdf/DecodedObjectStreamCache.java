@@ -42,7 +42,7 @@ final class DecodedObjectStreamCache extends LinkedHashMap<Long,DecodedObjectStr
       cacheField.set(reader,cache);
       return cache;
     } catch(ReflectiveOperationException error) {
-      throw new IOException("Cannot install bounded cache for pinned veraPDF Parser 1.31.72",error);
+      throw new IOException("Cannot install bounded cache for pinned veraPDF Parser 1.31.76",error);
     }
   }
   @Override public DecodedObjectStreamParser put(Long key, DecodedObjectStreamParser parser) {

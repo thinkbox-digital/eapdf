@@ -3,7 +3,7 @@
 ## Dependency provenance
 
 Upstream: `https://github.com/openhtmltopdf/openhtmltopdf`, commit
-`ce841f1dadb45479fd5d5260375f807151eb67b8`.
+`f11757a1781cc83c36340d94810a607791b97afd`.
 Patches: `https://github.com/jialiang/HTML-to-PDF-UA`, pinned repository commit
 `7fff0e4ad793a521659ad19d46f4d9ddb39941a2`.
 
@@ -13,12 +13,19 @@ identifiers reproducible. The rebase retains upstream transparency-group MCID ha
 
 | Patch | Original patch commit | Applied commit |
 |---|---|---|
-| 0001 | `225219232e0e87d89683a0ac2b31472f91dbf491` | `c91aaa8848a5097a1e5dc87212f6a610b830554a` |
-| 0002 | `54b4513f20c1d55bc212b9ab11b83740239979d3` | `dbd94bfcf5070a775b3b8a5fd0480f5b44c1c9b4` |
-| 0003 | `9648fff9aba215891af47fc51890e498ace91074` | `959bf8d785a2ea5754190385ddcd3b5acb379124` |
-| 0004 | `98572627de49af5e978acbb50aa1ee5c8625a284` | `a0f6c64328db5424d8d973574b5e11d539258e8d` |
+| 0001 | `225219232e0e87d89683a0ac2b31472f91dbf491` | `4a56b3b3ce33f64ceb2eaf4b53aeb9d5a33ddbf9` |
+| 0002 | `54b4513f20c1d55bc212b9ab11b83740239979d3` | `e9a49ce98a969d60c000c8ccf33c91403bb3e4a5` |
+| 0003 | `9648fff9aba215891af47fc51890e498ace91074` | `141ea5d394e3e7cc4da3424e6a488de1a347dee1` |
+| 0004 | `98572627de49af5e978acbb50aa1ee5c8625a284` | `f3b137fdbc61402753e6670b001e199e67b99c56` |
 
-The patched version is **1.1.114-eapdf.2** and covers `openhtmltopdf-core` and
+The 1.2.1 rebase retains all five patches. PDF/A-4 selection, extractable
+spaces with negative letter spacing, and the GSUB change applied directly.
+The PDF/UA-2 rebase adds namespaces and structure destinations alongside
+upstream list cleanup, role mapping and transparency-group MCIDs. The page
+allocation guard applies to the new core without changes. Upstream 1.2.0
+and 1.2.1 include new CSS support and a table-header pagination fix.
+
+The patched version is **1.2.1-eapdf.2** and covers `openhtmltopdf-core` and
 `openhtmltopdf-pdfbox`. Patch 0005 checks cancellation and the 2,048-page limit
 before OpenHTMLtoPDF creates each layout page. The application POM resolves the modules
 from the version-controlled `third_party/maven` file repository. Production
@@ -62,7 +69,7 @@ characters and embedded font/ToUnicode presence have explicit regression coverag
 ## Building and replacing the renderer
 
 Requirements: Git, Maven, JDK 21 and Python 3. The tested source-rebuild toolchain
-uses OpenJDK 21.0.13.0.3, Maven 3.8.7 and Python 3.12. Byte-identical source rebuilds
+uses OpenJDK 21.0.13.1, Maven 3.9.10 and Python 3.14. Byte-identical source rebuilds
 also depend on compiler/ZIP implementation versions; lock mismatch is an error,
 not silently accepted.
 
@@ -84,7 +91,7 @@ python3 scripts/build_patched_openhtmltopdf.py --rebuild
 
 This command creates temporary source/cache directories, checks out the pinned
 upstream commit, applies the four base patches with `git am`, and builds with
-`-Drevision=1.1.114-eapdf.1`. It checks the normalized base artifacts against
+`-Drevision=1.2.1-eapdf.1`. It checks the normalized base artifacts against
 `third_party/openhtmltopdf/lock.json` before compiling and verifying patch 0005.
 `python3 scripts/build_patched_openhtmltopdf.py --rebuild-layout-guard` reproduces
 the layout guard offline using the committed base artifacts.

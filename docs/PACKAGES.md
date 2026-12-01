@@ -8,8 +8,8 @@ applications from [Releases](https://github.com/thinkbox-digital/eapdf/releases)
 
 | Library | Published version | Current source version | Why it is patched |
 | --- | --- | --- | --- |
-| `io.github.openhtmltopdf:openhtmltopdf-core` | `1.1.113-eapdf.1` | `1.1.114-eapdf.2` | The current core checks for cancellation and enforces the 2,048-page limit before allocating each layout page. [Patch 0005](../third_party/openhtmltopdf/patches/0005-Bound-layout-page-allocation.patch) |
-| `io.github.openhtmltopdf:openhtmltopdf-pdfbox` | `1.1.113-eapdf.1` | `1.1.114-eapdf.2` | Adds PDF/A-4 and PDF/UA-2 support to the renderer, preserves extractable word spaces under negative letter spacing, and disables GSUB ligatures to keep text mapped to Unicode. |
+| `io.github.openhtmltopdf:openhtmltopdf-core` | `1.1.113-eapdf.1` | `1.2.1-eapdf.2` | The current core checks for cancellation and enforces the 2,048-page limit before allocating each layout page. [Patch 0005](../third_party/openhtmltopdf/patches/0005-Bound-layout-page-allocation.patch) |
+| `io.github.openhtmltopdf:openhtmltopdf-pdfbox` | `1.1.113-eapdf.1` | `1.2.1-eapdf.2` | Adds PDF/A-4 and PDF/UA-2 support to the renderer, preserves extractable word spaces under negative letter spacing, and disables GSUB ligatures to keep text mapped to Unicode. |
 
 The two OpenHTMLtoPDF modules are built and versioned together. Each published
 artifact has a matching source JAR and license information. See [renderer details](RENDERER.md).

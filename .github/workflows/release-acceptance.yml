@@ -73,7 +73,7 @@ jobs:
           cp -- browser-viewer/releases/eapdf-viewer-"$viewer_version"-{chromium,firefox}.zip "$stage/"
           EAPDF_VIEWER_DIST="$RUNNER_TEMP/desktop" bash desktop-viewer/package.sh -DskipTests
           cp -- "$RUNNER_TEMP/desktop/"*.jar "$stage/"
-          mvn -B -f desktop-viewer/pom.xml org.apache.maven.plugins:maven-dependency-plugin:3.9.0:copy-dependencies \
+          mvn -B -f desktop-viewer/pom.xml org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies \
             -DincludeGroupIds=org.openjfx -DincludeClassifiers=linux "-DoutputDirectory=$RUNNER_TEMP/javafx"
           cp docs/EA-PDF_Software_Architecture.pdf "$stage/EA-PDF_Software_Architecture-$version.pdf"
           python -B scripts/package_configuration.py "$stage/configuration-$version.zip"
@@ -115,7 +115,7 @@ jobs:
           version=$(cat VERSION)
           inventory="$evidence/inventory"
           mkdir -p "$inventory"
-          goal=org.apache.maven.plugins:maven-dependency-plugin:3.9.0:list
+          goal=org.apache.maven.plugins:maven-dependency-plugin:3.11.0:list
           flags=(-B -DincludeScope=runtime -DoutputAbsoluteArtifactFilename=true)
           mvn "${flags[@]}" "$goal" "-DoutputFile=$inventory/creator-dependencies.txt"
           mvn "${flags[@]}" -f validator-desktop/pom.xml "$goal" "-DoutputFile=$inventory/validator-dependencies.txt"
@@ -128,7 +128,7 @@ jobs:
             --creator-gui-jar "$stage/emailtopdfa-$version-gui.jar" \
             --validator-dependencies "$inventory/validator-dependencies.txt" --validator-jar "$stage/eapdf-validator-$version.jar" \
             --desktop-dependencies "$inventory/desktop-dependencies.txt" --desktop-jar "${desktop[0]}" "${browser[@]}"
-      - uses: anchore/scan-action/download-grype@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+      - uses: anchore/scan-action/download-grype@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         id: grype
       - name: Gate high and critical runtime advisories
         env:

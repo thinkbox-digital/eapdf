@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "EA-PDF creator",
-      "version": "2.7.0-beta.2"
+      "version": "2.7.0-beta.3"
     },
     "properties": [
       {
@@ -186,6 +186,34 @@
     },
     {
       "type": "library",
+      "group": "com.google.api",
+      "name": "api-common",
+      "version": "2.74.0",
+      "purl": "pkg:maven/com.google.api/api-common@2.74.0",
+      "bom-ref": "pkg:maven/com.google.api/api-common@2.74.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bf3e78a758df0e35984afef976cf6bb29fbe5fc8e51c98633265bccd43f6a3c5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "eapdf:hash-scope",
+          "value": "resolved dependency JAR before application shading and local class overrides"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "BSD-3-Clause",
+            "url": "https://github.com/googleapis/google-cloud-java/blob/main/LICENSE"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
       "group": "com.google.apis",
       "name": "google-api-services-gmail",
       "version": "v1-rev20261106-2.9.2",
@@ -216,13 +244,13 @@
       "type": "library",
       "group": "com.google.auth",
       "name": "google-auth-library-credentials",
-      "version": "1.30.0",
-      "purl": "pkg:maven/com.google.auth/google-auth-library-credentials@1.30.0",
-      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-credentials@1.30.0",
+      "version": "1.58.0",
+      "purl": "pkg:maven/com.google.auth/google-auth-library-credentials@1.58.0",
+      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-credentials@1.58.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "8ba819243516fc5d90dce89476f8d46e4e4a685b2aaac79dc4be205540bb66de"
+          "content": "58070f5dc5ccd607fa3360254ce1730f2aa21fb2735881ab6a28732bcb3c498d"
         }
       ],
       "properties": [
@@ -244,13 +272,13 @@
       "type": "library",
       "group": "com.google.auth",
       "name": "google-auth-library-oauth2-http",
-      "version": "1.30.0",
-      "purl": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.30.0",
-      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.30.0",
+      "version": "1.58.0",
+      "purl": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.58.0",
+      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.58.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ebb097c88bcd836a2d9b752ca12faec141e0592a284f3beda5b9608ae58b9991"
+          "content": "b9638232ea727c218512cba05bb4ddaeec95e4e239d2710c37c979f1ec777648"
         }
       ],
       "properties": [
@@ -272,13 +300,13 @@
       "type": "library",
       "group": "com.google.auto.value",
       "name": "auto-value-annotations",
-      "version": "1.11.0",
-      "purl": "pkg:maven/com.google.auto.value/auto-value-annotations@1.11.0",
-      "bom-ref": "pkg:maven/com.google.auto.value/auto-value-annotations@1.11.0",
+      "version": "1.11.1",
+      "purl": "pkg:maven/com.google.auto.value/auto-value-annotations@1.11.1",
+      "bom-ref": "pkg:maven/com.google.auto.value/auto-value-annotations@1.11.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5a055ce4255333b3346e1a8703da5bf8ff049532286fdcd31712d624abe111dd"
+          "content": "6c61a11420a5cddf3313888e9d335d5eedfbeb9a8da26591470fbfe61f5bf859"
         }
       ],
       "properties": [
@@ -776,13 +804,13 @@
       "type": "library",
       "group": "de.rototor.pdfbox",
       "name": "graphics2d",
-      "version": "3.0.1",
-      "purl": "pkg:maven/de.rototor.pdfbox/graphics2d@3.0.1",
-      "bom-ref": "pkg:maven/de.rototor.pdfbox/graphics2d@3.0.1",
+      "version": "3.0.5",
+      "purl": "pkg:maven/de.rototor.pdfbox/graphics2d@3.0.5",
+      "bom-ref": "pkg:maven/de.rototor.pdfbox/graphics2d@3.0.5",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4849aaa6f536d75dea1b835a71086702216787036f42716adfad438c6e7928c0"
+          "content": "218c6fd7b5c8c010762d7bc84edeef55cf5ee7d9b1f96fe532e8bfca119bbe5e"
         }
       ],
       "properties": [
@@ -804,13 +832,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-core",
-      "version": "1.1.114-eapdf.2",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114-eapdf.2",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114-eapdf.2",
+      "version": "1.2.1-eapdf.2",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.2.1-eapdf.2",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.2.1-eapdf.2",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "a052f1ceee39d01c67cb0f9d481c8499f915e2e4787b129461fc8bfc97803b71"
+          "content": "ea32df2284794b9a4ea507f8e5329f433939421d920692fac9449dff59d1342f"
         }
       ],
       "properties": [
@@ -832,13 +860,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-pdfbox",
-      "version": "1.1.114-eapdf.2",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114-eapdf.2",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114-eapdf.2",
+      "version": "1.2.1-eapdf.2",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.2.1-eapdf.2",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.2.1-eapdf.2",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "eab89a08a21985cef93e58f47e14a4c90c631a4dcb3396b55e5bab205afce3ef"
+          "content": "2dcc0fc88509a0e95bc081c4d05b043c1b925ad7bdf089299fd57627fee26cd8"
         }
       ],
       "properties": [
@@ -1096,13 +1124,13 @@
       "type": "library",
       "group": "org.apache.commons",
       "name": "commons-lang3",
-      "version": "3.18.0",
-      "purl": "pkg:maven/org.apache.commons/commons-lang3@3.18.0",
-      "bom-ref": "pkg:maven/org.apache.commons/commons-lang3@3.18.0",
+      "version": "3.22.0",
+      "purl": "pkg:maven/org.apache.commons/commons-lang3@3.22.0",
+      "bom-ref": "pkg:maven/org.apache.commons/commons-lang3@3.22.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4eeeae8d20c078abb64b015ec158add383ac581571cddc45c68f0c9ae0230720"
+          "content": "2ea88052c8662bf51874f4159467ba24b040b22dfd54d2596e11936896c76192"
         }
       ],
       "properties": [
@@ -1728,13 +1756,13 @@
       "type": "library",
       "group": "org.slf4j",
       "name": "slf4j-api",
-      "version": "2.0.7",
-      "purl": "pkg:maven/org.slf4j/slf4j-api@2.0.7",
-      "bom-ref": "pkg:maven/org.slf4j/slf4j-api@2.0.7",
+      "version": "2.0.20",
+      "purl": "pkg:maven/org.slf4j/slf4j-api@2.0.20",
+      "bom-ref": "pkg:maven/org.slf4j/slf4j-api@2.0.20",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "5d6298b93a1905c32cda6478808ac14c2d4a47e91535e53c41f7feeb85d946f4"
+          "content": "7e1446499b359675d8aabe6af2de86b85e72ae8a2a932c0b40d0e5ba57097439"
         }
       ],
       "properties": [
@@ -1746,8 +1774,8 @@
       "licenses": [
         {
           "license": {
-            "name": "MIT License",
-            "url": "http://www.opensource.org/licenses/mit-license.php"
+            "name": "MIT",
+            "url": "https://opensource.org/license/mit"
           }
         }
       ]
@@ -1770,13 +1798,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-core",
-      "version": "1.1.114",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.1.114",
+      "version": "1.2.1",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.2.1",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.2.1",
       "properties": [
         {
           "name": "eapdf:scope",
-          "value": "Upstream advisory matching for 1.1.114-eapdf.2"
+          "value": "Upstream advisory matching for 1.2.1-eapdf.2"
         }
       ]
     },
@@ -1784,13 +1812,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-pdfbox",
-      "version": "1.1.114",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.1.114",
+      "version": "1.2.1",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.2.1",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.2.1",
       "properties": [
         {
           "name": "eapdf:scope",
-          "value": "Upstream advisory matching for 1.1.114-eapdf.2"
+          "value": "Upstream advisory matching for 1.2.1-eapdf.2"
         }
       ]
     },
@@ -1824,23 +1852,23 @@
     },
     {
       "type": "file",
-      "name": "emailtopdfa-2.7.0-beta.2.jar",
-      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.2.jar",
+      "name": "emailtopdfa-2.7.0-beta.3.jar",
+      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.3.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "c511534e564dabd666cb2ea8f88892439cd1ac4d67233984ff6035b9940b0443"
+          "content": "db34da1d3def947ddc16453d0b26f3665d7c278ca9685b93c548cdda6a2a0d07"
         }
       ]
     },
     {
       "type": "file",
-      "name": "emailtopdfa-2.7.0-beta.2-gui.jar",
-      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.2-gui.jar",
+      "name": "emailtopdfa-2.7.0-beta.3-gui.jar",
+      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.3-gui.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ef24ef70b4502cd09220f26580a23569e27095d09f97a3e15e375b39e791e7d5"
+          "content": "4a9a7b85f097dd42350ae97cda942ae142acce6fe6cfd5b7e2946c659e36f849"
         }
       ]
     }

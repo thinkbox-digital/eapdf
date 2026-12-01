@@ -40,7 +40,14 @@ def pom_licenses(path, seen=None):
         parts = [parent.findtext('m:'+key, namespaces=NS) for key in ('groupId', 'artifactId', 'version')]
         if all(parts) and not any('${' in p for p in parts):
             group, artifact, version = parts
-            return pom_licenses(Path.home()/'.m2/repository'/group.replace('.', '/')/artifact/version/(artifact+'-'+version+'.pom'), seen)
+            parent_pom = Path(group.replace('.', '/'), artifact, version, artifact+'-'+version+'.pom')
+            own_group = root.findtext('m:groupId', namespaces=NS) or group
+            group_parts = own_group.split('.')
+            if tuple(path.parts[-3-len(group_parts):-3]) == tuple(group_parts):
+                local_parent = path.parents[2+len(group_parts)]/parent_pom
+                if local_parent.is_file():
+                    return pom_licenses(local_parent, seen)
+            return pom_licenses(Path.home()/'.m2/repository'/parent_pom, seen)
     return []
 
 

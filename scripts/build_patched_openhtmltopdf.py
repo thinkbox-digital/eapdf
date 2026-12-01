@@ -62,8 +62,8 @@ def build_layout_guard(base_repository, destination):
         if name.endswith(('/pom.xml', '/pom.properties', '.pom')):
             return data.replace(base.encode(), version.encode())
         if name == 'META-INF/MANIFEST.MF':
-            return data.replace(base.replace('-eapdf.', '.eapdf').encode(),
-                                version.replace('-eapdf.', '.eapdf').encode())
+            return data.replace(base.replace('-eapdf.', '.eapdf_').encode(),
+                                version.replace('-eapdf.', '.eapdf_').encode())
         return data
 
     with tempfile.TemporaryDirectory(prefix='eapdf-openhtml-layout-') as work:
