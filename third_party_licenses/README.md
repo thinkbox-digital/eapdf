@@ -23,7 +23,7 @@ license files:
 - `LGPL-3.0.txt`
 - `GPL-2.0-with-Classpath-Exception.txt` if you want full coverage for the
   Jakarta Mail API alternatives noted in its bundled license metadata
-- the upstream font license text for `LiberationSans-Regular.ttf`
+- `Liberation-OFL-1.1.txt` for Liberation Serif and the PDFBox Liberation Sans fallback
 
 Also include a project-specific note for proprietary assets:
 

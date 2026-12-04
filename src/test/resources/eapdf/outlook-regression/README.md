@@ -20,10 +20,10 @@ remain separate; the restored Weary-comments source is still optional local data
 
 `GenerateFixtures.java` writes the property tables and streams directly using POI.
 No production reader or validator generates the expected properties. From the
-repository root, using Java 21 and the versioned creator JAR (which includes POI):
+repository root, using Java 21 and the versioned Creator JAR (which includes POI):
 
 ```sh
-java --class-path dist/emailtopdfa-2.0.0-beta.1.jar \
+java --class-path dist/emailtopdfa-2.7.0-beta.4.jar \
   src/test/resources/eapdf/outlook-regression/GenerateFixtures.java \
   /tmp/eapdf-outlook-fixture-reproduction
 cmp src/test/resources/eapdf/outlook-regression/native-reply.msg \
@@ -32,7 +32,7 @@ cmp src/test/resources/eapdf/outlook-regression/transport-recipient-order.msg \
   /tmp/eapdf-outlook-fixture-reproduction/transport-recipient-order.msg
 ```
 
-Verified SHA-256 values (POI 5.5.1):
+Verified SHA-256 values (originally recorded with POI 5.5.1):
 
 ```text
 e291d186d805f1a4f1e5ae692c3ce935aa0e55796fe864e941eb7acce564ec6e  native-reply.msg

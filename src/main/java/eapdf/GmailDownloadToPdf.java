@@ -183,7 +183,7 @@ public class GmailDownloadToPdf {
           reserved -= completed.memoryBytes();
         }
 
-        MimeMessage mm = new MimeMessage(EmlReader.mimeSession(raw), new ByteArrayInputStream(raw));
+        MimeMessage mm = EmlReader.parseMessage(raw);
         int seq = i + 1;
         String subject = EmlReader.decodedSubject(mm);
         String stem = messageFileStem(subject, meta.getId());

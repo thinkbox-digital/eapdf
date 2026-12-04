@@ -1,6 +1,6 @@
 # Runtime dependency licenses
 
-Generated from resolved Maven POMs and installed Python distribution metadata. Review packaged notices, local patches and corresponding-source obligations before distribution.
+Generated from resolved Maven POMs. Review packaged notices, local patches and corresponding-source obligations before distribution.
 
 | Runtime | Component | Version | Declared license |
 | --- | --- | --- | --- |
@@ -103,9 +103,3 @@ Generated from resolved Maven POMs and installed Python distribution metadata. R
 | Java validator | org.verapdf:verapdf-xmp-core | 1.31.59 | BSD 3-Clause License |
 | Java validator | org.xmlresolver:xmlresolver | 5.3.3 | Apache License version 2.0 |
 | Java validator | org.xmlresolver:xmlresolver | 5.3.3 | Apache License version 2.0 |
-| Python CLI | lxml | 6.2.1 | BSD-3-Clause |
-| Python CLI | olefile | 0.47 | BSD License |
-| Python CLI | packaging | 26.4 | Apache-2.0 OR BSD-2-Clause |
-| Python CLI | pikepdf | 10.18.3 | MPL-2.0 |
-| Python CLI | pillow | 13.0.0 | MIT-CMU |
-| Python CLI | pypdf | 7.2.0 | BSD-3-Clause |

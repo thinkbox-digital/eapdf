@@ -13,7 +13,7 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 
 def main():
@@ -56,7 +56,7 @@ def main():
             if selected != asset_source:
                 assert not any(f['afrelationship'] == 'Source' for f in v.get_af_specs(pdf))
             if mutation:
-                root, namespaces, _ = v.parse_xmp(v.read_metadata_stream(pdf), v.Report('parse'))
+                root, namespaces = v.parse_xmp(v.read_metadata_stream(pdf))
                 for prefix, uri in namespaces.items():
                     ET.register_namespace(prefix, uri)
                 if mutation.startswith('asset-'):

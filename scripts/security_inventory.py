@@ -1,17 +1,12 @@
-"""Make CycloneDX inventories from resolved Maven lists and the Python environment.
-No dependency resolution, source uploads or network calls occur in this script.
-"""
+"""Make CycloneDX inventories from resolved Maven lists and browser packages."""
 import argparse
 import hashlib
-import importlib.metadata as metadata
 import json
 from pathlib import Path
 import re
 from urllib.parse import quote
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
-from packaging.requirements import Requirement
-from packaging.utils import canonicalize_name
 
 ROOT = Path(__file__).resolve().parents[1]
 NS = {'m': 'http://maven.apache.org/POM/4.0.0'}
@@ -90,34 +85,6 @@ def maven_components(path):
         result.append(value)
     if not result: raise ValueError('No resolved dependencies in '+str(path))
     return sorted(result, key=lambda c:c['purl'])
-
-
-def python_components():
-    pending = [Requirement(line) for line in (ROOT/'requirements-validator.txt').read_text().splitlines() if line.strip() and not line.startswith('#')]
-    components = {}
-    while pending:
-        req = pending.pop()
-        if req.marker and not req.marker.evaluate({'extra':''}): continue
-        name = canonicalize_name(req.name)
-        if name in components: continue
-        dist = metadata.distribution(req.name)
-        if req.specifier and not req.specifier.contains(dist.version): raise ValueError(str(req)+' does not match '+dist.version)
-        purl = 'pkg:pypi/'+name+'@'+dist.version
-        value = {'type':'library','name':name,'version':dist.version,'purl':purl,'bom-ref':purl}
-        license_expression = dist.metadata.get('License-Expression')
-        if license_expression: value['licenses'] = [{'expression':license_expression}]
-        else:
-            names = [v.rsplit(' :: ',1)[-1] for v in dist.metadata.get_all('Classifier',[]) if v.startswith('License :: OSI Approved :: ')]
-            license_name = dist.metadata.get('License','').strip()
-            if names: value['licenses']=[{'license':{'name':name}} for name in names]
-            elif license_name: value['licenses']=[{'license':{'name':license_name}}]
-            else: value['properties']=[{'name':'eapdf:license-review','value':'Installed metadata does not declare a license'}]
-        # RECORD identifies the installed wheel, not a claim that pip artifacts are locked by hashes.
-        record = next((dist.locate_file(f) for f in dist.files or [] if str(f).endswith('.dist-info/RECORD')),None)
-        if record: value.setdefault('properties',[]).append({'name':'eapdf:installed-record-sha256','value':sha(record)})
-        components[name] = value
-        pending += [Requirement(r) for r in dist.requires or []]
-    return sorted(components.values(),key=lambda c:c['name'])
 
 
 def write_bom(output,name,components,artifacts=(), *, version=None):
@@ -207,11 +174,10 @@ def main():
     parser.add_argument('--browser-zip',type=Path,action='append',default=[])
     parser.add_argument('--output',type=Path,required=True)
     args = parser.parse_args();args.output.mkdir(parents=True,exist_ok=True)
-    creator = maven_components(args.creator_dependencies); validator = maven_components(args.validator_dependencies); python = python_components()
+    creator = maven_components(args.creator_dependencies); validator = maven_components(args.validator_dependencies)
     creator_artifacts = [args.creator_jar, args.creator_gui_jar] if args.creator_gui_jar else [args.creator_jar]
     write_bom(args.output/'creator.cdx.json','EA-PDF creator',creator + list(upstream_maven_components(creator)),creator_artifacts)
     write_bom(args.output/'java-validator.cdx.json','EA-PDF Java validator',validator + list(upstream_maven_components(validator)),[args.validator_jar])
-    write_bom(args.output/'python-validator.cdx.json','EA-PDF Python CLI validator',python)
     if args.desktop_jar or args.desktop_dependencies:
         if not args.desktop_jar or not args.desktop_dependencies:
             parser.error('--desktop-jar and --desktop-dependencies must be supplied together')
@@ -221,14 +187,13 @@ def main():
                   version=desktop_version(args.desktop_jar))
     for package in args.browser_zip:
         browser_inventory(args.output/(package.stem + '.cdx.json'), package)
-    (args.output/'python-runtime-versions.txt').write_text('# Installed runtime closure; platform-specific snapshot, no artifact-hash lock.\n'+''.join(c['name']+'=='+c['version']+'\n' for c in python))
-    rows = ['# Runtime dependency licenses','', 'Generated from resolved Maven POMs and installed Python distribution metadata. Review packaged notices, local patches and corresponding-source obligations before distribution.','', '| Runtime | Component | Version | Declared license |','| --- | --- | --- | --- |']
-    for name,components in [('Creator',creator),('Java validator',validator),('Python CLI',python)]:
+    rows = ['# Runtime dependency licenses','', 'Generated from resolved Maven POMs. Review packaged notices, local patches and corresponding-source obligations before distribution.','', '| Runtime | Component | Version | Declared license |','| --- | --- | --- | --- |']
+    for name,components in [('Creator',creator),('Java validator',validator)]:
         for c in components:
             declared='; '.join(item.get('expression') or item['license'].get('name','') for item in c.get('licenses',[])) or 'REVIEW REQUIRED'
             rows.append('| '+name+' | '+c.get('group','')+(':' if c.get('group') else '')+c['name']+' | '+c['version']+' | '+declared.replace('|','/').replace('\n',' ')+' |')
     (args.output/'DEPENDENCY_LICENSES.md').write_text('\n'.join(rows)+'\n')
-    print(json.dumps({'creator':len(creator),'java_validator':len(validator),'python_validator':len(python)}))
+    print(json.dumps({'creator':len(creator),'java_validator':len(validator)}))
 
 
 if __name__=='__main__': main()

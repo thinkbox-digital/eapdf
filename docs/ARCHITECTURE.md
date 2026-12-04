@@ -35,8 +35,6 @@ maintainer instructions in the Git-ignored `AGENTS.override.md`.
 | Creator window | `EapdfGui`, `GuiConversionProcess`, `GuiRunConfiguration` |
 | Java validation | `validator-desktop/src/main/java/eapdf/`: `JavaValidation`, `ValidationSession`, check classes |
 | Validator window and reports | `ValidatorGui`, `ValidationReportReader`, `ReportFindings` |
-| Python validation | `validate_eapdf.py`, `eapdf_validation/` |
-| Validation workers | `validation_worker.py`, `pdf_stream_limits.py` |
 | Browser reader | `browser-viewer/src/`: `viewer.ts`, `browser-session.ts`, `domain/` |
 | Reader panels | `message-tree.ts`, `files-panel.ts`, `search-controller.ts` |
 | Full-reader extras | `collection-view.ts`, `portfolio.ts`, `conversations.ts`, `thread-preview.ts` |
@@ -51,8 +49,6 @@ maintainer instructions in the Git-ignored `AGENTS.override.md`.
   Panels use that shared state; they do not create another active selection.
 - `browser-session.ts` owns PDF workers, caches and extracted-file lifetimes.
   Keep parsing behind the documented PDF.js APIs.
-- Python's root modules keep the command-line and public import interfaces.
-  Separate modules hold report formatting, engine adapters and rule families.
 
 ## Maintained reader exports
 
@@ -123,10 +119,6 @@ The Java validator keeps local storage, decoding, cross-reference and deferred
 resource changes. New upstream interruption, progress and dictionary fixes are
 included. Recheck each override whenever veraPDF changes.
 
-Python accepts only the existing allowed PDF/A profiles, allowing the new
-capitalization of their built-in names. Custom profiles still require an exact
-name, hash, rule count and matching engine versions.
-
 ## Keep changes focused
 
 Move code when it gives a responsibility a clear owner. A shorter central file
@@ -136,8 +128,7 @@ Keep public interfaces, original inputs and useful debug output intact.
 See [project status](PROJECT_STATUS.md), [contribution rules](../CONTRIBUTING.md)
 and the [documentation map](README.md).
 
-The former web workbench and its deployment files are removed. The Java validator
-is the normal checking tool; Python CLI code remains for regressions and diagnostics.
+The standalone Java validator provides desktop and command-line validation.
 
 Rebuild the diagram with `scripts/build_architecture_diagram.py`, passing the
 current creator and validator JARs. It reads versions and rule counts from source

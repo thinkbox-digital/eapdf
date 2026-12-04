@@ -1,4 +1,0 @@
-# Optional Python CLI validator and regression tests; desktop JARs need no Python.
-pikepdf>=10.18.3,<11
-pypdf>=7.2.0,<8
-olefile>=0.47,<1

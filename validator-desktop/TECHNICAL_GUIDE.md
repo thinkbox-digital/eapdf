@@ -6,9 +6,7 @@ A file can now receive **PASS** when the required checks complete successfully.
 Actual violations produce **FAIL**. Required comparisons with unavailable evidence
 still produce **INCOMPLETE**. Operational errors, cancellation and timeouts also
 produce **INCOMPLETE**, unless a completed check has already proved a violation.
-Finding wording and occurrence counts can differ because the two engines
-aggregate individual observations differently; rule decisions are compared for
-every file. This is automated validation, not independent certification.
+Validation findings include rule decisions and supporting observations.
 
 Checks include PDF/A, selected ISO 32005 structure rules, EA-PDF identification,
 XMP types, catalog/profile settings, original and embedded file bytes, source
@@ -44,7 +42,7 @@ From the repository root, using Java 21 and Maven:
 mvn -f validator-desktop/pom.xml verify
 ```
 
-On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.5.0-beta.1.jar`.
+On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.7.0-beta.5.jar`.
 Override the build directory with `-Deapdf.build.directory=/tmp/your-build`.
 No build files are written to the creator's `target/` directory.
 `verify` checks the final shaded JAR's manifest, ZIP CRCs, bundled runtime classes,
@@ -55,16 +53,16 @@ To build, verify and atomically replace the distributable:
 
 ```sh
 python3 scripts/package_validator.py
-sha256sum dist/eapdf-validator-2.5.0-beta.1.jar
+sha256sum dist/eapdf-validator-2.7.0-beta.5.jar
 ```
 
-Publish the executable `eapdf-validator-2.5.0-beta.1.jar`, not the unshaded `original-` JAR.
+Publish the shaded executable `eapdf-validator-2.7.0-beta.5.jar`.
 The packaging command verifies the build before replacing the distributable.
 
 ## Run
 
 ```sh
-java -jar /path/to/eapdf-validator-2.5.0-beta.1.jar
+java -jar /path/to/eapdf-validator-2.7.0-beta.5.jar
 ```
 
 The JAR includes its runtime libraries, rules and specification references; only
@@ -145,7 +143,7 @@ sample, stop a second run and check temporary-file cleanup on a graphical deskto
 mvn -f validator-desktop/pom.xml -Deapdf.validator.uiTest=true test
 ```
 
-The app bundles the same veraPDF component versions used by the pinned
-1.31.224 CLI: core 1.31.56, pdf-model 1.31.14, parser 1.31.71, validation-model 1.31.221.
+The app bundles veraPDF core 1.31.59, pdf-model 1.31.14, parser 1.31.76 and
+validation-model 1.31.245.
 Versions and the unchanged rule/profile hashes are checked before use. The
 PDF/A library runs directly in Java; no CLI installation is needed.

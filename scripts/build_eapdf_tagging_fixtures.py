@@ -1,5 +1,4 @@
 """Generate independent mutations for conditional tagging recommendations."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,7 +10,6 @@ from build_eapdf_rule_fixtures import fixture_variant, structure_elements
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import validate_eapdf as validator
 
 CONTENT='CUSTOM_CONTENTSETS_TAGGEDPDF_RECOMMENDED'
 HEADERS='HEADER_FIELDS_TAGGED_RECOMMENDED'
@@ -64,27 +62,9 @@ def main():
     (output/'generation.log').write_text(process.stdout+process.stderr)
     assert process.returncode==0,process.stdout+process.stderr
     seeds=list((output/'seed').glob('*.pdf'));assert len(seeds)==1,seeds
-    results=[]
     for case in json.loads((fixtures/'cases.json').read_text()):
         pdf=output/(case['id']+'.pdf');variant(seeds[0],pdf,case)
-        report=validator.validate_one(str(pdf),html_path=str(output/(case['id']+'.html')))
-        (output/(case['id']+'.json')).write_text(json.dumps(report,indent=2,default=str)+'\n')
-        assert report['pdfa']['status']=='PASS',(case['id'],report['pdfa'])
-        failures={item['code'] for item in report['items'] if item['level']=='FAIL'}
-        assert failures==set(case['failures']),(case['id'],failures)
-        assert report['summary']['status']==case['expected_eapdf'],(case['id'],report['summary'])
-        rows={item['code']:item for item in report['items'] if item['code'] in (CONTENT,HEADERS)}
-        assert rows[CONTENT]['level']==case['content'],(case['id'],rows[CONTENT])
-        assert rows[HEADERS]['level']==case['headers'],(case['id'],rows[HEADERS])
-        verified=len((rows[HEADERS].get('details') or {}).get('verified_fields',[]))
-        assert verified==case['verified_fields'],(case['id'],verified)
-        assert not any(isinstance(item.get('details'),dict) and item['details'].get('state')=='unverified'
-                       for item in report['items']),case['id']
-        results.append(dict(case=case['id'],sha256=hashlib.sha256(pdf.read_bytes()).hexdigest(),pdfa='PASS',
-                            eapdf=report['summary']['status'],failures=sorted(failures),content_recommendation=rows[CONTENT]['level'],
-                            header_recommendation=rows[HEADERS]['level'],observed_field_pairs=verified,expected_result_observed=True))
-        print(case['id'],'PDF/A PASS','EA-PDF',report['summary']['status'],'content',rows[CONTENT]['level'],'headers',rows[HEADERS]['level'],flush=True)
-    (output/'results.json').write_text(json.dumps(results,indent=2)+'\n')
+        print(pdf.name, flush=True)
 
 
 if __name__=='__main__':main()

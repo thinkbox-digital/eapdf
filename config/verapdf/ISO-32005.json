@@ -15,10 +15,5 @@
   "profile_sha256": "9e49c6f93e2d62c150f6ac1c842e90f1e5bf6a7a336420db0f94eda384c58624",
   "profile_name": "EA-PDF ISO 32005 upstream rules (veraPDF 1.31.224)",
   "model_selector": "PDFUA_2",
-  "status": "Local selection of unchanged upstream rules; not an officially published standalone profile",
-  "reported_versions": {
-    "apps": "1.31.224",
-    "core": "1.31.56",
-    "validation-model": "1.31.221"
-  }
+  "status": "Local selection of unchanged upstream rules; not an officially published standalone profile"
 }

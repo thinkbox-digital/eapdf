@@ -51,7 +51,7 @@ jobs:
           cache-dependency-path: browser-viewer/package-lock.json
       - name: Install acceptance dependencies
         run: |
-          python -m pip install --require-hashes -r requirements-validator.lock
+          python -m pip install --require-hashes -r requirements-release-acceptance.lock
           python browser-viewer/scripts/install-ci-firefox.py "$RUNNER_TEMP/firefox-tools"
           sudo apt-get update
           sudo apt-get install -y xvfb xauth x11-utils

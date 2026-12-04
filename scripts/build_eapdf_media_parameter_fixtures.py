@@ -1,4 +1,6 @@
 """Retain parameter text despite MIME recovery and whitespace cleanup."""
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path
 import hashlib
 import json
@@ -12,7 +14,7 @@ import pikepdf
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 
 def main():
@@ -48,7 +50,7 @@ def main():
     for name,failures in recipes:
         retained=name.startswith(('quoted-source','malformed-source'))
         with pikepdf.open(quoted if retained else isolated) as pdf:
-            root,namespaces,_=v.parse_xmp(v.read_metadata_stream(pdf),v.Report('parse'))
+            root,namespaces = v.parse_xmp(v.read_metadata_stream(pdf))
             for prefix,uri in namespaces.items():ET.register_namespace(prefix,uri)
             row=root.find('.//'+v.qn(v.NS_PDFMAILMETA,'attachments')+'/'+v.qn(v.NS_RDF,'Bag'))[0]
             node=row.find(v.qn(v.NS_PDFMAILMETA,'Content-Type'))
@@ -78,8 +80,9 @@ def main():
                 source_stream.Params.CheckSum=pikepdf.String(hashlib.md5(changed).digest())
                 asset=root.find('.//'+v.qn(v.NS_PDFMAILMETA,'assets')+'/'+v.qn(v.NS_RDF,'Bag'))[0]
                 asset.find(v.qn(v.NS_PDFMAILMETA,'Checksum')).text=v.md5hex(changed)
-                message=v.BytesParser(policy=v.policy.default).parsebytes(changed)
-                content_type=v.summarize_email_attachments(message,changed)[0]['content_type']
+                message = BytesParser(policy=policy.default).parsebytes(changed)
+                part = next(part for part in message.walk() if part.get_filename())
+                content_type = next(value for key, value in part.raw_items() if key.lower() == 'content-type')
                 node.text=content_type if name.endswith('preserved') else 'text/plain; name="A B.txt"'
                 stream.Mail_MediaTypeParameters=pikepdf.String(node.text.split(';',1)[1])
             packet=ET.tostring(root,encoding='utf-8')

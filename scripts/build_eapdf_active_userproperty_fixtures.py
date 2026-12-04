@@ -6,7 +6,7 @@ from pathlib import Path
 import pikepdf
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 from build_eapdf_message_owner_fixtures import structure_elements, guid_property
 
 ROOT = Path(__file__).resolve().parents[1]

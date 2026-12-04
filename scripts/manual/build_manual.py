@@ -26,6 +26,7 @@ from reportlab.platypus.tableofcontents import TableOfContents
 ROOT=Path(__file__).resolve().parents[2]
 SOURCE=ROOT/'docs/manual/user-manual.html'
 MANUAL=ROOT/'docs/EA-PDF_User_Manual.pdf'
+ASSETS=ROOT/'src/main/resources/assets'
 
 
 def sha(path):
@@ -56,10 +57,18 @@ class ManualDocument(BaseDocTemplate):
 
 
 def build(source,destination,bold_font):
-    regular=ROOT/'src/main/resources/assets/DejaVuSans.ttf';mono=ROOT/'src/main/resources/assets/LiberationSans-Regular.ttf'
+    regular=ASSETS/'DejaVuSans.ttf'
+    mono=ASSETS/'DejaVuSansMono.ttf'
     pdfmetrics.registerFont(TTFont('ManualSans',str(regular)))
     pdfmetrics.registerFont(TTFont('ManualBold',str(bold_font)))
-    pdfmetrics.registerFont(TTFont('ManualCode',str(mono)))
+    code_font = TTFont('ManualCode', str(mono))
+    # ReportLab 5.1.3 stores the trailing hmtx widths scaled to PDF units.
+    # Subsetting needs the original font units from the last full hmtx record.
+    full_metrics = int.from_bytes(code_font.face.get_table('hhea')[34:36], 'big')
+    metrics = code_font.face.hmetrics
+    shared_width = metrics[full_metrics - 1][0]
+    metrics[full_metrics:] = [(shared_width, bearing) for _, bearing in metrics[full_metrics:]]
+    pdfmetrics.registerFont(code_font)
     pdfmetrics.registerFontFamily('ManualSans',normal='ManualSans',bold='ManualBold',italic='ManualSans',boldItalic='ManualBold')
     rl_config.invariant=1
     blue=colors.HexColor('#103f5b');ink=colors.HexColor('#173047')
@@ -74,7 +83,7 @@ def build(source,destination,bold_font):
         'note':ParagraphStyle('Note',parent=body,backColor=colors.HexColor('#eef3f7'),borderPadding=9,spaceBefore=8,spaceAfter=16),
         'toc':ParagraphStyle('ContentsEntry',parent=body,fontSize=11,leading=17,spaceBefore=8)}
     width,height=A4;left=48;usable=width-left*2
-    doc=ManualDocument(str(destination),pagesize=A4,leftMargin=left,rightMargin=left,topMargin=48,bottomMargin=49,title='EA-PDF User Manual',author='Thinkbox.DIGITAL',subject='Beginner guide to the creator, Java validator, optional Python validator and browser viewer',creator='EA-PDF manual builder',keywords='email, EA-PDF, PDF/A, creator, validator, viewer, user manual',pageCompression=1)
+    doc=ManualDocument(str(destination),pagesize=A4,leftMargin=left,rightMargin=left,topMargin=48,bottomMargin=49,title='EA-PDF User Manual',author='Thinkbox.DIGITAL',subject='Beginner guide to the creator, Java validator and browser viewer',creator='EA-PDF manual builder',keywords='email, EA-PDF, PDF/A, creator, validator, viewer, user manual',pageCompression=1)
     def decorate(canvas,document):
         canvas.saveState();canvas.setStrokeColor(colors.HexColor('#d2dce4'));canvas.line(left,35,width-left,35)
         canvas.setFont('ManualSans',8);canvas.setFillColor(colors.HexColor('#435867'))
@@ -121,7 +130,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--creator-jar',type=Path,default=ROOT / 'dist' / ('emailtopdfa-' + (ROOT / 'VERSION').read_text().strip() + '.jar'))
     parser.add_argument('--validator-jar',type=Path,default=ROOT / 'dist' / ('eapdf-validator-' + (ROOT / 'VERSION').read_text().strip() + '.jar'))
-    parser.add_argument('--bold-font',type=Path,default=Path('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'))
+    parser.add_argument('--bold-font',type=Path,default=ASSETS/'DejaVuSans-Bold.ttf')
     parser.add_argument('--output',type=Path,default=MANUAL)
     args=parser.parse_args();args.output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='eapdf-manual-build-',dir='/tmp') as directory:
@@ -129,7 +138,7 @@ def main():
         classpath=os.pathsep.join(str(p.resolve()) for p in [args.creator_jar,args.validator_jar])
         helper=ROOT/'scripts/manual/ManualPdf.java'
         subprocess.run(['javac','-cp',classpath,'-d',str(work),str(helper)],check=True,cwd=ROOT)
-        report=args.output.with_suffix('.pdfa-validation.json');icc=ROOT/'src/main/resources/assets/sRGB.icc'
+        report=args.output.with_suffix('.pdfa-validation.json');icc=ASSETS/'sRGB.icc'
         subprocess.run(['java','-Xmx512m','-cp',str(work)+os.pathsep+classpath,'eapdf.ManualPdf',str(intermediate),str(args.output.resolve()),str(icc),str(report.resolve())],check=True,cwd=ROOT)
         edition=ET.parse(SOURCE).find(".//p[@class='edition']")
         if edition is None or not edition.get('data-edition'): raise ValueError('Manual source must declare data-edition')

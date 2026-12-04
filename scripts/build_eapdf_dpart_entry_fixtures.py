@@ -5,7 +5,7 @@ import pikepdf
 import sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 OUT=ROOT/'tests/fixtures/eapdf/validator-dpart-entries'
 SEED=ROOT/'tests/fixtures/eapdf/validator-operands/valid.pdf'
 

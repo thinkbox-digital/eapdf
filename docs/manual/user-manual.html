@@ -7,9 +7,9 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <body>
 <section class="chapter" id="start">
 <h1>EA-PDF</h1>
-<p class="edition" data-edition="2026-12-04">User Manual · Creator and validators 2.7.0-beta.4 · documentation revision 4 December 2026</p>
+<p class="edition" data-edition="2026-12-04">User Manual · Creator and validators 2.7.0-beta.5 · documentation revision 4 December 2026</p>
 <p>EA-PDF converts email into PDF files for preservation and access. It supports saved EML and MSG messages, PST and MBOX mailboxes, and Gmail downloads.</p>
-<p>The creator produces readable email pages with structured metadata and retained source messages and attachments where the selected profile allows them. The validators check PDF/A and EA-PDF requirements. The viewer lets people browse messages, collections and embedded files.</p>
+<p>The creator produces readable email pages with structured metadata and retained source messages and attachments where the selected profile allows them. The Validator checks PDF/A and EA-PDF requirements. The viewer lets people browse messages, collections and embedded files.</p>
 <p>Created by <strong>Thinkbox.DIGITAL</strong>.</p>
 <p class="note">Screenshots use fictional mail in the current released applications on Linux. Window borders and file pickers can differ on other systems. The images illustrate the interface but do not replace package acceptance checks.</p>
 </section>
@@ -52,7 +52,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>A collection's outer pages are its introduction and index. To read the actual emails, open its embedded message PDFs. A basic PDF reader may show only those outer pages. The project viewer supports browsing these children.</p>
 </section>
 <section class="chapter" id="installation"><h1>2. Get the tools ready</h1>
-<p>Open the <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4">release downloads</a>. Install a desktop version of Java 21 or later, then download the apps you need.</p>
+<p>Open the <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5">release downloads</a>. Install a desktop version of Java 21 or later, then download the apps you need.</p>
 <ul><li><strong>Desktop Viewer:</strong> open a PDF and browse its email and attachments.</li><li><strong>Validator:</strong> check a PDF and save a report.</li><li><strong>Creator:</strong> turn email into PDFs in a desktop window.</li></ul>
 <p>The Creator can run with built-in settings. See the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/config/README.md">configuration guide</a> to customize them.</p>
 <p>Double-click a desktop app’s JAR file to open it. A JAR is the app itself. If a ZIP or archive program opens, use <strong>Open with</strong> in your file manager and select Java.</p>
@@ -63,6 +63,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <h2>Convert one email</h2>
 <ol><li>Open the creator GUI and select the <strong>Local Email</strong> tab.</li><li>Beside <strong>Input file or folder</strong>, click <strong>Browse...</strong> and select an EML or MSG.</li><li>Beside <strong>Output directory</strong>, select your PDF output folder. Enter or choose a separate writable folder. This field is required; the GUI does not choose a default output directory.</li><li>Choose <strong>One PDF per email (s, default)</strong>.</li><li>The creator identity defaults to <strong>Thinkbox.DIGITAL</strong>. Use <strong>Creator identity...</strong> only when an override is needed for this session.</li><li>For a first attempt, keep the normal feature settings and leave signing off.</li><li>Click <strong>Convert Local Input</strong>.</li><li>Wait for <strong>Finished. Your files are ready.</strong> Then click <strong>Open output folder</strong>.</li></ol>
 <p>Read the summary before using the result. If a file was rejected, a message could not be converted, or a limit was reached, keep that explanation with the output. Creation is followed by validation and visual inspection; it is not a substitute for either.</p>
+<p>The Creator accepts a leading UTF-8 byte-order mark in EML and MBOX and preserves the bytes of retained EML sources. If an entire EML or MBOX was saved as UTF-16 or UTF-32, re-export it from the mail program in its original mail format. A MIME body can use its own encoding. Review the conversion warnings when the Creator uses a byte-order mark to recover a missing or conflicting body charset, or replaces invalid text bytes.</p>
 <figure><img src="screenshots/creator-ready.png" alt="Creator with a folder selected, an output directory and the combined archive profile."/><figcaption>Creator setup. This example selects a folder containing two fictional emails and the 1m archive profile. For a single email, choose the first profile option.</figcaption></figure>
 <h2>Convert a folder or mailbox</h2>
 <p>Select a directory, PST or MBOX instead of one message. A directory import includes supported message files beneath it. Relative EML/MSG folders become collection groups when you choose 1c/1ci. Unsupported or unrecognized inputs are reported rather than silently treated as email.</p>
@@ -103,11 +104,11 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 </section>
 <section class="chapter" id="java-validator"><h1>5. Standalone Java validator</h1>
 <h2>Check a PDF locally</h2>
-<p>This is the easiest validator to install. It needs Java 21 or later and the single validator JAR. Its PDF/A engine, EA-PDF rules and selected ISO structure profile are bundled. It does not require Docker or Python and does not connect to an email account.</p>
+<p>The standalone Validator needs Java 21 or later and the validator JAR. Its PDF/A engine, EA-PDF rules and selected ISO structure profile are bundled. It does not require Docker or Python and does not connect to an email account.</p>
 <ol><li>Double-click the Validator JAR.</li><li>Click <strong>Choose PDF...</strong> and select the finished PDF, or enter its path in the PDF field.</li><li>Validation starts when a file is selected. Use <strong>Validate</strong> to run it again. Watch the stage/progress indicator.</li><li>Read the overall result at the bottom when the run finishes.</li><li>Select a finding row to read its details. The <strong>Specification</strong> pane shows any cited pages in their original layout.</li><li>Use <strong>Keyword in Rule</strong> to narrow the rule list. Clearing it restores the list.</li><li>Click <strong>Save report...</strong> to save the JSON report with your records.</li></ol>
 <figure><img src="screenshots/validator-complete.png" alt="The standalone validator showing a PASS result for the fictional email archive and a table of rules."/><figcaption>A completed standalone validation. The bottom line reports the overall result, PDF/A result and declared EA-PDF profile. N/A rows can be normal when a rule applies to a different profile.</figcaption></figure>
 <h2>Understand the result</h2>
-<p><strong>Validate the main email PDF and its email PDF children.</strong> The validators always run EA-PDF checks, including PDF/A and applicable ISO 32005 checks. There is no separate validation-target selector.</p>
+<p><strong>Validate the main email PDF and its email PDF children.</strong> The Validator runs EA-PDF, PDF/A and applicable ISO 32005 checks. There is no separate validation-target selector.</p>
 <table><tr><th>Result</th><th>What to do</th></tr>
 <tr><td>PASS</td><td>The required implemented checks completed successfully. Keep the report. Still inspect important pages and attachments against your source.</td></tr>
 <tr><td>FAIL</td><td>A completed check found a violation. Read the failing rule and its details. Recreate from the source if appropriate; the validator does not repair the PDF.</td></tr>
@@ -121,17 +122,14 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>Click <strong>Stop</strong> during validation to cancel. A stopped check is incomplete. A saved JSON report is a structured text file that another program can read. Save it alongside the PDF, using a different filename. Reports can include message details; protect them like the email itself.</p>
 <p>Validation reads the PDF and does not rewrite it. It does not establish certificate issuer trust, check certificate revocation, or replace signature verification in a suitable PDF/signature tool.</p>
 </section>
-<section class="chapter" id="python-validator"><h1>6. Optional Python validator</h1>
-<p>For everyday checks, open the desktop Validator. The Python validator is an optional diagnostic tool described in the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/docs/CONVERSION_OPERATIONS.md">technical documentation</a>.</p>
-</section>
-<section class="chapter" id="viewer"><h1>7. Viewer: read messages and attachments</h1>
+<section class="chapter" id="viewer"><h1>6. Viewer: read messages and attachments</h1>
 
 <h2 id="desktop-viewer">Open a PDF in Desktop Viewer</h2>
-<ol><li><a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.4/eapdf-desktop-viewer-full-0.12.0.jar">Download Desktop Viewer 0.12.0</a> and double-click the JAR.</li><li>Choose <strong>Open PDF…</strong> or drag a PDF into the window.</li><li>Select a message or folder to see its pages. Use the Files pane to preview or save an attachment. In a collection, open a member and use <strong>Parent</strong> to return.</li><li>Use <strong>Search</strong> to find text. Open Portfolio view when you want to browse the files in a PDF Portfolio.</li></ol>
+<ol><li><a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.5/eapdf-desktop-viewer-full-0.12.0.jar">Download Desktop Viewer 0.12.0</a> and double-click the JAR.</li><li>Choose <strong>Open PDF…</strong> or drag a PDF into the window.</li><li>Select a message or folder to see its pages. Use the Files pane to preview or save an attachment. In a collection, open a member and use <strong>Parent</strong> to return.</li><li>Use <strong>Search</strong> to find text. Open Portfolio view when you want to browse the files in a PDF Portfolio.</li></ol>
 <p>When <strong>Opening EA-PDF</strong> appears during a slow open, click <strong>Cancel</strong> or press Esc to stop.</p>
 <p>Desktop Viewer requires a desktop version of Java 21 or later. On Linux, the app uses a graphical session with GTK 3. See the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/desktop-viewer/USER_GUIDE.md">Desktop Viewer guide</a> for more controls.</p>
 <h2>Read in your browser</h2>
-<p>The <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4">Full browser reader</a> is an alternative for Chromium and Firefox.</p>
+<p>The <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5">Full browser reader</a> is an alternative for Chromium and Firefox.</p>
 <h2>Install in Chromium or Chrome</h2>
 <p>Use the Chromium viewer ZIP, extract it, and keep the extracted folder in a stable location. The current package requires Chromium 156 or newer.</p>
 <ol><li>Enter <code>chrome://extensions</code> in the browser's address bar.</li><li>Enable <strong>Developer mode</strong>.</li><li>Click <strong>Load unpacked</strong> and select the extracted extension folder containing <code>manifest.json</code>.</li><li>Open the extensions menu and click <strong>EA-PDF viewer beta</strong>. Pin it if you want easy access.</li></ol>
@@ -178,7 +176,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>The right pane shows the selected conversation. Up/Down selects the previous or next message. Scrolling at the top or bottom of a message also moves within that conversation. <strong>Confirmed</strong> marks header-based links. Optional experimental subject inference groups independent chains under a conversation heading without inventing reply parents.</p>
 <p>Within each <strong>Files in this PDF</strong> group, files sort by their source EML filename when available, then by their own filename.</p>
 </section>
-<section class="chapter" id="settings"><h1>8. Settings, signatures and preservation</h1>
+<section class="chapter" id="settings"><h1>7. Settings, signatures and preservation</h1>
 <h2>Make repeatable settings</h2>
 <p>Use the Creator window to choose output and accessibility settings. Select <strong>Creator identity</strong> to enter the name of the person or organization responsible for the PDF.</p>
 <table><tr><th>Setting</th><th>Meaning</th></tr><tr><td>searchIndex.enabled / searchIndex.fullTextEnabled</td><td>Enable embedded search indexes and full-text generation for supported archives. Both default to true for command-line conversions. Unsupported or invalid indexes fall back to page scanning.</td></tr><tr><td>accessibility</td><td>Language, reading direction, page labels and partial semantic tagging. Experimental unavailable options do not prove accessibility conformance.</td></tr></table>
@@ -192,10 +190,10 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <ol><li>Keep the original inputs separately, especially original PST and MBOX containers.</li><li>Keep the PDFs, requested sidecars, conversion log and validation reports.</li><li>Record the creator/validator version and settings used.</li><li>For significant work, record SHA-256 checksums. A checksum is a fingerprint used to detect changed bytes; it is not a validation result.</li><li>Back up the record and spot-check recovery from that backup.</li></ol>
 <p>The viewer's metadata CSV can help you inventory messages. It does not replace the source emails or the PDF. Do not assume isolated output is safe to share without reviewing its visible text and metadata.</p>
 </section>
-<section class="chapter" id="command-line"><h1>9. Command-line reference and batch work</h1>
+<section class="chapter" id="command-line"><h1>8. Command-line reference and batch work</h1>
 <p>For scripted conversion, validation, and maintenance, see the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/TECHNICAL_GUIDE.md">technical guide</a>. The desktop apps are covered in Get the tools ready.</p>
 </section>
-<section class="chapter" id="troubleshooting"><h1>10. Troubleshooting</h1>
+<section class="chapter" id="troubleshooting"><h1>9. Troubleshooting</h1>
 <table><tr><th>What you see</th><th>What to check next</th></tr>
 <tr><td>JAR will not open, or opens as an archive</td><td>Install a desktop version of Java 21 or later. Right-click the JAR, choose Open with, and select Java.</td></tr>
 <tr><td>Creator identity</td><td>Defaults to Thinkbox.DIGITAL. Use Creator identity... in the GUI or set creator in configuration to override it.</td></tr>
@@ -207,7 +205,6 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <tr><td>Conversion seems paused after rendering</td><td>Check the current stage. Assembly, checks and publication can still be running. Use Stop if you decide to cancel, then read the final summary.</td></tr>
 <tr><td>Memory, decoded-byte, XML or scratch limit</td><td>Use a smaller source/export, fewer parallel workers, and enough free disk/RAM. A security limit can reject a valid file. Read the reason instead of calling it compliant.</td></tr>
 <tr><td>Java validation is INCOMPLETE</td><td>Read VALIDATION_INCOMPLETE and affected findings. Missing/unsupported evidence differs from a proved rule violation. Increasing RAM cannot supply evidence that is absent.</td></tr>
-<tr><td>Web PDF/A error or no JSON from veraPDF</td><td>Confirm Docker works for the server account, the required image is present, and the worker has enough resources. The Java validator includes its PDF/A engine and is an alternative.</td></tr>
 <tr><td>Web 400, 401, 429 or 503</td><td>400: request/input/host may be rejected. 401: credentials needed. 429: job capacity full. 503: TLS/auth configuration or availability problem. Ask the administrator if needed.</td></tr>
 <tr><td>Web download/report link no longer works</td><td>It may have expired. Save reports and outputs promptly; run again only if necessary.</td></tr>
 <tr><td>Gmail refuses authorization or uses the wrong account</td><td>Check Desktop OAuth credentials, test-user access, account selection and the chosen token directory. Reset only the intended token cache if a new sign-in is needed.</td></tr>
@@ -216,16 +213,16 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <tr><td>Signature has an unknown issuer</td><td>A self-signed/test certificate is not normally trusted. Verify integrity and issuer trust separately; EA-PDF validation does not establish them.</td></tr></table>
 <h2>Practical resource limits</h2>
 <p>At the hardened checkpoint, browser roots are limited to 512 MiB, embedded streams to 32 MiB and total extracted bytes to 128 MiB per session. Child PDFs are limited to 128 and nesting to eight levels. Linked downloads stop at 64 MiB or 30 seconds. Image and normal PDF.js decode limits can stop processing sooner.</p>
-<p>The corrected viewer allows up to 16 MiB for each metadata stream and retains XML depth and node limits. When metadata cannot be read, the status and Reading notes explain that message lists and CSV export are unavailable. Pages may still display. The corrected Python command-line validator keeps its 512 MiB parser allowance and gives the trusted Docker client a separate, bounded 4 GiB address-space allowance. Address space is not the same as RAM usage.</p>
-<p>The Java/Python validators normally limit a decoded non-image stream to 64 MiB, metadata to 16 MiB, aggregate decoded bytes to 512 MiB and embedded-file inspections to 2,048. Temporary work is monitored. Python bounded decoding does not handle all valid PDF filters; unsupported filters or predictors produce an incomplete assessment. See <code>docs/security/HARDENING.md</code> for settings and precise scope.</p>
+<p>The corrected viewer allows up to 16 MiB for each metadata stream and retains XML depth and node limits. When metadata cannot be read, the status and Reading notes explain that message lists and CSV export are unavailable. Pages may still display.</p>
+<p>The Validator sets stream, metadata and working-storage limits based on the available heap and disk space. See <code>docs/security/HARDENING.md</code> for the defaults and settings.</p>
 <p>Start with small exports and a low worker count. Very large mailbox work depends on your machine and is outside this checkpoint's acceptance runs. Do not repeatedly retry a file without reading why the previous attempt stopped.</p>
 <h2>Ask for help without sharing private email</h2>
 <p>Record the tool/version, operating system, exact error text, selected profile and the stage where it stopped. Include a checksum and a sanitized log/report if appropriate. Review logs before posting them: paths, addresses, subjects and attachment details can be private. Provide a minimal shareable example when one is needed.</p>
 </section>
-<section class="chapter" id="maintenance"><h1>11. Updates and help</h1>
+<section class="chapter" id="maintenance"><h1>10. Updates and help</h1>
 <h2>Edition and verification notes</h2>
 <p>This manual was updated on 25 November 2026.</p>
-<p class="note"><strong>Edition and availability.</strong> This guide covers creator and validator 2.7.0-beta.4, Desktop Viewer 0.12.0, and Full browser reader 1.18.0. The Full reader reports an incomplete inventory when it reaches a file inspection limit. macOS Firefox rendering still needs platform verification. Read the release notes for the exact package you use.</p>
+<p class="note"><strong>Edition and availability.</strong> This guide covers creator and validator 2.7.0-beta.5, Desktop Viewer 0.12.0, and Full browser reader 1.19.0. The Full reader reports an incomplete inventory when it reaches a file inspection limit. macOS Firefox rendering still needs platform verification. Read the release notes for the exact package you use.</p>
 <p>The names, addresses, messages and attachments in the screenshots are fictional. The screenshots come from the actual applications on Linux; window borders and file pickers will look different on other systems. Linux and the listed browser versions are the tested environment.</p>
 <h2>Update carefully</h2>
 <p>Keep a copy of your configuration, originals and completed records. Read the new release notes, download the intended files, and test a small known email before a large job. Replacing a JAR does not update a conversion that is already running. Unpacked viewer installations need an explicit reload and a new viewer tab.</p>

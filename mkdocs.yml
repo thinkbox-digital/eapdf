@@ -53,7 +53,6 @@ nav:
       - Convert local email: manual/creator.md
       - Download from Gmail: manual/gmail.md
       - Standalone Java validator: manual/java-validator.md
-      - Python CLI validator: manual/python-validator.md
       - Read with the viewer: manual/viewer.md
       - Settings: manual/settings.md
       - Command line: manual/command-line.md

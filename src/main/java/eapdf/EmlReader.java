@@ -23,7 +23,7 @@ class EmlReader {
       "(" + ENCODED_WORD + ")(?=" + ENCODED_WORD + ")");
 
   static int headerEnd(byte[] raw) {
-    int end = 0;
+    int end = UnicodeBom.utf8PrefixLength(raw);
     while (end < raw.length) {
       int start = end;
       while (end < raw.length && raw[end] != '\r' && raw[end] != '\n') end++;
@@ -35,10 +35,11 @@ class EmlReader {
   }
 
   static Session mimeSession(byte[] raw) {
+    int start = UnicodeBom.utf8PrefixLength(raw);
     int end = headerEnd(raw);
     boolean utf8 = true;
     try {
-      StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(raw, 0, end));
+      StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(raw, start, end - start));
     } catch (CharacterCodingException legacyHeaders) {
       // Keep the existing byte mapping for headers that are not valid UTF-8.
       utf8 = false;
@@ -46,6 +47,16 @@ class EmlReader {
     Properties properties = new Properties();
     properties.setProperty("mail.mime.allowutf8", Boolean.toString(utf8));
     return Session.getInstance(properties);
+  }
+
+  static MimeMessage parseMessage(byte[] raw) throws MessagingException {
+    return parseMessage(raw, UnicodeBom.messagePrefixLength(raw, "EML"));
+  }
+
+  private static MimeMessage parseMessage(byte[] raw, int start) throws MessagingException {
+    // MIME slices borrow this immutable source buffer during synchronous extraction.
+    return new MimeMessage(mimeSession(raw),
+        new jakarta.mail.util.SharedByteArrayInputStream(raw, start, raw.length - start));
   }
 
   static EmailRecord readEml(String path, String globalId, List<String> archiveEmails, boolean debug) throws Exception {
@@ -71,82 +82,78 @@ class EmlReader {
 
   static EmailRecord readRfc822Bytes(byte[] raw, String sourcePath, String sourceFilename, String globalId, List<String> archiveEmails, boolean debug) throws Exception {
     ProcessingLimits.checkMessage(raw.length, sourcePath);
-    Session s = mimeSession(raw);
-    // MIME slices borrow this immutable source buffer during synchronous extraction.
-    // No MimeMessage/Part escapes; returned payloads own byte arrays before staging.
-    try (InputStream in = new jakarta.mail.util.SharedByteArrayInputStream(raw)) {
-      MimeMessage mm = new MimeMessage(s, in);
-      EmailRecord r = new EmailRecord();
-      r.sourceType = "eml";
-      r.sourcePath = Common.nz(sourcePath);
-      r.folderPath = "";
-      r.subject = decodedSubject(mm);
-      r.rawFrom = Common.header1(mm, "From");
-      r.rawTo = Common.header1(mm, "To");
-      r.rawCc = Common.header1(mm, "Cc");
-      r.rawBcc = Common.header1(mm, "Bcc");
-      r.rawReplyTo = Common.header1(mm, "Reply-To");
-      populateAddressMetadata(mm, r);
-      r.rawDateHeader = Common.header1(mm, "Date");
-      r.date = Common.fmtDate(mm.getSentDate());
-      r.sentXmp = Common.xmpDate(mm.getSentDate());
-      r.messageId = Common.header1(mm, "Message-ID");
-      r.inReplyTo.addAll(Common.headerValues(mm, "In-Reply-To"));
-      r.references.addAll(Common.headerValues(mm, "References"));
-      r.archiveGlobalId = Common.nz(globalId);
-      r.archiveEmails.addAll(archiveEmails);
+    int start = UnicodeBom.messagePrefixLength(raw, "EML");
+    MimeMessage mm = parseMessage(raw, start);
+    EmailRecord r = new EmailRecord();
+    r.sourceType = "eml";
+    r.sourcePath = Common.nz(sourcePath);
+    r.folderPath = "";
+    r.subject = decodedSubject(mm);
+    r.rawFrom = Common.header1(mm, "From");
+    r.rawTo = Common.header1(mm, "To");
+    r.rawCc = Common.header1(mm, "Cc");
+    r.rawBcc = Common.header1(mm, "Bcc");
+    r.rawReplyTo = Common.header1(mm, "Reply-To");
+    populateAddressMetadata(mm, r);
+    r.rawDateHeader = Common.header1(mm, "Date");
+    r.date = Common.fmtDate(mm.getSentDate());
+    r.sentXmp = Common.xmpDate(mm.getSentDate());
+    r.messageId = Common.header1(mm, "Message-ID");
+    r.inReplyTo.addAll(Common.headerValues(mm, "In-Reply-To"));
+    r.references.addAll(Common.headerValues(mm, "References"));
+    r.archiveGlobalId = Common.nz(globalId);
+    r.archiveEmails.addAll(archiveEmails);
 
-      MimeReads reads = new MimeReads(mm, r);
-      if (debug) dumpMimeStructure(mm, r, "", reads);
+    MimeReads reads = new MimeReads(mm, r);
+    if (debug) dumpMimeStructure(mm, r, "", reads);
 
-      BodyChoice choice = extractBodyChoice(mm, r, debug, reads);
-      ProcessingLimits.checkBody(choice.text, sourcePath);
-      ProcessingLimits.checkBody(choice.html, sourcePath);
-      r.textBody = Common.normalizeBody(choice.text);
-      r.bodyMime = choice.mime.isBlank() ? "text/plain" : choice.mime;
-      r.bodyBaseUri = choice.baseUri;
-      r.bodyLocationScopes = scopeNames(choice.locationScope);
-      r.htmlBody = !Common.nz(choice.html).isBlank() ? Common.normalizeHtml(choice.html) : Common.plainTextToHtml(r.textBody);
+    BodyChoice choice = extractBodyChoice(mm, r, debug, reads);
+    ProcessingLimits.checkBody(choice.text, sourcePath);
+    ProcessingLimits.checkBody(choice.html, sourcePath);
+    r.textBody = Common.normalizeBody(choice.text);
+    r.bodyMime = choice.mime.isBlank() ? "text/plain" : choice.mime;
+    r.bodyBaseUri = choice.baseUri;
+    r.bodyLocationScopes = scopeNames(choice.locationScope);
+    r.htmlBody = !Common.nz(choice.html).isBlank() ? Common.normalizeHtml(choice.html) : Common.plainTextToHtml(r.textBody);
 
-      r.sourceBytes = raw;
-      r.sourceFilename = !Common.nz(sourceFilename).isBlank() ? sourceFilename : (Common.safeFileStem(Common.nz(r.subject).isBlank() ? "message" : r.subject) + ".eml");
-      r.sourceMime = "message/rfc822";
-      if (Boolean.parseBoolean(s.getProperty("mail.mime.allowutf8"))) {
-        for (int i = 0, end = headerEnd(raw); i < end; i++) {
-          if (raw[i] < 0) {
-            r.sourceMime = "message/global";
-            break;
-          }
+    r.sourceBytes = raw;
+    r.sourceFilename = !Common.nz(sourceFilename).isBlank() ? sourceFilename : (Common.safeFileStem(Common.nz(r.subject).isBlank() ? "message" : r.subject) + ".eml");
+    r.sourceMime = "message/rfc822";
+    if (Boolean.parseBoolean(mm.getSession().getProperty("mail.mime.allowutf8"))) {
+      for (int i = start, end = headerEnd(raw); i < end; i++) {
+        if (raw[i] < 0) {
+          r.sourceMime = "message/global";
+          break;
         }
       }
-      r.afRelationship = "Source";
-
-      AssociatedFile src = new AssociatedFile();
-      src.filename = r.sourceFilename;
-      src.mime = r.sourceMime;
-      src.afRelationship = "Source";
-      src.bytes = raw;
-      src.description = Common.sourceDescription(r);
-      src.checksumMd5 = Common.md5Hex(src.bytes);
-      src.checksumSha256 = Common.sha256Hex(src.bytes);
-      src.emailAttachment = false;
-      r.associatedFiles.add(src);
-
-      collectRfc822AssociatedFiles(mm, r.associatedFiles, r, debug, new int[]{0}, reads);
-      reads.finish(r);
-      preferReadableAlternative(r, choice.plainMime);
-      Common.finalizeRecordMetadata(r);
-
-      if (debug) {
-        Common.dbg(r, "RFC822 subject=" + r.subject);
-        Common.dbg(r, "RFC822 raw date=" + r.rawDateHeader);
-        Common.dbg(r, "RFC822 normalized text len=" + r.textBody.length());
-        Common.dbg(r, "RFC822 normalized html len=" + r.htmlBody.length());
-        Common.dbg(r, "RFC822 associated files=" + r.associatedFiles.size());
-      }
-
-      return r;
     }
+    r.afRelationship = "Source";
+
+    AssociatedFile src = new AssociatedFile();
+    src.filename = r.sourceFilename;
+    src.mime = r.sourceMime;
+    src.afRelationship = "Source";
+    src.bytes = raw;
+    src.description = Common.sourceDescription(r);
+    src.checksumMd5 = Common.md5Hex(src.bytes);
+    src.checksumSha256 = Common.sha256Hex(src.bytes);
+    src.emailAttachment = false;
+    r.associatedFiles.add(src);
+
+    collectRfc822AssociatedFiles(mm, r.associatedFiles, r, debug, new int[]{0}, reads);
+    reads.finish(r);
+    preferReadableAlternative(r, choice.plainMime);
+    Common.finalizeRecordMetadata(r);
+
+    if (debug) {
+      Common.dbg(r, "RFC822 subject=" + r.subject);
+      Common.dbg(r, "RFC822 raw date=" + r.rawDateHeader);
+      Common.dbg(r, "RFC822 normalized text len=" + r.textBody.length());
+      Common.dbg(r, "RFC822 normalized html len=" + r.htmlBody.length());
+      Common.dbg(r, "RFC822 associated files=" + r.associatedFiles.size());
+    }
+
+    return r;
   }
 
   static void preferReadableAlternative(EmailRecord record, String plainMime) throws Exception {
@@ -466,21 +473,14 @@ class EmlReader {
     String charset = type == null ? null : type.getParameter("charset");
     try (InputStream input = reads==null?part.getInputStream():reads.open(part,part.getInputStream())) {
       byte[] bytes = ProcessingLimits.read(input, record.sourcePath);
+      UnicodeBom bom = UnicodeBom.detect(bytes);
+      Charset decoderCharset = mimeTextCharset(bytes, type, charset, bom, record);
+      int start = bom == null ? 0 : bom.length();
       String text;
-      Charset decoderCharset;
       try {
-        decoderCharset = type == null ? guessTextCharset(bytes)
-            : Charset.forName(MimeUtility.javaCharset(charset == null ? "US-ASCII" : charset));
-      } catch (IllegalArgumentException unsupported) {
-        // Keep the original MIME bytes; only the displayed recovery uses a guess.
-        decoderCharset = guessTextCharset(bytes);
-        Common.warn(record, ConversionDiagnostic.Code.TEXT_RECOVERED, "Unsupported MIME charset '" + charset + "'; displayed text recovered using "
-            + decoderCharset.name() + ". Original source bytes are retained.");
-      }
-      try {
-        text = decoderCharset.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+        text = decoderCharset.newDecoder().decode(ByteBuffer.wrap(bytes, start, bytes.length - start)).toString();
       } catch (CharacterCodingException invalidText) {
-        text = new String(bytes, decoderCharset);
+        text = new String(bytes, start, bytes.length - start, decoderCharset);
         String notice = "MIME text could not be decoded completely as " + decoderCharset.name()
             + "; invalid byte sequences were replaced in recovered text (" + Common.baseMimeType(contentType.metadata()) + ").";
         Common.warn(record, ConversionDiagnostic.Code.TEXT_RECOVERED, notice);
@@ -511,6 +511,32 @@ class EmlReader {
       }
       return new DecodedText("", contentType.metadata());
     }
+  }
+
+  private static Charset mimeTextCharset(byte[] bytes, ContentType type, String charset, UnicodeBom bom,
+                                         EmailRecord record) {
+    if (charset != null) {
+      try {
+        Charset declared = Charset.forName(MimeUtility.javaCharset(charset));
+        if (bom == null) return declared;
+        if (!bom.matches(declared)) {
+          Common.warn(record, ConversionDiagnostic.Code.TEXT_RECOVERED, "MIME charset '" + charset
+              + "' conflicts with a " + bom.charset.name() + " byte-order mark; displayed text uses the mark.");
+        }
+        return bom.charset;
+      } catch (IllegalArgumentException unsupported) {
+        Charset fallback = bom == null ? guessTextCharset(bytes) : bom.charset;
+        Common.warn(record, ConversionDiagnostic.Code.TEXT_RECOVERED, "Unsupported MIME charset '" + charset
+            + "'; displayed text recovered using " + fallback.name() + ".");
+        return fallback;
+      }
+    }
+    if (bom != null) {
+      Common.warn(record, ConversionDiagnostic.Code.TEXT_RECOVERED, "MIME text has no declared charset; displayed text recovered using the "
+          + bom.charset.name() + " byte-order mark.");
+      return bom.charset;
+    }
+    return type == null ? guessTextCharset(bytes) : Charset.forName(MimeUtility.javaCharset("US-ASCII"));
   }
 
   static BodyChoice extractBodyChoice(Part p, EmailRecord r, boolean debug) throws Exception {return extractBodyChoice(p,r,debug,null);}

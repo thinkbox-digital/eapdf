@@ -10,7 +10,7 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 
 def main():
@@ -35,16 +35,14 @@ def main():
     for mode, failures in modes:
         with pikepdf.Pdf.open(source) as pdf:
             data = v.read_metadata_stream(pdf)
-            root, namespaces, _ = v.parse_xmp(data, v.Report('parse'))
+            root, namespaces = v.parse_xmp(data)
             for prefix, uri in namespaces.items():
                 ET.register_namespace(prefix, uri)
             _, _, dparts = v.get_dpart_nodes(pdf)
             identity = next(item for item in dparts if 'Mail_GUID' in item['dpm'])
             original = str(identity['dpm']['Mail_GUID'])
-            elements = []
-            v.walk_struct_elems(pdf.Root.StructTreeRoot.K, elements,
-                                class_map=pdf.Root.StructTreeRoot.get('/ClassMap'))
-            properties = [prop for elem in elements for prop in v.parse_userproperties(elem['attrs'])
+            elements = v.structure_elements(pdf.Root.StructTreeRoot.K)
+            properties = [prop for elem in elements for prop in v.user_properties(elem)
                           if str(prop.get('/N', '')) == 'Mail_GUID']
             guid_nodes = list(root.iter(v.qn(v.NS_PDFMAILMETA, 'Mail_GUID')))
             if mode in ('guid-spaces-consistent', 'guid-uri-looking-text'):

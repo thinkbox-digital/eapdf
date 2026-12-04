@@ -8,7 +8,7 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 
 def main():
@@ -19,7 +19,7 @@ def main():
         samples = json.loads((ROOT / 'examples/eml/manifest.json').read_text())['samples']
         source = ROOT / 'examples/eml' / next(row['file'] for row in samples if row['profile'] == '1' + profile)
         with pikepdf.open(source) as pdf:
-            root, _, _ = v.parse_xmp(v.read_metadata_stream(pdf), v.Report('parse'))
+            root, _ = v.parse_xmp(v.read_metadata_stream(pdf))
             filename = v.flatten_attachments(root)[0]['Filename']
             member = next(f for f in v.get_embedded_files(pdf) if f['afrelationship'] == 'Data')
             spec = pdf.get_object(member['objgen'])

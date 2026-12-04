@@ -1,11 +1,13 @@
 """Retain source fidelity recommendations with unreadable and valid encoded V data."""
-import hashlib,json,re,sys
+import hashlib,json,sys
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path
 import pikepdf
 from build_eapdf_message_owner_fixtures import structure_elements
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 OUT=ROOT/'tests/fixtures/eapdf/validator-source-text-decoding'
 SEED=ROOT/'tests/fixtures/eapdf/validator-operands/valid.pdf'
 def main():
@@ -14,9 +16,8 @@ def main():
  for name in ('unreadable-subject','unreadable-raw-sent','unreadable-from','unreadable-generic-header',
               'valid-utf8-subject','valid-utf16-subject','readable-subject-mismatch','wrong-name-subject'):
   with pikepdf.open(SEED) as pdf:
-   source=v.summarize_source_emails(v.get_embedded_files(pdf));assert len(source)==1
-   raw=source[0]['header_values']['subject'];assert len(raw)==1
-   original=v.decoded_source_header(re.sub(r'\r?\n(?=[ \t])','',raw[0]).strip(' \t'))
+   [source] = [file for file in v.get_embedded_files(pdf) if file['afrelationship'] == 'Source']
+   original = str(BytesParser(policy=policy.default).parsebytes(source['bytes'])['Subject'])
    message=next(e for e in structure_elements(pdf) if e.get('/S')==pikepdf.Name('/Mail_Message'))
    key={'unreadable-raw-sent':'Mail_Raw_Sent','unreadable-from':'Mail_From','unreadable-generic-header':'Mail_X-Extra'}.get(name,'Mail_Subject')
    if name.startswith('unreadable'):value=pikepdf.String(b'\xef\xbb\xbf\xff')

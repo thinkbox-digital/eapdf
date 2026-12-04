@@ -45,7 +45,7 @@ Separate fallback font paths using the platform path separator (`:` on Linux, `;
 Gmail resume storage contains original private email bytes and checkpoint metadata. It is created only when configured, uses private POSIX permissions where supported, and remains until explicitly deleted. See [GMAIL.md](../docs/GMAIL.md) for recovery behavior.
 # Upstream validation profiles
 
-The Python validator ships a pinned [ISO 32005 profile selection](verapdf/README.md).
+The Java validator bundles a reviewed [ISO 32005 profile selection](verapdf/README.md).
 Deploy `config/verapdf/` with the validator and authoritative rule JSON. Complete
 validation requires verified upstream execution for PDF 2.0 logical structure;
 the profile excludes PDF/UA requirements.

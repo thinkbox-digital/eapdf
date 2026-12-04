@@ -25,7 +25,8 @@ class MboxReader {
       }
       if (Common.nz(r.folderPath).isBlank()) {
         boolean utf8 = Boolean.parseBoolean(EmlReader.mimeSession(messageBytes).getProperty("mail.mime.allowutf8"));
-        String message = new String(messageBytes, 0, EmlReader.headerEnd(messageBytes),
+        int start = UnicodeBom.utf8PrefixLength(messageBytes);
+        String message = new String(messageBytes, start, EmlReader.headerEnd(messageBytes) - start,
             utf8 ? StandardCharsets.UTF_8 : StandardCharsets.ISO_8859_1);
         String labels = Common.decodeMimeWord(headerValue(message, 0, message.length(), "X-Gmail-Labels"));
         if (!Common.nz(labels).isBlank()) r.folderPath = labels;
