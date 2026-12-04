@@ -406,7 +406,7 @@ footer #status{flex:0 1 auto}footer .privacy-note{margin-left:auto}
 
 #files .file-description{display:block;overflow-wrap:anywhere;white-space:pre-wrap}
 #files .file-heading .file-size{margin-left:0}
-
+#details-panel{scroll-padding-block-start:72px}
 
 /* Keep the cover hidden while a Portfolio opens its configured member. */
 #workspace[data-opening-document] { visibility: hidden; }
