@@ -1,10 +1,14 @@
 package eapdf;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
@@ -13,6 +17,7 @@ import jakarta.mail.internet.MimeUtility;
 
 /** Decode source evidence strictly: repaired or unknown octets cannot prove fidelity. */
 final class SourceHeaders {
+  private static final byte[] UTF8_BOM = {(byte) 0xef, (byte) 0xbb, (byte) 0xbf};
   private static final Pattern WORD = Pattern.compile("=\\?([^?]*)\\?([^?]*)\\?([^?]*)\\?=");
   private static final String COMPLETE_WORD = "=\\?[^\\s?]+\\?[bBqQ]\\?[^?\\r\\n]*\\?=";
   private static final Pattern ADJACENT_WORDS = Pattern.compile("(" + COMPLETE_WORD + ")(?=" + COMPLETE_WORD + ")");
@@ -24,6 +29,15 @@ final class SourceHeaders {
       Map.entry("MST", -420), Map.entry("MDT", -360), Map.entry("PST", -480), Map.entry("PDT", -420));
 
   private SourceHeaders() {}
+
+  static InputStream mimeInput(InputStream source) throws IOException {
+    // Keep shared MIME streams sliceable so parsing does not copy mail bodies into memory.
+    InputStream input = source.markSupported() ? source : new BufferedInputStream(source);
+    input.mark(UTF8_BOM.length);
+    byte[] prefix = input.readNBytes(UTF8_BOM.length);
+    if (!Arrays.equals(prefix, UTF8_BOM)) input.reset();
+    return input;
+  }
 
   static boolean pdfDate(String value) {
     var date = Pattern.compile("D:([0-9]{4}(?:[0-9]{2}){0,5})(?:([Z+-])(?:([0-9]{2})(?:'(?:([0-9]{2})'?)?)?)?)?").matcher(value);

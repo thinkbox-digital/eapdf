@@ -55,7 +55,6 @@ def build():
         profile=str(OUTPUT.relative_to(ROOT)), profile_sha256=digest(OUTPUT),
         profile_name=PROFILE_NAME, model_selector=profile.get('flavour'),
         status='Local selection of unchanged upstream rules; not an officially published standalone profile')
-    evidence['reported_versions'] = {'apps': '1.31.224', 'core': '1.31.56', 'validation-model': '1.31.221'}
     (OUTPUT.with_suffix('.json')).write_text(json.dumps(evidence, indent=2) + '\n')
     print(json.dumps(evidence, indent=2))
     return evidence

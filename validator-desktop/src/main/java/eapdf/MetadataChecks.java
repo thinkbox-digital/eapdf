@@ -602,7 +602,7 @@ final class MetadataChecks {
         if (!outlookFile && !Set.of("message/rfc822", "message/global").contains(file.mediaType().toLowerCase(Locale.ROOT)) && !file.name().toLowerCase(Locale.ROOT).endsWith(".eml")) continue;
         try (var input = store != null && !outlookFile ? store.open(file)
             : new ByteArrayInputStream(nativeCore != null ? new byte[0] : outlook == null ? file.bytes() : outlook.headers())) {
-          MimeMessage message = new MimeMessage(Session.getInstance(new Properties()), input);
+          MimeMessage message = new MimeMessage(Session.getInstance(new Properties()), SourceHeaders.mimeInput(input));
           sources.add(new Source(file, message, outlook, nativeCore));
         }
       } catch (java.io.IOException | java.io.UncheckedIOException | jakarta.mail.MessagingException error) {

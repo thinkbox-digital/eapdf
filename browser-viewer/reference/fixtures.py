@@ -83,7 +83,7 @@ def generate():
     schema = json.loads((VIEWER / 'schema/inspection-v1.schema.json').read_text())
     validator = Draft202012Validator(schema)
     Draft202012Validator.check_schema(schema)
-    inputs = ['docs/reference/EA-PDF-v1.pdf', 'validate_eapdf.py', 'browser-viewer/tests/inspection/source-examples/eml/manifest.json',
+    inputs = ['docs/reference/EA-PDF-v1.pdf', 'browser-viewer/tests/inspection/source-examples/eml/manifest.json',
               'browser-viewer/docs/inspection-schema.md', 'browser-viewer/reference/test_inspection.py']
     manifest = dict(schemaVersion=1, scope='M1 extraction expectations, not conformance judgments',
         reference=dict(engine='qpdf via pikepdf; independent of PDF.js and validator verdicts',

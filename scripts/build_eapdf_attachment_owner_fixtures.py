@@ -9,7 +9,7 @@ import pikepdf
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 from build_eapdf_attachment_filename_fixtures import omit_source
 
 
@@ -24,7 +24,7 @@ def main():
     cases=[]
     for name,failures in recipes:
         with pikepdf.open(source) as pdf:
-            root,ns,_=v.parse_xmp(v.read_metadata_stream(pdf),v.Report('parse'))
+            root,ns = v.parse_xmp(v.read_metadata_stream(pdf))
             for prefix,uri in ns.items():ET.register_namespace(prefix,uri)
             records=v.flatten_email_records(root)
             row=root.find('.//'+v.qn(v.NS_PDFMAILMETA,'attachments')+'/'+v.qn(v.NS_RDF,'Bag'))[0]

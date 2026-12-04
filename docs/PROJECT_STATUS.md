@@ -5,8 +5,7 @@ The standalone browser build records the source revision and exposes the same re
 
 **Dependency update.** The Creator uses OpenHTMLtoPDF 1.2.1-eapdf.2 with
 all five EA-PDF patches. The Java Validator uses veraPDF validation-model
-1.31.245, parser 1.31.76, and core 1.31.59. The Python validator locks
-pypdf 7.2.0 and lxml 6.2.1.
+1.31.245, parser 1.31.76, and core 1.31.59.
 See the [renderer patch review](RENDERER.md#dependency-provenance).
 
 The OpenHTMLtoPDF clean rebuild matched the locked artifacts. The veraPDF source
@@ -25,15 +24,16 @@ PDFBox 3.0.8-eapdf.2 backport for CID width ranges. The viewer releases its
 render slot after a failed page so other pages can render.
 
 **Release verification.** The [package acceptance check](../TECHNICAL_GUIDE.md#release-package-acceptance)
-exercises the creator, standalone validator, and packaged readers on the same
-six generated profiles. It checks explicit collection metadata against validated
-children, runs the packaged Creator and Validator GUIs, and launches the Desktop
+exercises the creator, standalone Java validator, and packaged readers on all six
+generated profiles. It checks expected EA-PDF and PDF/A outcomes for each PDF and
+collection child. The gate also runs the packaged Creator and Validator GUIs and launches the Desktop
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
 Main release **2.7.0-beta.4** includes the Full browser reader **1.18.0** and
 Desktop Viewer **0.12.0**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4).
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4) ·
+[Release notes](releases/2.7.0-beta.4.md) · [Code layout](ARCHITECTURE.md)
 
 The creator removes the separate PST transport header file.
 It still reads the stored header to populate message fields and embeds the
@@ -50,18 +50,11 @@ retains the C2PA/PAdES and WeasyPrint experiments on `experiment/c2pa-pades`.
 The Lite checkout in `../eapdf-lite` retains the EML-only CLI, standalone Java
 validator and Even More Lite reader.
 
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.4.0-beta.2) ·
-[Release notes](releases/2.4.0-beta.2.md) ·
-[Release checks](releases/2.4.0-beta.2-validation.md) · [Code layout](ARCHITECTURE.md)
-
 ## This release
 
 - **Bug fixes.** The creator releases staged records earlier and stops stalled
   MBOX workers. Validation reports malformed stream encodings and respects
   inherited worker limits. Both viewers bound the work needed to inspect files.
-- **Performance improvements.** Python validation shares decoded payloads and
-  hashes across associations. Folder counts and desktop bookmark lookups avoid
-  repeated scans.
 
 ## Previous release, 25 November 2026
 
@@ -75,6 +68,8 @@ validator and Even More Lite reader.
 - **Packaging.** The documentation workflow captures the screenshot from the current build on pushes to Main.
 
 ## Previous release, 21 November 2026
+
+[Release notes](releases/2.4.0-beta.2.md) · [Release checks](releases/2.4.0-beta.2-validation.md)
 
 - **Bug fix.** Even More Lite shows the open filename or embedded PDF path once
   in its header, with styling aligned to Full.
@@ -177,7 +172,7 @@ validator and Even More Lite reader.
 
 The creator accepts EML, MSG, PST, MBOX and Gmail. It produces the six EA-PDF
 formats described in the [user guide](manual/user-manual.html#basics).
-Use the standalone Java validator for normal conversion checks. Python CLI validation remains for regression tests and diagnostics.
+Use the standalone Java validator for conversion checks.
 
 Keep the original mailboxes. Isolated output omits sources; it does not remove
 private information from the visible email. The creator no longer makes PREMIS
@@ -196,12 +191,6 @@ and reader screenshots use fictional data at their native capture sizes.
 
 ## Checks and limits
 
-- **Bug fixes, 25 November 2026.** Python validation reports malformed supported
-  PDF stream encodings and rejects an explicit HTML report path for multiple PDFs.
-  The documentation workflow checks version inputs before merge.
-- **Speed and memory improvements.** Python validation reuses decoded attachment
-  bytes and hashes across associations and checks scratch-file sizes with fewer
-  filesystem calls. End-to-end speed and memory changes have not been benchmarked.
 
 Historical dependency integration, 14 November: all 19 dependency PRs are
 included together. TypeScript 7 builds both readers; the Lite exporter and type

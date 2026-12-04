@@ -10,7 +10,7 @@ from build_eapdf_message_owner_fixtures import structure_elements
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 OUT = ROOT / 'tests/fixtures/eapdf/validator-content-group-types'
 SEED = ROOT / 'tests/fixtures/eapdf/validator-dpart-object-ranges/multi-ordered.pdf'
@@ -21,7 +21,7 @@ def type_property(element):
 
 
 def add_xmp_candidate(pdf, value):
-    xroot, namespaces, _ = v.parse_xmp(v.read_metadata_stream(pdf), v.Report('parse'))
+    xroot, namespaces = v.parse_xmp(v.read_metadata_stream(pdf))
     for prefix, uri in namespaces.items():
         ET.register_namespace(prefix, uri)
     description = xroot.find('.//' + v.qn(v.NS_RDF, 'Description'))

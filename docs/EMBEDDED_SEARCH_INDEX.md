@@ -168,7 +168,9 @@ using one rendered message template and the production collection front matter. 
 of the same content. This isolates search scaling; it does not measure converter
 throughput, corpus diversity or validation throughput.
 
-Example, from the repository root (use a fresh temporary directory):
+To reproduce the historical measurements below, run the benchmark from a
+checkout of `v2.0.0-beta.1`. The fixture generator uses Creator internals from
+that version. See [project status](PROJECT_STATUS.md) for the current release.
 
 ```sh
 TASK_DIR=$(mktemp -d /tmp/eapdf-index-benchmark-XXXXXX)
@@ -545,9 +547,9 @@ incomplete indexes, forged postings, cancellation and decompression limits.
 Java tests cover actual international rendered text across PDF text objects,
 empty pages, deterministic payloads, disable behavior and fixed-width binding.
 
-Repeatable scaling uses `scripts/java/eapdf/FullTextIndexBenchmark.java` followed
-by `browser-viewer/scripts/fulltext-index-benchmark.mjs`. First generate the
-Phase 1 paired real-source scaling fixtures using the instructions above. Then:
+To reproduce the historical scaling results, use the same `v2.0.0-beta.1`
+checkout and the paired fixtures generated above. Run
+`scripts/java/eapdf/FullTextIndexBenchmark.java`, followed by the browser benchmark.
 
 ```sh
 javac -cp "$TASK_DIR/creator/emailtopdfa-2.0.0-beta.1.jar" -d "$TASK_DIR/classes" scripts/java/eapdf/FullTextIndexBenchmark.java

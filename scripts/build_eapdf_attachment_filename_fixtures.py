@@ -9,7 +9,7 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 
 def omit_source(pdf, root):
@@ -77,7 +77,7 @@ def main():
     cases = []
     for name, rename, remove_checksum, isolated, mutation, failures, status in recipes:
         with pikepdf.open(placeholder if mutation == 'placeholder' else source) as pdf:
-            root, namespaces, _ = v.parse_xmp(v.read_metadata_stream(pdf), v.Report('parse'))
+            root, namespaces = v.parse_xmp(v.read_metadata_stream(pdf))
             for prefix, uri in namespaces.items():
                 ET.register_namespace(prefix, uri)
             bag = root.find('.//' + v.qn(v.NS_PDFMAILMETA, 'attachments')).find(v.qn(v.NS_RDF, 'Bag'))

@@ -10,7 +10,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import time
 import xml.etree.ElementTree as ET
 import zipfile
@@ -152,31 +151,9 @@ def validate(jar, pdf, directory, expected='PASS'):
     return result
 
 
-def check_validator_parity(pdf, java_result, directory, collection=False):
-    # Python runs its EA-PDF rules here. Collection verdicts also require child PDF/A runs.
-    from validate_eapdf import validate as validate_python
-    result = validate_python(str(pdf))
-    summary = result.summary()
-    evidence = directory / f'{pdf.stem}.python-validation.json'
-    evidence.write_text(json.dumps({'summary': summary, 'items': result.items}, ensure_ascii=False) + '\n')
-    java_status = java_result['summary']['status']
-    if collection and summary['status'] == 'INCOMPLETE':
-        require(any(item['code'] == 'COLLECTION_CHILD_VALIDATION' and item['level'] == 'WARN'
-                    and (item.get('details') or {}).get('pdfa_status') == 'SKIP' for item in result.items),
-                f'{pdf.name}: Python’s incomplete collection result lacks a skipped child PDF/A assessment. See {evidence}')
-    else:
-        require(summary['status'] == java_status,
-                f'{pdf.name}: Java and Python EA-PDF status differ. See {evidence}')
-    codes = {'EAPDF_CONFORMANCE_VALUE', 'AF_IN_NAME_TREE'}
-    if collection:
-        codes.add('COLLECTION_CONTENT_TYPES')
-    rank = ('N/A', 'PASS', 'WARN', 'FAIL')
-    def strongest(items, code):
-        return max((item['level'] for item in items if item['code'] == code), key=rank.index, default=None)
-    for code in sorted(codes):
-        python_level = strongest(result.items, code)
-        require(python_level is not None and python_level == strongest(java_result['items'], code),
-                f'{pdf.name}: Java and Python disagree on {code}. See {evidence}')
+def check_rule_level(report, code, expected, pdf):
+    levels = {row['level'] for row in report['items'] if row['code'] == code}
+    require(levels == {expected}, f'{pdf.name}: expected {code} {expected}, observed {sorted(levels)}')
 
 
 def check_child_reports(report, expected_hashes, pdf):
@@ -221,10 +198,23 @@ def check_bad_collections(jar, seed, directory):
                     spec.CI.Size = len(data)
             parent.save(output)
         result = validate(jar, output, directory, 'FAIL')
-        check_validator_parity(output, result, directory, collection=True)
-        require(result['pdfa']['status'] == 'PASS', f'{output.name}: mutation broke outer PDF/A')
-        require(any(item['level'] == 'FAIL' and item['code'] == 'COLLECTION_CHILD_VALIDATION'
-                    for item in result['items']), f'{output.name}: no child validation failure')
+        check_pdfa(result, output)
+        check_rule_level(result, 'EAPDF_CONFORMANCE_VALUE', 'PASS', output)
+        check_rule_level(result, 'AF_IN_NAME_TREE', 'PASS', output)
+        failures = [item['details'] for item in result['items']
+                    if item['level'] == 'FAIL' and item['code'] == 'COLLECTION_CHILD_VALIDATION']
+        if mutation == 'missing':
+            check_rule_level(result, 'COLLECTION_CONTENT_TYPES', 'PASS', output)
+            require(any(details.get('missing_mail_guids') for details in failures),
+                    f'{output.name}: missing child was not detected in the collection metadata')
+        else:
+            child_hash = hashlib.sha256(data).hexdigest()
+            [invalid] = [details['result'] for details in failures if details.get('sha256') == child_hash]
+            require(invalid['summary']['status'] == 'FAIL', f'{output.name}: invalid child was not rejected')
+            check_pdfa(invalid, f'{output.name}: {name}')
+            check_rule_level(invalid, 'EAPDF_CONFORMANCE_VALUE', 'FAIL', output)
+            require(any(item['level'] == 'FAIL' and item['code'] == 'COLLECTION_CONTENT_TYPES'
+                        for item in result['items']), f'{output.name}: child type was not rejected')
 
 
 def extract_viewer(archive, destination):
@@ -344,7 +334,6 @@ def check_creator_gui(creator_gui, source, validator, output):
 
 
 def main():
-    sys.path.insert(0, str(ROOT))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--creator', required=True, type=Path)
     parser.add_argument('--validator', required=True, type=Path)
@@ -392,7 +381,9 @@ def main():
         pdf = pdfs[0]
         child_hashes = check_profile(pdf, profile, [path.read_bytes() for path in selected])
         report = validate(validator, pdf, directory)
-        check_validator_parity(pdf, report, directory, collection=profile in ('1c', '1ci'))
+        check_rule_level(report, 'EAPDF_CONFORMANCE_VALUE', 'PASS', pdf)
+        check_rule_level(report, 'AF_IN_NAME_TREE', 'N/A' if profile in ('1si', '1mi') else 'PASS', pdf)
+        check_rule_level(report, 'COLLECTION_CONTENT_TYPES', 'PASS' if profile.startswith('1c') else 'N/A', pdf)
         check_child_reports(report, child_hashes, pdf)
         documents[profile] = {'path': str(pdf), 'sha256': sha256(pdf)}
     for profile in ('1c', '1ci'):

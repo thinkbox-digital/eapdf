@@ -1,9 +1,14 @@
 # Technical guide
 
+[EA-PDF Main 2.7.0-beta.4](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4)
+includes the Creator, Validator, Desktop Viewer 0.12.0, and Full browser reader 1.18.0.
+
 ## From the command line
 
+Download the [Creator CLI JAR](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.4/emailtopdfa-2.7.0-beta.4.jar).
+
 ```sh
-java -Xmx2g -jar emailtopdfa-2.5.0-beta.1.jar --jobs 2 --out /tmp/eapdf-output message.eml
+java -Xmx2g -jar emailtopdfa-2.7.0-beta.4.jar --jobs 2 --out /tmp/eapdf-output message.eml
 ```
 
 For a collection, add `--archive-profile c --archive-output /tmp/eapdf-output/archive_1c.pdf`.
@@ -46,8 +51,9 @@ before running them.
 ## Release package acceptance
 
 Run the same acceptance check locally with the candidate JARs and viewer ZIPs.
-Use Linux with JDK 21, Python 3.12 with `pikepdf`, Xvfb, `xwininfo`, and the browser
-viewer's Node dependencies and Playwright Chromium. For Firefox set `FIREFOX_PATH`
+Use Linux with JDK 21, Python 3.12 with `requirements-release-acceptance.lock`,
+Xvfb, `xwininfo`, the browser viewer's Node dependencies, and Playwright Chromium.
+For Firefox set `FIREFOX_PATH`
 and `GECKODRIVER_PATH` if the executables are outside PATH. Place the Creator GUI
 JAR alongside the Creator CLI JAR with the same stem followed by `-gui.jar`.
 
@@ -59,9 +65,10 @@ xvfb-run -a python3 -B scripts/check_release_packages.py \
 ```
 
 Pass each browser or web ZIP with a separate `--viewer` argument. The gate
-generates all six profiles from dedicated EML fixtures, checks PDF structure
-and payloads, requires standalone EA-PDF and veraPDF PDF/A-4f success, rejects
-missing and invalid collection children, and opens the same PDFs in the
+generates all six profiles from dedicated EML fixtures and checks PDF structure
+and payloads. The Java validator must produce the expected EA-PDF and PDF/A
+outcomes for each file and collection child. The gate rejects missing and invalid
+collection children and opens the same PDFs in the
 package readers. It also converts a sample in the Creator GUI, saves a report
 from the Validator GUI, and launches the Desktop Viewer with JavaFX from its
 JAR. Successful checks write `SHA256SUMS` beside the logs and reports.

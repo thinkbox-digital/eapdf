@@ -33,18 +33,23 @@ final class MboxParser {
     LineInput input = new LineInput(new DigestInputStream(source, digest));
     List<Entry> entries = new ArrayList<>();
     byte[] envelope = input.line();
+    int envelopePrefix = envelope == null ? 0 : UnicodeBom.messagePrefixLength(envelope, "MBOX");
     long envelopeOffset = input.lastLineOffset;
     int count = 0;
     while (envelope != null) {
       ProcessingLimits.checkCount(++count);
-      if (!isEnvelope(envelope)) throw Common.fail("invalid mailbox separator: " + text(envelope));
+      if (!ENVELOPE.matcher(text(envelope, envelopePrefix)).matches())
+        throw Common.fail("invalid mailbox separator at byte " + envelopeOffset);
+      envelopePrefix = 0;
       long messageOffset = Math.addExact(envelopeOffset, envelope.length);
       long nextEnvelopeOffset = 0;
       ByteArrayOutputStream message = new ByteArrayOutputStream();
       byte[] line;
+      int headerPrefix = 0;
       boolean bodyStarted = false;
       while ((line = input.line()) != null) {
         if (isEnvelope(line)) throw Common.fail("mailbox message has no header/body separator before entry at byte " + input.lastLineOffset);
+        if (message.size() == 0) headerPrefix = UnicodeBom.messagePrefixLength(line, "MBOX message");
         ProcessingLimits.checkMessage((long)message.size() + line.length, "mailbox headers");
         message.write(line);
         if (text(line).isEmpty()) {
@@ -54,7 +59,7 @@ final class MboxParser {
       }
       if (!bodyStarted) throw Common.fail("mailbox message has no header/body separator");
       String headers = message.toString(StandardCharsets.ISO_8859_1);
-      String declared = MboxReader.headerValue(headers, 0, headers.length(), "Content-Length");
+      String declared = MboxReader.headerValue(headers, headerPrefix, headers.length(), "Content-Length");
       boolean lengthDelimited = format.equals("mboxcl") || format.equals("mboxcl2") || (format.equals("auto") && !declared.isBlank());
       if (lengthDelimited) {
         long remaining;
@@ -85,7 +90,7 @@ final class MboxParser {
           if (isEnvelope(line)) {
             long candidateOffset = input.lastLineOffset;
             byte[] next = input.line();
-            if (next == null || !text(next).matches("[!-9;-~]+:.*")) {
+            if (next == null || !text(next, UnicodeBom.utf8PrefixLength(next)).matches("[!-9;-~]+:.*")) {
               throw Common.fail("Ambiguous MBOX separator at byte " + candidateOffset
                   + ": next entry has no recognizable first header; mailbox inventory was not accepted");
             }
@@ -138,7 +143,11 @@ final class MboxParser {
   }
 
   static String text(byte[] line) {
-    return new String(line, StandardCharsets.ISO_8859_1).replaceFirst("[\\r\\n]+$", "");
+    return text(line, 0);
+  }
+
+  private static String text(byte[] line, int start) {
+    return new String(line, start, line.length - start, StandardCharsets.ISO_8859_1).replaceFirst("[\\r\\n]+$", "");
   }
 
   static final class LineInput {

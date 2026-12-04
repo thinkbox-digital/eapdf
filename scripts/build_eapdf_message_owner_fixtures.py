@@ -9,7 +9,7 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 OUT = ROOT / 'tests/fixtures/eapdf/validator-message-owners'
 MULTI = ROOT / 'tests/fixtures/eapdf/validator-dpart-object-ranges/multi-ordered.pdf'
@@ -76,7 +76,7 @@ def main():
                 parent = messages[0].P
                 parent.K = pikepdf.Array(list(reversed(list(parent.K))))
             elif name == 'reversed-xmp-order':
-                xroot, namespaces, _ = v.parse_xmp(v.read_metadata_stream(pdf), v.Report('parse'))
+                xroot, namespaces = v.parse_xmp(v.read_metadata_stream(pdf))
                 for prefix, uri in namespaces.items():
                     ET.register_namespace(prefix, uri)
                 bag = xroot.find('.//' + v.qn(v.NS_PDFMAILMETA, 'email') + '/' + v.qn(v.NS_RDF, 'Bag'))

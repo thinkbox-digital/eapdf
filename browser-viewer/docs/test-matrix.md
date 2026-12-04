@@ -101,9 +101,8 @@ against these expectations using the current inspection-contract and browser tes
 
 ## Current runtime and review regressions
 
-The oracle dependency pins above describe its frozen development environment, not
-web production dependencies. The web lock now pins pypdf 7.0.0; use
-`requirements-validator.lock` for installation. Viewer tool versions are defined in
+Install the frozen inspection oracle from `browser-viewer/reference/requirements.txt`.
+Viewer tool versions are defined in
 `package.json` (Node 24.19.0, npm 11.17.0, PDF.js 6.5.438).
 
 Run `npm run check`, `npm run build`, `node --test tests/*.test.mjs`,
@@ -111,9 +110,7 @@ Run `npm run check`, `npm run build`, `node --test tests/*.test.mjs`,
 `browser-viewer/`. The improvements test selects a filtered email, searches for
 unique text on another page, and checks the displayed page and highlight.
 `npm run build:pdfjs` tests the maintained upstream XRef regression during the
-hash-verified source rebuild. At repository root, run
-`python3 -B -m unittest regression.test_worker regression.test_web` for the
-real-JVM aggregate scratch-budget and cleanup regression.
+hash-verified source rebuild.
 
 ## Section 8 acceptance
 

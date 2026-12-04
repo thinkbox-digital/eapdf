@@ -317,6 +317,10 @@
                 <exclude>module-info.class</exclude><exclude>META-INF/versions/**/module-info.class</exclude>
               </excludes>
             </filter>
+            <filter>
+              <artifact>org.apache.poi:poi-scratchpad</artifact>
+              <excludes><exclude>org/apache/poi/hmef/CompressedRTF.class</exclude></excludes>
+            </filter>
           </filters>
           <transformers>
             <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>

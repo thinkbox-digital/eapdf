@@ -22,7 +22,7 @@
       "typing_extensions": "4.16.0"
     },
     "sources": {
-      "browser-viewer/reference/fixtures.py": "6158df8eb3547b0c61343125444d2725f2fefd6a7991866270a3ae4783c8f4fc",
+      "browser-viewer/reference/fixtures.py": "c93232762cd3a3149bfedeffb4f9c627a2a7c85b475c99914c3758bb2aab1b23",
       "browser-viewer/reference/inspect_pdf.py": "f44d890f832f9d63a6e1f4c89a38ac1faf2194d8e820a84f570f6f35f20cb1c7",
       "browser-viewer/reference/make_controls.py": "469c7f7a42da19b0ee45c67c03f7eca682b86e181f6226171cda845f27a90415",
       "browser-viewer/reference/requirements.txt": "f076da960114a81f4eb9b4dba3407ef1d59b29e10c34f9b25118f356914fafd0",
@@ -32,7 +32,6 @@
   },
   "evidenceHashes": {
     "docs/reference/EA-PDF-v1.pdf": "b89e7471afd3aabaa4e58bd6ca1f3241378c1596cf528023e740d9e79183dbae",
-    "validate_eapdf.py": "aebaad9c93e763207be43818f57a5d94bdede6787bf4873ffcf9710c90d931bd",
     "browser-viewer/tests/inspection/source-examples/eml/manifest.json": "f0c9189ea0eae987f9d31ea06c345a8f14d661058c36884f4e69e5cca1e93f9c",
     "browser-viewer/docs/inspection-schema.md": "c71b8bc8d4f7b42b4c50c516034b223f0a5a60d611b1132cef59fcf37ab358f6",
     "browser-viewer/reference/test_inspection.py": "07c173d2eb728b8d4f8dc7dd3e04fb4cef0d441352e75896f127cf410f50d090"

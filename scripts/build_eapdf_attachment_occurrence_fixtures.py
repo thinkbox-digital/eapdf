@@ -12,7 +12,7 @@ import pikepdf
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 
 def main():
@@ -47,7 +47,7 @@ def main():
     cases=[]
     for name,placeholder,wrong_size in recipes:
         with pikepdf.open(source) as pdf:
-            root,namespaces,_=v.parse_xmp(v.read_metadata_stream(pdf),v.Report('parse'))
+            root,namespaces = v.parse_xmp(v.read_metadata_stream(pdf))
             for prefix,uri in namespaces.items():ET.register_namespace(prefix,uri)
             bag=root.find('.//'+v.qn(v.NS_PDFMAILMETA,'attachments')+'/'+v.qn(v.NS_RDF,'Bag'))
             assert len(bag)==2

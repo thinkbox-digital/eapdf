@@ -14,12 +14,15 @@ reader controls. The former web service has been removed.
 - PST and MSG compressed RTF headers and stored sizes are checked **before**
   expansion. Nested MSG storage has depth/count bounds before Outlook parsing.
   Existing message/body limits apply; oversized content stops with an explanation.
-- Both validators bound decoded attachment/metadata bytes, filter chains, XML
-  depth and attachment counts. Declared attachment sizes are not trusted.
-  Java decoding writes through bounded private disk files before returning bytes;
-  Python uses bounded incremental generalized decoders. Resource/unsupported-codec
-  limits leave an incomplete assessment, including when a lower check catches the
-  decoding error. A completed, independent violation can still produce FAIL.
+  The local POI 6.0.0 `CompressedRTF` override keeps LZFu padding out of the
+  bytes returned to the MSG parser.
+- The creator checks MSG compound headers and PST index offsets before using
+  them. EML and MBOX parsing accepts a leading UTF-8 byte-order mark without
+  changing retained source bytes. MIME text recovery reports encoding conflicts.
+- The Java validator bounds decoded attachment and metadata bytes. It writes
+  decoded payloads through bounded private disk files and verifies sizes against
+  the decoded bytes. Resource limits or unsupported codecs can leave an
+  incomplete assessment. A completed violation can still produce FAIL.
 - Direct CLI validation uses disposable worker processes. The Java GUI also supervises workers. Native memory/file/descriptor limits, wall time and
   aggregate scratch/report budgets limit parser damage; abnormal completion
   replaces stale success reports with INCOMPLETE. Workers and private scratch are
@@ -37,16 +40,10 @@ reader controls. The former web service has been removed.
 | Path | Default |
 | --- | --- |
 | Java disk-streamed non-image payload | Work-file allowance derived from available disk |
-| Java in-memory payload / Python decoded stream | One quarter of worker heap / Python job allowance; Java array capacity also applies |
-| Java/Python metadata stream | One sixteenth of worker heap / Python job allowance |
-| Python aggregate decode / embedded-file count | Greater of 8 GiB or 16 times worker memory / 100,000 embedded-file inspections |
-| Python CLI input / directory admission | 64 GiB per regular file / 16,384 entries and 1,024 PDF candidates |
-| Python veraPDF diagnostics / report | 1 MiB diagnostics / smaller of 64 MiB or one eighth of worker memory |
-| Python generalized stream filter chain | 8 filters |
-| XML | Python: 64 levels / 100,000 nodes; Java and browser have no fixed node/depth cutoff |
+| Java in-memory payload | One quarter of worker heap, subject to Java array capacity |
+| Java metadata stream | One sixteenth of worker heap |
 | Validation worker open files | OS hard allowance; explicit `VALIDATOR_MAX_OPEN_FILES` remains effective |
 | Java validation work file / aggregate scratch | One eighth / one quarter of free working-disk space; explicit overrides supported |
-| Python CLI worker | Half available host/container memory, half free scratch-disk space with half that share per work file, and a 600 s deadline |
 | Java worker | Heap bounded by launcher `-Xmx` and available-memory budget; Linux virtual-address allowance includes heap, 4 GiB native headroom and admitted scratch mappings |
 | Java validation time | 600 s minimum, proportional to input bytes, maximum 24 h |
 | Browser root / embedded stream / session extracted bytes | 4 GiB / 32 MiB / 512 MiB concurrent reservations |
@@ -59,21 +56,14 @@ Validator settings use `VALIDATOR_MAX_STREAM_BYTES`, `VALIDATOR_MAX_METADATA_BYT
 `VALIDATOR_MAX_WORK_FILE_BYTES`, `VALIDATOR_MAX_SCRATCH_BYTES`,
 `VALIDATOR_MAX_OPEN_FILES` and
 `VALIDATOR_JOB_TIMEOUT`. Java also accepts the corresponding JVM properties for
-stream/storage settings. Python supports `VALIDATOR_MAX_DECODED_BYTES` and
-`VALIDATOR_MAX_EMBEDDED_FILES` for aggregate inspection. `VALIDATOR_MAX_INPUT_BYTES`,
-`VALIDATOR_MAX_DIRECTORY_ENTRIES`, and `VALIDATOR_MAX_INPUT_FILES` control admission.
-`VALIDATOR_JOB_MEMORY_MB` overrides CLI memory, `VALIDATOR_TEMP_ROOT` selects scratch,
-`VALIDATOR_MAX_CONCURRENT_JOBS` caps directory workers, and `VERAPDF_MAX_REPORT_BYTES`
-controls the engine report. Browser session options can lower input/decoding limits.
-Python CLI and regeneration disk budgets divide half available disk among concurrent jobs.
+stream/storage settings. Browser session options can lower input and decoding
+limits. Regeneration divides its disk allowance among concurrent jobs.
 Headroom shares are admission budgets, not reservations or promises that another process
 will leave those resources free. Exhaustion remains an explicit incomplete outcome.
 Raising limits cannot recover missing source data.
 
-The Python bounded stream path supports unfiltered, Flate, ASCII85, ASCIIHex and
-RunLength streams and combinations. LZW, predictor transforms and image codecs
-are explicitly unavailable on that path. Java additionally supports LZW and
-bounded predictor rows, but does not invoke image codecs for embedded payloads.
+The Java validator supports LZW and bounded predictor rows. Image codecs are
+outside its embedded-payload decoder.
 These restrictions can reject valid third-party files; do not describe INCOMPLETE
 as proof of nonconformance. PDF/A/structure engines have their own parsing inside
 resource-limited workers. A conformance PASS is not an attachment safety verdict.
@@ -87,12 +77,12 @@ resource controls use util-linux `prlimit`; other platforms have different contr
 
 ## Dependencies, updates and packaging
 
-[Runtime inventories](runtime-inventory/DEPENDENCY_LICENSES.md) include CycloneDX
-SBOMs for the resolved creator/Java validator runtimes and the tested Python CLI
-runtime, with an exact Python version snapshot. They identify pre-shading JAR
-hashes separately from application artifact hashes. `packaging` is needed to run
-the inventory utility. Browser SBOMs, notices, license source material and hashes
-are inside both extension builds. Font and proprietary-branding notices remain
+[EA-PDF Main 2.7.0-beta.4](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4)
+includes CycloneDX SBOMs for the published packages. The checked-in
+[runtime inventories](runtime-inventory/DEPENDENCY_LICENSES.md) record an earlier
+build. The SBOMs identify pre-shading JAR hashes separately from application
+artifact hashes. Both extension builds include SBOMs, notices, license source
+material and hashes. Font and proprietary-branding notices remain
 in `third_party_licenses/`; local renderer corresponding source and replacement
 instructions remain in `docs/RENDERER.md`.
 The legacy stax-utils dependency lacks resolved license metadata and remains
@@ -106,18 +96,14 @@ Build into separate `/tmp` directories, then run:
 python scripts/security_inventory.py \
   --creator-dependencies /tmp/creator-dependencies.txt \
   --validator-dependencies /tmp/validator-dependencies.txt \
-  --creator-jar /tmp/creator-build/emailtopdfa-2.4.0-beta.2.jar \
-  --validator-jar /tmp/validator-build/eapdf-validator-2.4.0-beta.2.jar \
+  --creator-jar /tmp/creator-build/emailtopdfa-2.7.0-beta.4.jar \
+  --validator-jar /tmp/validator-build/eapdf-validator-2.7.0-beta.4.jar \
   --output docs/security/runtime-inventory
 ```
 
-Use an isolated Python environment satisfying `requirements-validator.txt`. The version
-snapshot records this platform's installed runtime closure, not a portable wheel
-hash lock. Do not inherit unrelated user-site packages via `PYTHONPATH`.
-
 For a dependency update: resolve exact artifacts; review upstream advisories and
 license/source obligations; reproduce local patches; run creator, validator,
-Python, corpus, affected upstream and both native browser suites; compare frozen
+repository regressions, corpus, affected upstream and both native browser suites; compare frozen
 semantic/source-byte expectations; regenerate SBOMs and hashes; build twice in
 separate directories; publish with accurate limitations. Release acceptance
 generates candidate-specific CycloneDX inventories and blocks high and critical

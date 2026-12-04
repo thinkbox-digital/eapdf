@@ -457,6 +457,7 @@ public class EmailToPDFA {
   private static String sniffMsgInputKind(Path path) throws IOException {
     byte[] head = readHead(path, 512);
     if (looksLikeOle2(head)) {
+      MsgReader.checkCompoundHeader(head, Files.size(path));
       try (POIFSFileSystem storage = new POIFSFileSystem(path.toFile(), true)) {
         if (Common.isNonEmailOutlookItem(MsgReader.messageClass(storage.getRoot()))) return "application/x-outlook-item";
       }

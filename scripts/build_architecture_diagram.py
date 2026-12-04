@@ -83,8 +83,7 @@ def build(path):
         ('Other integrations', f"Bouncy Castle {java['bcpkix-jdk18on']}; Google Gmail / OAuth clients; Gson {java['gson']}; metadata-extractor {java['metadata-extractor']}.")])
     card(xs[1], 122, width, 274, 'VALIDATION LIBRARIES', [
         ('veraPDF engines and project checks', f"Core / XMP {vera['core']}; parser {vera['parser']}; PDF model {vera['pdf-model']}; validation model {vera['validation-model']}. Local storage/resource patches remain."),
-        ('PDF and email inspection', f"PDFBox {vera['pdfbox']}; FontBox {vera['fontbox']}; POI {vera['poi']}; Gson {vera['gson']}; Jakarta Mail / Angus Mail; project EA-PDF checks."),
-        ('Optional development tool', 'Python CLI for regression tests and diagnostics. The web workbench and its deployment code are removed.')])
+        ('PDF and email inspection', f"PDFBox {vera['pdfbox']}; FontBox {vera['fontbox']}; POI {vera['poi']}; Gson {vera['gson']}; Jakarta Mail / Angus Mail; project EA-PDF checks.")])
     card(xs[2], 122, width, 274, 'READER FOUNDATION', [
         ('PDF engine and shared hooks', f"PDF.js {reader['dependencies']['pdfjs-dist']}. Generic hooks expose document parts / DPM, associated files, metadata and collection membership."),
         ('Application layer', f"TypeScript {reader['devDependencies']['typescript']}; browser extensions. The shared source supports the standalone export for EA-PDF Lite."),

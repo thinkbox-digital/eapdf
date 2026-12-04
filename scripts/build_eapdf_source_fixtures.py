@@ -1,5 +1,4 @@
 """Build independently specified source-value recommendation cases (EA-PDF 9.7)."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,7 +10,6 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as validator
 from build_eapdf_rule_fixtures import structure_elements
 
 
@@ -75,29 +73,10 @@ def main():
         if process.returncode:
             raise RuntimeError(f'Seed generation failed: {profile}')
         seeds[profile] = path
-    results = []
     for case in json.loads((inputs / 'cases.json').read_text()):
         pdf = output / (case['id'] + '.pdf')
-        expected_owner = variant(seeds[case['profile']], pdf, case)
-        report = validator.validate_one(str(pdf), html_path=str(output / (case['id'] + '.html')))
-        (output / (case['id'] + '.json')).write_text(json.dumps(report, default=str, indent=2))
-        assert report['pdfa']['status'] == report['summary']['status'] == 'PASS', (case['id'], report['summary'])
-        assert not any(i['level'] == 'FAIL' for i in report['items']), case['id']
-        findings = [i for i in report['items'] if i['code'] == 'USERPROPS_VALUES_UNMODIFIED']
-        rank = {'N/A': 0, 'PASS': 1, 'WARN': 2, 'FAIL': 3}
-        level = max((i['level'] for i in findings), key=rank.get)
-        assert level == case['expected_recommendation'], (case['id'], findings)
-        changes = [i['details'] for i in findings if i['level'] == 'WARN']
-        if case['expected_recommendation'] == 'WARN':
-            assert changes and all(d['name'] == case['property'] and d['Mail_GUID'] == expected_owner
-                                   and d['comparison'] == 'different' for d in changes), (case['id'], changes)
-        assert not any(isinstance(i.get('details'), dict) and i['details'].get('state') == 'unverified'
-                       for i in report['items']), case['id']
-        results.append({'case': case['id'], 'sha256': hashlib.sha256(pdf.read_bytes()).hexdigest(),
-                        'pdfa': 'PASS', 'eapdf': 'PASS', 'recommendation': level,
-                        'changes': changes, 'expected_result_observed': True})
-        print(case['id'], 'PDF/A PASS EA-PDF PASS recommendation', level, flush=True)
-    (output / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
+        variant(seeds[case['profile']], pdf, case)
+        print(pdf.name, flush=True)
 
 
 if __name__ == '__main__':

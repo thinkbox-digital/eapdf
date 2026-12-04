@@ -71,17 +71,30 @@ def rewrite_links(text, source, destination, site_paths):
 def check_release_versions():
     current = (ROOT / 'VERSION').read_text().strip()
     viewer = json.loads((ROOT / 'browser-viewer/package.json').read_text())['version']
-    release_pages = ('docs/manual/user-manual.html', 'README.md', 'docs/site/downloads.md')
+    release_pages = (
+        'README.md',
+        'TECHNICAL_GUIDE.md',
+        'browser-viewer/README.md',
+        'browser-viewer/docs/beta-release.md',
+        'desktop-viewer/README.md',
+        'docs/GMAIL.md',
+        'docs/README.md',
+        'docs/manual/user-manual.html',
+        'docs/security/HARDENING.md',
+        'docs/site/downloads.md',
+        'validator-desktop/README.md',
+        'validator-desktop/TECHNICAL_GUIDE.md',
+    )
     # A local viewer-only beta can precede publication. Keep released download
     # references tied to the immutable release notes, not nonexistent assets.
     release_notes = ROOT / 'docs/releases' / (current + '.md')
     published = re.search(r'viewer \*\*(\d+\.\d+\.\d+-beta\.\d+)\*\*', release_notes.read_text()) if release_notes.exists() else None
+    expected = {current, viewer}
+    if published:
+        expected.add(published.group(1))
     for path in release_pages:
         text = (ROOT / path).read_text()
-        for version in re.findall(r'\b\d+\.\d+\.\d+-beta\.\d+\b', text):
-            expected = {current, viewer}
-            if path in release_pages and published:
-                expected.add(published.group(1))
+        for version in re.findall(r'\bv?(\d+\.\d+\.\d+-beta\.\d+)\b', text):
             if version not in expected:
                 raise ValueError(f'{path}: stale version {version}; expected {expected}')
 

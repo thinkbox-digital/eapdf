@@ -14,7 +14,8 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as validator
+from check_release_packages import validate
+from regenerate_email_samples import validator_jar
 
 MAIL = 'http://www.pdfa.org/eapdf/ns/meta/'
 RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'
@@ -147,15 +148,14 @@ def main():
         assert creator['status'] == case['creator'] == ('REJECT' if differences else 'PASS'), (case['id'], creator, differences)
         if differences:
             assert creator['existing_destination_check'] == 'unchanged bytes asserted', case['id']
-        report = validator.validate_one(str(path), html_path=str(path.with_suffix('.html')))
-        path.with_suffix('.json').write_text(json.dumps(report, indent=2, default=str) + '\n')
+        report = validate(validator_jar(), path, path.parent, expected=case['eapdf'])
         failures = sorted({row['code'] for row in report['items'] if row['level'] == 'FAIL'})
         assert report['pdfa']['status'] == 'PASS', (case['id'], report['pdfa'])
         assert report['summary']['status'] == case['eapdf'] and failures == case['failures'], (case['id'], failures, report['summary'])
         children = [row['details'] for row in report['items'] if row['code'] == 'COLLECTION_CHILD_VALIDATION'
-                    and 'child' in row.get('details', {})]
-        assert len(children) == case['child_count'] and all(child['pdfa_status'] == 'PASS' for child in children), case['id']
-        child_failures = sorted({row['code'] for child in children for row in child['findings'] if row['level'] == 'FAIL'})
+                    and 'result' in (row.get('details') or {})]
+        assert len(children) == case['child_count'] and all(child['result']['pdfa']['status'] == 'PASS' for child in children), case['id']
+        child_failures = sorted({row['code'] for child in children for row in child['result']['items'] if row['level'] == 'FAIL'})
         assert child_failures == case['child_failures'], (case['id'], child_failures)
         result = dict(case=case['id'], sha256=hashlib.sha256(path.read_bytes()).hexdigest(), creator=creator['status'],
                       independent_input_differences=differences, pdfa='PASS', pdf_only_eapdf=report['summary']['status'],

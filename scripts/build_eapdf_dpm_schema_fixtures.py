@@ -8,7 +8,7 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 
 def main():

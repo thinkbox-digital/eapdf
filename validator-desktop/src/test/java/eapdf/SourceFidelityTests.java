@@ -17,6 +17,18 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class SourceFidelityTests {
+  @Test void parsesSenderAfterLeadingUtf8BomAndKeepsBodyBom() throws Exception {
+    byte[] wire = "\ufeffFrom: sender@example.org\r\n\r\n\ufeffBody".getBytes(StandardCharsets.UTF_8);
+    try (var input = new jakarta.mail.util.SharedByteArrayInputStream(wire)) {
+      assertSame(input, SourceHeaders.mimeInput(input));
+      var message = new jakarta.mail.internet.MimeMessage(Session.getInstance(new Properties()), input);
+      assertEquals("sender@example.org", message.getHeader("From", null));
+      try (var body = message.getRawInputStream()) {
+        assertArrayEquals("\ufeffBody".getBytes(StandardCharsets.UTF_8), body.readAllBytes());
+      }
+    }
+  }
+
   @Test void oneUnreadableOriginalDoesNotStopLaterSourceInspection() throws Exception {
     String previous = System.getProperty("VALIDATOR_MAX_STREAM_BYTES");
     try (var stream = new org.apache.pdfbox.cos.COSStream(); var report = new JavaValidation.Report("mixed sources")) {

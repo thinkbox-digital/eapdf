@@ -77,7 +77,7 @@ licensed under Apache-2.0, but redistributed fat jars that include
 
 ## Python And Test Dependencies
 
-- pypdf 7.2.0 and ReportLab: BSD-3-Clause
+- ReportLab and the pypdf specification excerpt tool: BSD-3-Clause
 - pikepdf 10.18.1: MPL-2.0
 - JUnit Jupiter 6.1.3 (Java tests only): EPL-2.0
 
@@ -101,8 +101,8 @@ should be treated as proprietary unless separately licensed by their owner.
 
 ### Liberation Sans
 
-[`LiberationSans-Regular.ttf`](src/main/resources/assets/LiberationSans-Regular.ttf) is
-licensed under the [SIL Open Font License 1.1](third_party_licenses/Liberation-OFL-1.1.txt).
+Apache PDFBox supplies a Liberation Sans 2.1.5 fallback font under the
+[SIL Open Font License 1.1](third_party_licenses/Liberation-OFL-1.1.txt).
 
 ## Recommended Release Accompaniments
 
@@ -167,7 +167,7 @@ The application bundles the unmodified `NanumGothic-Regular.ttf` font for Korean
 
 `src/main/resources/assets/DejaVuSans-Bold.ttf` is the DejaVu Sans 2.37 bold face used for PDF headings and other bold text. It is covered by the same Bitstream Vera license and DejaVu notices.
 
-`src/main/resources/assets/DejaVuSansMono.ttf` is DejaVu Sans Mono 2.37. It is used for plain-text email and code blocks. Its Bitstream Vera license and DejaVu notices are included in `third_party_licenses/DejaVu-LICENSE.txt` and packaged in both JARs.
+`src/main/resources/assets/DejaVuSansMono.ttf` is DejaVu Sans Mono 2.37. It is used for plain-text email, code blocks in messages and code examples in the PDF manual. Its Bitstream Vera license and DejaVu notices are included in `third_party_licenses/DejaVu-LICENSE.txt` and packaged in both JARs.
 
 ### Bundled Liberation Serif
 

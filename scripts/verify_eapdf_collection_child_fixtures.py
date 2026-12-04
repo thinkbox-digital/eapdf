@@ -10,7 +10,8 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as validator
+from check_release_packages import validate
+from regenerate_email_samples import validator_jar
 
 
 def main():
@@ -42,18 +43,18 @@ def main():
             stream = annotations[0].FS.EF.UF
             checksum_agrees = bytes(stream.Params.CheckSum) == hashlib.md5(stream.read_bytes()).digest()
             assert checksum_agrees == (case['mutation'] != 'bad-attachment-checksum'), case['id']
-        report = validator.validate_one(str(path), html_path=str(path.with_suffix('.html')))
-        path.with_suffix('.json').write_text(json.dumps(report, indent=2, default=str) + '\n')
+        report = validate(validator_jar(), path, path.parent, expected=case['eapdf'])
         assert report['pdfa']['status'] == 'PASS', (case['id'], report['pdfa'])
         failures = sorted({row['code'] for row in report['items'] if row['level'] == 'FAIL'})
         assert failures == case['failures'], (case['id'], failures)
         assert report['summary']['status'] == case['eapdf'], (case['id'], report['summary'])
-        children = [row['details'] for row in report['items'] if row['code'] == 'COLLECTION_CHILD_VALIDATION']
+        children = [row['details'] for row in report['items'] if row['code'] == 'COLLECTION_CHILD_VALIDATION'
+                    and 'result' in (row.get('details') or {})]
         assert len(children) == 1, (case['id'], children)
         child = children[0]
-        child_failures = sorted({row['code'] for row in child['findings'] if row['level'] == 'FAIL'})
-        assert child['pdfa_status'] == 'PASS', (case['id'], child['pdfa'])
-        assert child['status'] == case['eapdf'] and child_failures == case['child_failures'], (case['id'], child)
+        child_failures = sorted({row['code'] for row in child['result']['items'] if row['level'] == 'FAIL'})
+        assert child['result']['pdfa']['status'] == 'PASS', (case['id'], child['result']['pdfa'])
+        assert child['result']['summary']['status'] == case['eapdf'] and child_failures == case['child_failures'], (case['id'], child)
         assert child['sha256'] == hashlib.sha256(child_bytes).hexdigest(), case['id']
         results.append(dict(case=case['id'], sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
                             pdfa='PASS', eapdf=report['summary']['status'], failures=failures,

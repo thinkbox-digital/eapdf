@@ -3,6 +3,7 @@
 
 Development tool only. The JAR renders the bundled PDF and uses JSON for
 reviewed citations and text fallback.
+Install pypdf in the tool's development environment before running it.
 Page bodies preserve extracted wording; layout whitespace is simplified.
 Reviewed summaries remain explicitly separate from specification quotations.
 """

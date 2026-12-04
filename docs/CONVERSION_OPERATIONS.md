@@ -179,25 +179,6 @@ half the worker JVM heap for shared data and transient allocations. The
 requested job count and available CPUs also cap parallelism.
 A single PST or MBOX is read before its extracted messages are rendered.
 
-The Python validator runs as a CLI. It accepts regular files up to 64 GiB
-(`VALIDATOR_MAX_INPUT_BYTES`) and directories with up to 16,384 entries
-(`VALIDATOR_MAX_DIRECTORY_ENTRIES`) and 1,024 PDF candidates
-(`VALIDATOR_MAX_INPUT_FILES`). Use `--html PATH` for a single PDF. When
-validating multiple PDFs, omit the path to write a separate report for each.
-The validator creates private job directories under the
-system temporary directory. With Snap Docker and system scratch under `/tmp`, it
-uses `.generator_web_tmp` under the writable veraPDF mount root, which defaults
-to the checkout. A read-only mount root falls back to the home directory. Set
-`VALIDATOR_TEMP_ROOT` to an existing directory visible to Docker to override scratch.
-The aggregate decode budget defaults to the larger of
-8 GiB or 16 times the worker memory allowance, with an embedded-file limit of
-100,000. Set `VALIDATOR_MAX_DECODED_BYTES` and `VALIDATOR_MAX_EMBEDDED_FILES`
-to override those limits. `VERAPDF_MAX_REPORT_BYTES` overrides the report cap,
-which defaults to the smaller of 64 MiB or one eighth of the worker memory allowance.
-The CLI worker defaults to a 600-second deadline (`VALIDATOR_JOB_TIMEOUT`). Docker
-veraPDF uses an input-sized deadline up to 24 hours (`VERAPDF_TIMEOUT`) and four
-CPU cores with a finite container memory limit.
-
 The standalone Java validator writes a durable incomplete checkpoint before work,
 updates stage progress, and preserves a completed root PDF/A outcome if later
 checking fails. A normal report, a compact `.summary.json`, and `.progress.json`

@@ -5,13 +5,16 @@ from pathlib import Path
 import shutil
 import sys
 from datetime import timedelta, timezone
+from email import policy
+from email.parser import BytesParser
+from email.utils import parsedate_to_datetime
 from xml.etree import ElementTree as ET
 
 import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 
 
 def main():
@@ -23,15 +26,14 @@ def main():
     for mode in ('createdate-equal', 'createdate-earlier', 'createdate-later', 'mcaf-listed', 'mcaf-unlisted'):
         with pikepdf.Pdf.open(source) as pdf:
             if mode.startswith('createdate'):
-                root, nsmap, _ = v.parse_xmp(v.read_metadata_stream(pdf), v.Report('parse'))
+                root, nsmap = v.parse_xmp(v.read_metadata_stream(pdf))
                 for prefix, uri in nsmap.items():
                     ET.register_namespace(prefix, uri)
-                _, afiles = v.check_embedded_files(pdf, root, 's', 4, v.Report('parse'))
-                summary = v.summarize_source_email(afiles)
-                assert summary and summary.get('sent_norm')
-                dates = {'createdate-equal': summary['sent_norm'],
-                         'createdate-earlier': '1900-01-01T00:00:00Z',
-                         'createdate-later': (v.parse_xmp_datetime(summary['sent_norm']) + timedelta(days=1)).astimezone(timezone.utc).isoformat()}
+                [email] = [file for file in v.get_af_specs(pdf) if file['afrelationship'] == 'Source']
+                message = BytesParser(policy=policy.default).parsebytes(email['bytes'])
+                sent = parsedate_to_datetime(str(message['Date'])).astimezone(timezone.utc)
+                dates = {'createdate-equal': sent.isoformat(), 'createdate-earlier': '1900-01-01T00:00:00Z',
+                         'createdate-later': (sent + timedelta(days=1)).isoformat()}
                 root.find('.//' + v.qn(v.NS_XMP, 'CreateDate')).text = dates[mode]
                 text = ET.tostring(root, encoding='utf-8')
                 for prefix, uri in (('pdfmail', v.NS_PDFMAIL), ('pdfmailid', v.NS_PDFMAILID),

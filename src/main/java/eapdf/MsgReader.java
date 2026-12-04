@@ -241,6 +241,7 @@ class MsgReader {
   }
 
   static void checkCompressedRtf(Path path) throws Exception {
+    checkCompoundHeader(EmailToPDFA.readHead(path, 512), Files.size(path));
     try (var storage = new POIFSFileSystem(path.toFile(), true)) {
       checkStorageComplexity(storage.getPropertyTable().getRoot());
       var pending = new java.util.ArrayDeque<org.apache.poi.poifs.filesystem.DirectoryEntry>();
@@ -264,6 +265,25 @@ class MsgReader {
           }
         }
       }
+    }
+  }
+
+  static void checkCompoundHeader(byte[] header, long fileSize) throws IOException {
+    if (header.length < 512) throw new IOException("Truncated MSG compound file header (expected 512 bytes)");
+    if (!EmailToPDFA.looksLikeOle2(header)) throw new IOException("Invalid MSG compound signature at byte 0");
+    ByteBuffer fields = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN);
+    int version = Short.toUnsignedInt(fields.getShort(26));
+    if (version != 3 && version != 4) throw new IOException("Unsupported MSG compound version at byte 26: " + version);
+    if (Short.toUnsignedInt(fields.getShort(28)) != 0xfffe) {
+      throw new IOException("Invalid MSG byte-order field at byte 28 (expected little-endian)");
+    }
+    int shift = Short.toUnsignedInt(fields.getShort(30));
+    if (shift != (version == 3 ? 9 : 12)) throw new IOException("Invalid MSG sector size at byte 30");
+    if (Short.toUnsignedInt(fields.getShort(32)) != 6) throw new IOException("Invalid MSG mini-sector size at byte 32");
+    int sectorBytes = 1 << shift;
+    long directory = Integer.toUnsignedLong(fields.getInt(48));
+    if (directory >= fileSize / sectorBytes - 1) {
+      throw new IOException("MSG directory sector at byte 48 is outside the file or truncated");
     }
   }
 

@@ -10,7 +10,7 @@ from build_eapdf_message_owner_fixtures import structure_elements
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as v
+import eapdf_fixture_pdf as v
 OUT = ROOT / 'tests/fixtures/eapdf/validator-contentset-parent'
 MULTI = ROOT / 'tests/fixtures/eapdf/validator-dpart-object-ranges/multi-ordered.pdf'
 SUBTYPE = ROOT / 'tests/fixtures/eapdf/validator-active-userproperties/owner-subtype-consistent.pdf'
@@ -62,13 +62,8 @@ def main():
                         else pikepdf.String(b'\xef\xbb\xbf\xff'))
                 pdf.save(path, static_id=True, fix_metadata_version=False)
         collection = name.endswith('-collection') and name != 'orphan-front-noncollection'
-        report = v.validate(str(path))
-        parent = 'N/A' if collection else 'PASS'
-        assert {item['level'] for item in report.items if item['code'] == 'MAIL_CONTENTSET_NESTED_UNDER_MESSAGE'} == {parent}
         cases.append(dict(file=path.name, sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-            expected_status=report.summary()['status'],
-            expected_failures=sorted({item['code'] for item in report.items if item['level'] == 'FAIL'}),
-            expected_parent_level=parent))
+                          expected_parent_level='N/A' if collection else 'PASS'))
     (OUT / 'expectations.json').write_text(json.dumps(dict(
         authority='EA9.7 Table13 ancestry; 2026-10-27 local document-wide ownership interpretation, report findings 28-29',
         source_files={str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources.values()},

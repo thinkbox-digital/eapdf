@@ -13,7 +13,8 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as validator
+from check_release_packages import validate
+from regenerate_email_samples import validator_jar
 
 FIXTURES = ROOT / 'tests/fixtures/eapdf/batch13'
 MAIL = 'http://www.pdfa.org/eapdf/ns/meta/'
@@ -147,13 +148,12 @@ def main():
             for path in paths:
                 with pikepdf.Pdf.open(path) as pdf:
                     all_subjects.update(inspect_pdf(pdf, source, profile.endswith('i')))
-                report = validator.validate_one(str(path), html_path=str(path.with_suffix('.html')))
-                path.with_suffix('.json').write_text(json.dumps(report, indent=2, default=str) + '\n')
+                report = validate(validator_jar(), path, path.parent)
                 assert report['pdfa']['status'] == report['summary']['status'] == 'PASS', (path, report['summary'])
                 children = [row['details'] for row in report['items'] if row['code'] == 'COLLECTION_CHILD_VALIDATION'
-                            and 'child' in row.get('details', {})]
+                            and 'result' in (row.get('details') or {})]
                 assert len(children) == case['child_count']
-                assert all(child['pdfa_status'] == child['status'] == 'PASS' for child in children)
+                assert all(child['result']['pdfa']['status'] == child['result']['summary']['status'] == 'PASS' for child in children)
                 observations.append(dict(pdf=str(path.relative_to(ROOT)), sha256=sha(path.read_bytes()),
                                          pdfa='PASS', eapdf='PASS', child_count=len(children)))
             assert all_subjects == Counter(entry['subject'] for entry in source['entries'])

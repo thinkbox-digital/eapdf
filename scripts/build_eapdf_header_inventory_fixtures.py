@@ -1,6 +1,4 @@
 """Independent source/structure mutations for observed header inventories."""
-from collections import Counter
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,7 +12,6 @@ from build_eapdf_source_fixtures import properties
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-import validate_eapdf as validator
 
 
 def variant(seed,output,case):
@@ -92,29 +89,9 @@ def main():
         (output/f'generation-{profile}.log').write_text(process.stdout+process.stderr)
         assert process.returncode==0,process.stdout+process.stderr
         seeds[profile]=path
-    results=[]
     for case in json.loads((inputs/'cases.json').read_text()):
-        pdf=output/(case['id']+'.pdf');guids=variant(seeds[case['profile']],pdf,case)
-        report=validator.validate_one(str(pdf),html_path=str(output/(case['id']+'.html')))
-        (output/(case['id']+'.json')).write_text(json.dumps(report,indent=2,default=str)+'\n')
-        assert report['pdfa']['status']=='PASS',(case['id'],report['pdfa'])
-        failures={row['code'] for row in report['items'] if row['level']=='FAIL'}
-        assert failures==set(case['failures']),(case['id'],failures)
-        assert report['summary']['status']==('FAIL' if failures else 'PASS'),(case['id'],report['summary'])
-        row=next(row for row in report['items'] if row['code']=='HEADER_FIELDS_TAGGED_RECOMMENDED')
-        assert row['level']=='WARN' and row['details']['assessment']=='partial',row
-        inventory=row['details']['rendered_header_inventory']
-        counts=dict(Counter(item['comparison'] for item in inventory))
-        assert counts==case['counts'],(case['id'],counts,inventory)
-        if case['mutation'] in ('swap-values','wrong-guid'):
-            assert any(item.get('ownership')=='outside-owner-ranges' for item in inventory),case['id']
-        unverified={item['code'] for item in report['items']
-                    if isinstance(item.get('details'),dict) and item['details'].get('state')=='unverified'}
-        assert unverified==set(case.get('expected_unverified',[])),(case['id'],unverified)
-        results.append(dict(case=case['id'],sha256=hashlib.sha256(pdf.read_bytes()).hexdigest(),pdfa='PASS',eapdf=report['summary']['status'],
-                            failures=sorted(failures),observed_comparisons=counts,oracle_guids=guids,expected_result_observed=True))
-        print(case['id'],'PDF/A PASS','EA-PDF',report['summary']['status'],counts,flush=True)
-    (output/'results.json').write_text(json.dumps(results,indent=2)+'\n')
+        pdf=output/(case['id']+'.pdf');variant(seeds[case['profile']],pdf,case)
+        print(pdf.name, flush=True)
 
 
 if __name__=='__main__':main()

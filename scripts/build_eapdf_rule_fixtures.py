@@ -1,6 +1,5 @@
 """Generate reviewed EA-PDF rule fixtures using the current creator."""
 from decimal import Decimal
-import hashlib
 import json
 import os
 import re
@@ -12,7 +11,6 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import validate_eapdf as validator
 
 
 def structure_elements(document):
@@ -162,28 +160,10 @@ def main():
         raise RuntimeError(f"Seed generation failed; see {output / 'generation.log'}")
     seeds = list((output / "seed").glob("*.pdf"))
     assert len(seeds) == 1, seeds
-    results = []
     for case in json.loads((fixtures / "cases.json").read_text()):
         pdf = output / (case["id"] + ".pdf")
         fixture_variant(seeds[0], pdf, case)
-        report = validator.validate_one(str(pdf), html_path=str(output / (case["id"] + ".html")))
-        (output / (case["id"] + ".json")).write_text(json.dumps(report, default=str, indent=2))
-        failures = {item["code"] for item in report["items"] if item["level"] == "FAIL"}
-        assert report["pdfa"]["status"] == "PASS", (case["id"], report["pdfa"])
-        assert report["summary"]["status"] == case["expected_eapdf"], (case["id"], report["summary"], failures)
-        assert failures == set(case["required_failures"]), (case["id"], failures)
-        unverified = {item["code"] for item in report["items"]
-                      if isinstance(item.get("details"), dict) and item["details"].get("state") == "unverified"}
-        assert unverified == set(case.get("expected_unverified", [])), (case["id"], unverified)
-        if "expected_recommendation" in case:
-            levels={item["level"] for item in report["items"] if item["code"]=="USERPROPS_VALUES_UNMODIFIED"}
-            actual="WARN" if "WARN" in levels else "PASS" if levels=={"PASS"} else "N/A"
-            assert actual==case["expected_recommendation"], (case["id"],levels)
-        results.append({"case":case["id"], "sha256":hashlib.sha256(pdf.read_bytes()).hexdigest(),
-                        "pdfa":report["pdfa"]["status"], "eapdf":report["summary"]["status"],
-                        "failures":sorted(failures), "expected_result_observed":True})
-        print(case["id"], "PDF/A", report["pdfa"]["status"], "EA-PDF", report["summary"]["status"], flush=True)
-    (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
+        print(pdf.name, flush=True)
 
 
 if __name__ == "__main__":
