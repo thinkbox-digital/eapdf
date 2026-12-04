@@ -9,6 +9,7 @@ import {fileLabel} from './navigation.js';
 export type BrowserDocument={
   pdf:PDFDocumentProxy;run:<T>(operation:Promise<T>,milliseconds?:number)=>Promise<T>;
   inspection:InspectionResult;details:Map<string,Record<string,string>>;
+  sourceDescriptions:Map<string,string>;
   name:string;parent:BrowserDocument|null;ancestorIds:readonly string[];page:number;
   assetsId:string;parentFileId?:string;selectedMessage?:string;
   childLabels?:Map<string,Record<string,string>>;
@@ -49,7 +50,10 @@ export class BrowserSession {
       const result=interpret({documentId:id,byteLength:blob.size,headerVersion:null,pageCount:pdf.numPages,parts,assets,
         streams:new Map(),limits:DEFAULT_LIMITS,parseXml:xml=>new DOMParser().parseFromString(xml,'application/xml')});
       if(this.closed||managed.closed)throw Error('Document opening cancelled.');
-      const doc:BrowserDocument={pdf,run:managed.run,inspection:result.inspection,details:result.details,name,parent,ancestorIds,page:1,assetsId:assets.documentId};
+      const sourceDescriptions=new Map(assets.files.flatMap(file=>
+        file.relationship.value==='Source'&&typeof file.description.value==='string'
+          ? [[file.locator.path,file.description.value] as const] : []));
+      const doc:BrowserDocument={pdf,run:managed.run,inspection:result.inspection,details:result.details,sourceDescriptions,name,parent,ancestorIds,page:1,assetsId:assets.documentId};
       this.entries.set(doc,managed);return doc;
     }catch(error){void managed.close();throw error;}
     finally{this.pending.delete(managed);}

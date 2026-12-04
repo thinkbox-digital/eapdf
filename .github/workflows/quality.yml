@@ -7,6 +7,8 @@ on:
   workflow_call:
 permissions:
   contents: read
+env:
+  MAVEN_ARGS: --settings ${{ github.workspace }}/.github/maven-central-settings.xml
 concurrency:
   group: quality-${{ github.ref }}
   cancel-in-progress: true

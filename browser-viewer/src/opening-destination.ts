@@ -2,7 +2,8 @@ import type {BrowserDocument} from './browser-session.js';
 export type OpeningDestination={page:number;zoom:string;left:number|null;top:number|null};
 export async function openingDestination(doc:BrowserDocument,width:number,height:number,check:()=>void):Promise<OpeningDestination|null>{
  const raw=await doc.run(doc.pdf.getOpenAction());
- const action=raw instanceof Map?{dest:raw.get('dest'),action:raw.get('action')}:raw as unknown as {dest?:any;action?:string}|null;check();if(!action)return null;
+ const map = raw as Map<string,unknown>;
+ const action=Object.prototype.toString.call(raw)==='[object Map]'?{dest:map.get('dest'),action:map.get('action')}:raw as unknown as {dest?:any;action?:string}|null;check();if(!action)return null;
  let destination=action.dest;
  if(typeof destination==='string')destination=await doc.run(doc.pdf.getDestination(destination));check();
  if(!destination){if(action.action)throw Error('The PDF requests an unsupported opening action.');return null;}

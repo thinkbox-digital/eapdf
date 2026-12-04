@@ -1,5 +1,8 @@
 # Project status
 
+The desktop viewer opens a configured PDF Portfolio member before revealing the PDF pane. The shared first-frame fixture also exercises a missing member.
+The standalone browser build records the source revision and exposes the same reader interface as the unified viewer.
+
 **Dependency update.** The Creator uses OpenHTMLtoPDF 1.2.1-eapdf.2 with
 all five EA-PDF patches. The Java Validator uses veraPDF validation-model
 1.31.245, parser 1.31.76, and core 1.31.59. The Python validator locks
@@ -28,9 +31,9 @@ children, runs the packaged Creator and Validator GUIs, and launches the Desktop
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.7.0-beta.3** includes the Full browser reader **1.17.0** and
-Desktop Viewer **0.11.2**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.3).
+Main release **2.7.0-beta.4** includes the Full browser reader **1.18.0** and
+Desktop Viewer **0.12.0**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4).
 
 The creator removes the separate PST transport header file.
 It still reads the stored header to populate message fields and embeds the
@@ -41,10 +44,11 @@ Separate checks provide the report when the shared pass fails or cannot finish.
 The validator caches rule lookup by PDF object type and reuses the existing
 PDF probe when identifying collection members.
 
-C2PA/PAdES, WeasyPrint and other experimental changes remain separate in
-`../eapdf-secure` on `experiment/c2pa-pades`. Normal development continues in this
-checkout. `../eapdf-lite` is the first EML-only CLI edition, using the standalone
-Java validator and the Even More Lite reader.
+As of 4 December 2026, the Lite and Secure repositories are private and
+frozen. Development continues in Main. The Secure checkout in `../eapdf-secure`
+retains the C2PA/PAdES and WeasyPrint experiments on `experiment/c2pa-pades`.
+The Lite checkout in `../eapdf-lite` retains the EML-only CLI, standalone Java
+validator and Even More Lite reader.
 
 [Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.4.0-beta.2) ·
 [Release notes](releases/2.4.0-beta.2.md) ·
@@ -77,7 +81,7 @@ Java validator and the Even More Lite reader.
 - **Packaging.** The Full and Even More Lite browser packages use version 1.7.0.
 - **Code improvement.** The Main creator uses bundled DejaVu Sans and sRGB.
   Local, Gmail and monthly conversion no longer accept font or ICC profile
-  paths. Propagation to the Lite and Secure creator checkouts is pending.
+  paths.
 
 ## Previous release, 19 November 2026
 
@@ -167,7 +171,7 @@ Java validator and the Even More Lite reader.
 - **Packaging.** The Full and Even More Lite local builds use version 1.7.0.
 - **Code improvement.** The Main creator uses bundled DejaVu Sans and sRGB.
   Local, Gmail and monthly conversion no longer accept font or ICC profile
-  paths. Propagation to the Lite and Secure creator checkouts is pending.
+  paths.
 
 ## What is supported
 

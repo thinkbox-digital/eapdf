@@ -1,0 +1,52 @@
+{
+  "samples": {
+    "adobe-acrobat-8-package.pdf": {
+      "kind": "portfolio",
+      "view": "T",
+      "initial": "PDF1.pdf",
+      "source": {
+        "url": "https://raw.githubusercontent.com/apache/pdfbox/2eae811cdaa762e897b2b9c15bb5fe4cabcb3e2a/tools/src/test/resources/org/apache/pdfbox/testPDFPackage.pdf",
+        "producer": "Adobe Acrobat 8.1",
+        "redistribution": "Apache-2.0 (Apache PDFBox test resources)",
+        "bytes": 92359,
+        "sha256": "9676f28b3a11d339309f5d18eb1aaf51458c3cbf422183650d577b74bd8e823c"
+      }
+    },
+    "collection-pdf20.pdf": {
+      "kind": "portfolio",
+      "view": "D",
+      "initial": "alpha.txt",
+      "rows": ["zeta.txt", "alpha.txt"]
+    },
+    "embedded-attachment.pdf": {"kind": "pdf"},
+    "page-only-collection.pdf": {"kind": "pdf"},
+    "pdf-association-cheat-sheets.pdf": {
+      "kind": "portfolio",
+      "view": "T",
+      "initial": "Basics.pdf",
+      "source": {
+        "url": "https://pdfa.org/download-area/cheat-sheets/CheatSheetCollection.pdf",
+        "producer": "PDF Association; XMP CreatorTool Microsoft Word, assembly tool unspecified",
+        "redistribution": "CC BY 4.0 (PDF Association public website content)",
+        "bytes": 4307005,
+        "sha256": "7700e89b490a4ff3418536a4c469971c60c2a8a64a6162f983d160d98da5589f"
+      }
+    },
+    "plain.pdf": {"kind": "pdf"},
+    "Portfolio-in-name-and-title.pdf": {"kind": "pdf"},
+    "verapdf-4f-associated.pdf": {
+      "kind": "pdf",
+      "source": {
+        "url": "https://raw.githubusercontent.com/veraPDF/veraPDF-corpus/bb75f4f0073d9350dfd058c0162a367e6fadf25e/PDF_A-4f/6.9%20Embedded%20files/veraPDF%20test%20suite%206-9-t01-pass-a.pdf",
+        "producer": "veraPDF corpus; PDF producer unspecified",
+        "redistribution": "CC BY 4.0 (veraPDF Corpus)",
+        "bytes": 6003,
+        "sha256": "841235d5c5b0c3f217a60fb54d620e42ee2f73779594f87d10a0d677f5037d8c"
+      }
+    }
+  },
+  "existing": {
+    "../inspection/source-examples/eml/eml_sample_1s.pdf": {"kind": "eapdf"},
+    "../inspection/source-examples/eml/eml_sample_1c.pdf": {"kind": "eapdf"}
+  }
+}

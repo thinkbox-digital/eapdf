@@ -13,6 +13,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class GuiConversionProcessTests {
   @TempDir Path temporary;
 
+  @Test void conversionDisplaysOutputWithoutSavingAFullTranscript() throws Exception {
+    Path config=Files.writeString(temporary.resolve("settings.json"),"{}");
+    var displayed=new ArrayList<String>();
+    try(var run=new GuiConversionProcess(command(false),temporary,config,null,null,List.of("header"))){
+      assertEquals(0,run.execute(displayed::addAll));
+    }
+    assertFalse(displayed.isEmpty());
+    try(var files=Files.list(temporary)){
+      assertFalse(files.anyMatch(path->path.getFileName().toString().endsWith(".log")));
+    }
+  }
+
   private List<String> command(boolean wait) {
     return List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
         "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-cp",

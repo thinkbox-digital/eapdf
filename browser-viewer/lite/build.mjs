@@ -58,7 +58,7 @@ try {
   for(const name of ['quickjs-eval.js','quickjs-eval.wasm','LICENSE_QUICKJS','LICENSE_PDFJS_QUICKJS'])await rm(join(directory,'vendor/pdfjs/wasm',name),{force:true});
   for(const name of ['LICENSE','THIRD_PARTY_NOTICES.md','INSTALL.txt','PRIVACY.md'])await cp(name,join(directory,name));
   await cp('vendor/sources',join(directory,'license-sources'),{recursive:true});
-  await cp('src/icons',join(directory,'icons'),{recursive:true});if(!minimal)await cp('assets',join(directory,'assets'),{recursive:true});
+  await cp('src/icons',join(directory,'icons'),{recursive:true});
   if(minimal)await writeFile(join(directory,'viewer.css'),(await transform(await readFile('src/viewer.css','utf8'),{loader:'css',minify:true})).code);
   else await cp('src/viewer.css',join(directory,'viewer.css'));
   await writeFile(join(directory,'viewer.html'),(await readFile('src/viewer.html','utf8')).replaceAll('__VIEWER_VERSION__',pkg.version));

@@ -1,6 +1,8 @@
 package eapdf;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.Writer;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,6 +28,13 @@ final class GuiConversionProcess implements AutoCloseable {
     this.logHeader = List.copyOf(logHeader);
   }
 
+  static Path createRunLog() throws java.io.IOException {
+    if (!Boolean.getBoolean("eapdf.persistConversionLog")) return null;
+    Path logs=Path.of(System.getProperty("user.home"),".eapdf","logs");
+    Files.createDirectories(logs);
+    return Files.createTempFile(logs,"conversion-",".log");
+  }
+
   boolean stopRequested() { return stopRequested; }
 
   int execute(GuiLog.BatchConsumer display) throws Exception {
@@ -45,7 +54,7 @@ final class GuiConversionProcess implements AutoCloseable {
     if (stopRequested) ConversionSupervisor.requestStop(process);
     try (BufferedReader reader = new BufferedReader(
         new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
-         var saved=Files.newBufferedWriter(runLog,StandardCharsets.UTF_8)) {
+         BufferedWriter saved=runLog==null?new BufferedWriter(Writer.nullWriter()):Files.newBufferedWriter(runLog,StandardCharsets.UTF_8)) {
       for(String line:logHeader){saved.write(line);saved.newLine();}
       GuiLog.copy(reader,saved,display);
       int exitCode=process.waitFor();saved.write("Exit code: "+exitCode);saved.newLine();return exitCode;

@@ -21,7 +21,9 @@ PDFs, email sources, attachments and supporting files. The total includes all
 embedded files, not just email messages. Asset rows show known owners and actual
 attachment pages. Go to page
 jumps to that attachment's page. Document attachments have no invented page.
-The known owning subject appears directly under a filename, as in the Full reader.
+Within each category, files are sorted by filename. Each
+source row shows the filename and parenthesized size, followed by the message
+subject when known and the email source description.
 Go to page remains available for a recorded attachment-page association. Broken
 links are reported explicitly. Scrolling follows the active message in the left
 pane without changing the reading position. At an email PDF boundary, another

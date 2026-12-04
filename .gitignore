@@ -14,6 +14,7 @@ __pycache__/
 .generator_web_tmp/
 .validator_web_tmp/
 .tmp_archive_inputs/
+.eapdf-publication.lock
 .run_classpath
 .mvn_classpath
 .vscode/

@@ -33,7 +33,8 @@ export function createManagedWorker() {
   const whenClosed=new Promise<void>(resolve=>{release=resolve;});
   return {worker,whenClosed,close:()=>{if(stopped)return;stopped=true;release();worker.destroy();port.terminate();}};
 }
-export function loadManagedPdf(data: Uint8Array | Blob, shared?:ReturnType<typeof createManagedWorker>) {
+export function loadManagedPdf(data: Uint8Array | Blob, shared?:ReturnType<typeof createManagedWorker>,
+    { sparseRanges = false } = {}) {
   const owned=shared??createManagedWorker(),worker=owned.worker;
   const asset = (name: string) => new URL(`./vendor/pdfjs/${name}/`,import.meta.url).href;
   let rangeError:(error:Error)=>void = () => {};
@@ -48,7 +49,8 @@ export function loadManagedPdf(data: Uint8Array | Blob, shared?:ReturnType<typeo
     abort():void {this.stopped=true;}
   }
   const input=data instanceof Blob?{range:new BlobRange(data),disableAutoFetch:true,disableStream:true,rangeChunkSize:1024*1024}:{data};
-  const task = pdfjs.getDocument({...input,worker,cMapUrl:asset('cmaps'),cMapPacked:true,standardFontDataUrl:asset('standard_fonts'),
+  const rangeOptions = sparseRanges ? {sparseRanges} : {};
+  const task = pdfjs.getDocument({...input,...rangeOptions,worker,cMapUrl:asset('cmaps'),cMapPacked:true,standardFontDataUrl:asset('standard_fonts'),
     wasmUrl:asset('wasm'),iccUrl:asset('iccs'),useSystemFonts:false,enableXfa:false,
     maxImageSize:16_000_000,canvasMaxAreaInBytes:64*1024*1024});
   const passwordAbort=new AbortController();

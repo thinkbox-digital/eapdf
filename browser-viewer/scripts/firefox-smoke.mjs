@@ -131,6 +131,8 @@ try {
   if (process.env.M5_UI === '1') {
     const ready = () => until(() => execute("return !document.querySelector('#file').disabled && document.querySelector('#viewport').getAttribute('aria-busy') === 'false';"));
     const click = async selector => {
+      // File actions can be in the viewport while the sticky pane heading covers them.
+      await execute("const target = document.querySelector(arguments[0]); if (target?.closest('#files')) target.scrollIntoView({block:'nearest'});", [selector]);
       const found = await call('/element', {using:'css selector', value:selector});
       await call(`/element/${found['element-6066-11e4-a52e-4f735466cecf']}/click`, {});
     };

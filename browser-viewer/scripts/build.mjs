@@ -11,6 +11,14 @@ import { verifyPatchedPdfjs } from './pdfjs-patch.mjs';
 import { publishViewerBuilds } from './publish-viewer-builds.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 process.chdir(root);
+function gitIdentity() {
+  try {
+    const git = (...args) => execFileSync('git', args, {encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+    return {revision:git('rev-parse','HEAD'),modified:Boolean(git('status','--porcelain','--','.'))};
+  } catch {
+    return {revision:null,modified:null};
+  }
+}
 const temporary = await mkdtemp(join(tmpdir(), 'eapdf-viewer-build-'));
 const json = async path => JSON.parse(await readFile(path, 'utf8'));
 const base = await json('src/extension/manifest.json');
@@ -44,8 +52,6 @@ try {
     await cp(join(temporary, 'extension/background.js'), join(directory, 'background.js'));
     await rm(join(directory, 'extension'), { recursive: true });
     await cp(join('src','icons'),join(directory,'icons'),{recursive:true});
-    await mkdir(join(directory,'assets'),{recursive:true});
-    await cp('../assets/thinkbox_logo.jpg',join(directory,'assets','thinkbox_logo.jpg'));
     for (const file of ['viewer.html', 'viewer.css']) await cp(join('src', file), join(directory, file));
     await writeFile(join(directory,'viewer.html'),(await readFile('src/viewer.html','utf8')).replaceAll('__VIEWER_VERSION__',project.version));
     for (const file of ['pdf.mjs', 'pdf.worker.mjs']) {
@@ -78,7 +84,7 @@ try {
     await writeFile(join(directory, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
     await writeFile(join(directory, 'SBOM.cdx.json'), JSON.stringify(await makeSbom(new URL('../', import.meta.url)), null, 2) + '\n');
     await writeFile(join(directory, 'build-info.json'), JSON.stringify({
-      project: project.version, pdfjs: dependency.version,
+      project: project.version, readerHostVersion: 1, source: gitIdentity(), pdfjs: dependency.version,
       pdfjsCommit: patch.upstreamCommit,
       pdfjsPatch: patch.localInputs['vendor/pdfjs-patches/0001-document-parts.patch'],
       pdfjsPatches: Object.fromEntries((patch.patches ?? []).map(name => [name, patch.localInputs[name]])),

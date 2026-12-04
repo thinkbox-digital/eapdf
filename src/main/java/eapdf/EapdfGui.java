@@ -473,16 +473,16 @@ public class EapdfGui {
 
     final Path runLog;
     try {
-      Path logs=Paths.get(System.getProperty("user.home"),".eapdf","logs");Files.createDirectories(logs);
-      runLog=Files.createTempFile(logs,"conversion-",".log");
+      runLog=GuiConversionProcess.createRunLog();
     } catch(Exception error) {
       if(signingPassword!=null)java.util.Arrays.fill(signingPassword,'\0');
       GuiConversionProcess.deleteTemporaryConfig(tempConfigPath);
       showError("Could not create the conversion log: "+error.getMessage());return;
     }
+    String logNotice=runLog==null?"Recent conversion details are kept in this window.":"Full conversion log: "+runLog;
     List<String> logHeader=List.of("", "== "+label+" ==", "$ "+shellCommand(command),
-        "GUI feature overrides: "+describeConfigOverrides(configOverrides),"Full conversion log: "+runLog);
-    logArea.setToolTipText("Recent output only. Complete conversion log: "+runLog);
+        "GUI feature overrides: "+describeConfigOverrides(configOverrides),logNotice);
+    logArea.setToolTipText(logNotice);
     appendLogLines(logHeader);
     lastOutputDirectory = null;
     final GuiConversionProcess run = new GuiConversionProcess(command,
@@ -506,7 +506,7 @@ public class EapdfGui {
         try {
           int exitCode = get();
           appendLog("Exit code: " + exitCode);
-          appendSummary("Full conversion log: "+runLog);
+          if(runLog!=null)appendSummary(logNotice);
           boolean stopped = stopRequested() && exitCode != 0;
           if (exitCode == 0 && Files.isDirectory(outputDirectory)) {
             lastOutputDirectory = outputDirectory;
@@ -524,7 +524,7 @@ public class EapdfGui {
           }
         } catch (Exception ex) {
           appendLog("Error: " + ex.getMessage());
-          appendSummary("Full conversion log: "+runLog);
+          if(runLog!=null)appendSummary(logNotice);
           setRunning(false, stopRequested() ? "Stopped" : "Failed");
           appendSummary(stopRequested() ? "Stopped." : "The conversion did not finish. See Details for the error.");
           if (!stopRequested()) showError(Objects.toString(ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage(), "Conversion failed."));

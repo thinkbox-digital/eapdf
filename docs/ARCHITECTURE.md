@@ -3,16 +3,11 @@
 The project has three parts: create PDFs, check PDFs, and read PDFs.
 The browser reader runs without Java or a server.
 
-Normal development continues in this GitHub-main checkout. The retained
-`experiment/c2pa-pades` checkout is in `../eapdf-secure`; its C2PA/PAdES coordinator, export
-verification, experimental viewer identity and other local additions are not
-automatically merged here. Even More Lite and its required reader helpers were
-explicitly selected on 18 November 2026; C2PA/PAdES remains separate. Selected maintenance fixes are transferred independently.
-
-The `../eapdf-lite` checkout starts from this code with an EML-only CLI, the
-same standalone Java validator, and the Even More Lite source export. Main
-continues to own the shared implementation and produces the local Even More
-Lite extension installation used by both checkouts.
+Development continues in EA-PDF Main. The private Secure checkout in
+`../eapdf-secure` retains the C2PA/PAdES experiment on `experiment/c2pa-pades`.
+The private Lite checkout in `../eapdf-lite` retains the EML-only CLI, standalone
+Java validator and Even More Lite browser reader. Main maintains its own Even
+More Lite exporter.
 
 The Python inspection oracle remains a development tool. Its frozen manifest
 records exact package versions and source hashes. Dependency updates require an
@@ -20,32 +15,12 @@ explicit provenance refresh and review; tests do not rewrite expected records.
 
 [Architecture diagram (PDF)](EA-PDF_Software_Architecture.pdf)
 
-## Cross-edition improvements
+## Edition maintenance
 
-Main owns changes shared by the editions. For every Main edit, determine which
-of Main, Lite, and Secure use the affected behaviour or guidance. Apply the
-change to every affected working tree and verify each in the same task, without
-waiting for a separate request, commit, or push. This includes code, tests,
-dependencies, build and release tooling, EA-PDF rules, documentation, and agent
-instructions. Keep private maintainer instructions in each affected checkout’s
-Git-ignored `AGENTS.override.md`.
-
-Keep the common implementation in sync with Main wherever editions share it.
-This includes common portions of files that also contain edition-specific
-code. Apply Main’s change to the shared portion and preserve the surrounding
-Lite or Secure additions. Where an edition deliberately implements the same
-behaviour differently, adapt the fix and verify the shared behaviour there.
-Respect intentional omissions such as Lite’s narrower input support and
-preserve unrelated work in progress. If a focused Main commit already exists, it can be
-cherry-picked. A shared fix discovered in another edition goes through Main.
-Keep edition-specific changes with their owner, including Secure’s signing
-workflow and Lite’s EML-only creator. Once shared Maven modules and a BOM are
-available, carry shared module releases through each consumer’s dependency pin.
-
-Run checks appropriate to the change in every affected edition. For shared
-creator or validator changes, check all six profiles and include signed-output
-checks when Secure’s signing workflow is affected. Report which editions were
-updated, the checks run, and any specific blocker that prevented propagation.
+Lite and Secure are frozen. Apply fixes, dependency updates, and documentation
+changes in Main. Leave the Lite and Secure checkouts and repositories alone
+unless a maintainer explicitly resumes work on that edition. Keep private
+maintainer instructions in the Git-ignored `AGENTS.override.md`.
 
 ## Where to work
 

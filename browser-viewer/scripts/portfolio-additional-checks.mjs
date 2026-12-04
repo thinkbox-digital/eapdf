@@ -1,17 +1,78 @@
-import assert from 'node:assert/strict';import {readdir,readFile} from 'node:fs/promises';import {resolve} from 'node:path';import {createHash} from 'node:crypto';import {execFileSync} from 'node:child_process';
-// Discover new private samples automatically. The original three have dedicated
-// feature assertions in portfolio-checks/portfolio-smoke.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {readdir,readFile} from 'node:fs/promises';
+import {basename,resolve} from 'node:path';
+
+async function discoverPdfs(root) {
+ return (await readdir(root)).filter(name=>/\.pdf$/i.test(name)).sort();
+}
+
+// The original private samples have dedicated feature assertions in portfolio-checks/portfolio-smoke.
 export async function checkAdditionalPortfolios(browser){
- const root=resolve('../in/portfolio'),original=new Set(['Portfolio.pdf','Portfolio2.pdf','CheatSheetCollection.pdf']);let names;
- try{names=(await readdir(root)).filter(n=>/\.pdf$/i.test(n)&&!original.has(n)).sort();}catch{console.log('SKIP: optional private Portfolio directory unavailable.');return [];}
  const hash=b=>createHash('sha256').update(b).digest('hex'),results=[];
  const until=async fn=>{const end=Date.now()+90000;while(Date.now()<end){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw new Error('Additional Portfolio check timed out: '+await browser.evaluate(()=>document.querySelector('#status').textContent));};
  const ready=async()=>{await browser.ready();await new Promise(r=>setTimeout(r,200));await browser.ready();};
- for(const name of names){
+ const openAndClassify=async(path,kind)=>{
+  await ready();
+  if(await browser.evaluate(()=>document.querySelector('#attachment-viewer').open))await browser.click('#attachment-close');
+  await browser.open(path);
+  const name=basename(path);
+  await until(()=>browser.evaluate(n=>document.querySelector('#header-filename').textContent===n&&document.querySelector('#viewport').getAttribute('aria-busy')==='false',name));
+  assert.equal(await browser.evaluate(()=>document.body.dataset.documentKind),kind,name);
+ };
+
+ const corpus=resolve('tests/portfolio');
+ const {samples,existing}=JSON.parse(await readFile(resolve(corpus,'manifest.json'),'utf8'));
+ const names=await discoverPdfs(corpus);
+ assert.ok(names.length,'Required Portfolio corpus is empty');
+ assert.deepEqual(names,Object.keys(samples).sort(),'Discovered PDFs must match the Portfolio manifest');
+ const fixtures=[...names.map(name=>[name,samples[name]]),...Object.entries(existing)];
+ for(const [file,expected] of fixtures){
+  assert.ok(['pdf','portfolio','eapdf'].includes(expected.kind),file+' has a recorded classification');
+  const path=resolve(corpus,file);
+  const bytes=await readFile(path);
+  const sha256=hash(bytes);
+  if(expected.source){
+   assert.equal(bytes.length,expected.source.bytes,file+' byte count');
+   assert.equal(sha256,expected.source.sha256,file+' SHA-256');
+  }
+  await openAndClassify(path,expected.kind);
+  if(expected.kind!=='portfolio'){
+   const portfolioControlsHidden=await browser.evaluate(()=>
+    [...document.querySelectorAll('#portfolio-toggle,#portfolio-show,#portfolio-panel')]
+     .every(element=>element.hidden));
+   assert.ok(portfolioControlsHidden,file+' hides Portfolio controls');
+  }
+  if(expected.kind==='eapdf'){
+   assert.ok(await browser.evaluate(()=>!document.querySelector('#message-filter').hidden),file+' uses email navigation');
+  }
+  if(expected.view){
+   assert.equal(await browser.evaluate(()=>document.body.dataset.portfolio),expected.view,file+' view');
+  }
+  if(expected.initial){
+   const selectedInitial=await browser.evaluate(name=>
+    document.querySelector('#breadcrumbs').textContent.includes(name)||
+    (document.querySelector('#attachment-viewer').open&&document.querySelector('#attachment-title').textContent===name),
+   expected.initial);
+   assert.ok(selectedInitial,file+' initial document');
+  }
+  if(expected.rows){
+   const rows=await browser.evaluate(()=>[...document.querySelectorAll('[data-portfolio-row]')].map(row=>row.textContent));
+   assert.deepEqual(rows,expected.rows,file+' sorted member rows');
+  }
+  results.push({name:basename(path),sha256,kind:expected.kind,status:'PASS'});
+  console.log(`PASS required Portfolio corpus: ${basename(path)} (${expected.kind})`);
+ }
+
+ const root=resolve('../in/portfolio'),original=new Set(['Portfolio.pdf','Portfolio2.pdf','CheatSheetCollection.pdf']);
+ let privateNames;
+ try{privateNames=await discoverPdfs(root);}catch{console.log('SKIP: optional private Portfolio directory unavailable.');return results;}
+ for(const name of privateNames.filter(name=>!original.has(name))){
   console.log('Additional Portfolio:',name);const path=resolve(root,name),before=hash(await readFile(path));
   const expected=JSON.parse(execFileSync(process.env.M1_PYTHON??'python3',['-B','scripts/portfolio-sample-inventory.py',path],{encoding:'utf8'}));
-  await ready();if(await browser.evaluate(()=>document.querySelector('#attachment-viewer').open))await browser.click('#attachment-close');await browser.open(path);await until(async()=>await browser.evaluate(n=>document.querySelector('#header-filename').textContent===n&&document.querySelector('#viewport').getAttribute('aria-busy')==='false',name));
-  assert.equal(await browser.evaluate(()=>document.body.dataset.documentKind),'portfolio');assert.equal(await browser.evaluate(()=>document.body.dataset.portfolio),expected.view);
+  await openAndClassify(path,'portfolio');
+  assert.equal(await browser.evaluate(()=>document.body.dataset.portfolio),expected.view);
   if(expected.split)assert.equal(await browser.evaluate(()=>document.body.dataset.portfolioSplit),expected.split);
   if(expected.position!==null&&expected.split!=='V')assert.equal(await browser.evaluate(()=>document.querySelector('#workspace').style.getPropertyValue('--portfolio-size')),expected.position+'%');
   if(expected.initial){const initial=expected.members.find(m=>m.key===expected.initial);if(initial)assert.ok((await browser.evaluate(()=>document.querySelector('#breadcrumbs').textContent)).includes(initial.name));}
