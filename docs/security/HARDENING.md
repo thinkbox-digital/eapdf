@@ -77,7 +77,7 @@ resource controls use util-linux `prlimit`; other platforms have different contr
 
 ## Dependencies, updates and packaging
 
-[EA-PDF Main 2.7.0-beta.4](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4)
+[EA-PDF Main 2.7.0-beta.5](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5)
 includes CycloneDX SBOMs for the published packages. The checked-in
 [runtime inventories](runtime-inventory/DEPENDENCY_LICENSES.md) record an earlier
 build. The SBOMs identify pre-shading JAR hashes separately from application
@@ -96,8 +96,8 @@ Build into separate `/tmp` directories, then run:
 python scripts/security_inventory.py \
   --creator-dependencies /tmp/creator-dependencies.txt \
   --validator-dependencies /tmp/validator-dependencies.txt \
-  --creator-jar /tmp/creator-build/emailtopdfa-2.7.0-beta.4.jar \
-  --validator-jar /tmp/validator-build/eapdf-validator-2.7.0-beta.4.jar \
+  --creator-jar /tmp/creator-build/emailtopdfa-2.7.0-beta.5.jar \
+  --validator-jar /tmp/validator-build/eapdf-validator-2.7.0-beta.5.jar \
   --output docs/security/runtime-inventory
 ```
 

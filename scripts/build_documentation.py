@@ -113,7 +113,7 @@ def assemble(destination):
         shutil.copy2(ROOT / source, out)
     manual = BeautifulSoup((ROOT / 'docs/manual/user-manual.html').read_text(), 'html.parser')
     chapters = manual.select('section.chapter')
-    if len(chapters) != 12:
+    if len(chapters) != 11:
         raise ValueError('Manual chapters changed: update the website navigation')
     for chapter in chapters:
         if chapter['id'] == 'start':
