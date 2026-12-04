@@ -50,16 +50,16 @@ import java.util.List;
  */
 class PSTTable7C extends PSTTable {
 
-    // Local java-libpst 0.9.3 correction: MS-PST 2.3.4.4 and 2.2.2.8.
+    // EAPDF PATCH: Row block capacity depends on the PST format (MS-PST 2.3.4.4).
     // ANSI trailers are 12 bytes; Unicode trailers are 16 bytes.
     private final int BLOCK_SIZE;
 
     private List<HashMap<Integer, PSTTable7CItem>> items = null;
-    private int numberOfDataSets;
-    private int cCols;
-    private int TCI_bm;
-    private NodeInfo rowNodeInfo;
-    private int TCI_1b;
+    private int numberOfDataSets = 0;
+    private int cCols = 0;
+    private int TCI_bm = 0;
+    private NodeInfo rowNodeInfo = null;
+    private int TCI_1b = 0;
     private int overrideCol = -1;
 
     protected PSTTable7C(final PSTNodeInputStream in, final HashMap<Integer, PSTDescriptorItem> subNodeDescriptorItems)
@@ -70,6 +70,7 @@ class PSTTable7C extends PSTTable {
     protected PSTTable7C(final PSTNodeInputStream in, final HashMap<Integer, PSTDescriptorItem> subNodeDescriptorItems,
         final int entityToExtract) throws PSTException, java.io.IOException {
         super(in, subNodeDescriptorItems);
+        // EAPDF PATCH: Account for the ANSI and Unicode block trailers.
         this.BLOCK_SIZE = in.getPSTFile().getPSTFileType() == PSTFile.PST_TYPE_ANSI ? 8180 : 8176;
 
         if (this.tableTypeByte != 0x7c) {
@@ -190,7 +191,6 @@ class PSTTable7C extends PSTTable {
         // okay, work out the number of records we have
         final int numberOfBlocks = this.rowNodeInfo.length() / this.BLOCK_SIZE;
         final int numberOfRowsPerBlock = this.BLOCK_SIZE / this.TCI_bm;
-        final int blockPadding = this.BLOCK_SIZE - (numberOfRowsPerBlock * this.TCI_bm);
         this.numberOfDataSets = (numberOfBlocks * numberOfRowsPerBlock)
             + ((this.rowNodeInfo.length() % this.BLOCK_SIZE) / this.TCI_bm);
 
@@ -204,10 +204,13 @@ class PSTTable7C extends PSTTable {
         }
 
         int dataSetNumber = 0;
+        // while ( currentValueArrayStart + ((cCols+7)/8) + TCI_1b <=
+        // rowNodeInfo.length())
         for (int rowCounter = 0; rowCounter < numberOfRecordsToReturn; rowCounter++) {
             final HashMap<Integer, PSTTable7CItem> currentItem = new HashMap<>();
-            // Each block starts at a fresh row; padding is skipped once per
-            // block, not repeatedly for every row beyond the first ANSI block.
+            // EAPDF PATCH: Skip padding once per block and reject truncated rows.
+            // Related multi-block fix: https://github.com/rjohnsondev/java-libpst/commit/0dc152b6192b87747d596f22cfce52bd9a3bf063
+            // Related row-end check: https://github.com/rjohnsondev/java-libpst/pull/17
             int row = startAtRecord + rowCounter;
             int currentValueArrayStart = (row / numberOfRowsPerBlock) * this.BLOCK_SIZE
                 + (row % numberOfRowsPerBlock) * this.TCI_bm;
@@ -457,5 +460,5 @@ class PSTTable7C extends PSTTable {
     }
 
     ColumnDescriptor[] columnDescriptors = null;
-    HashMap<Integer, Integer> keyMap;
+    HashMap<Integer, Integer> keyMap = null;
 }

@@ -7,13 +7,16 @@ import java.nio.ByteOrder;
 import java.nio.file.Path;
 import java.util.HashMap;
 
-/** Narrow java-libpst 0.9.3 repair for MS-PST subnode index blocks (SIBLOCK).
- * The upstream parser treats index entries as leaf entries and overruns ANSI
- * blocks. Index entries point to leaf blocks; they are not attachment values.
+/**
+ * EAPDF PATCH: Override the package-private subnode parser in java-libpst 0.9.3.
+ * The upstream parser treats index entries as leaf entries and overruns ANSI blocks.
+ * Related upstream implementation:
+ * https://github.com/rjohnsondev/java-libpst/commit/ebb3563f8416d8f670a81480a358364f1414f527
  */
 public final class EaPdfPstFile extends PSTFile implements AutoCloseable {
   private EaPdfPstFile(PSTFileContent content) throws IOException, PSTException { super(content); }
 
+  // EAPDF PATCH: Close the file if the parser constructor fails.
   public static EaPdfPstFile open(Path path) throws IOException, PSTException {
     var content = new PSTRAFileContent(path.toFile());
     try {
@@ -77,6 +80,7 @@ public final class EaPdfPstFile extends PSTFile implements AutoCloseable {
 
   private HashMap<Integer, PSTDescriptorItem> descriptors(PSTNodeInputStream input, boolean requireLeaf)
       throws PSTException, IOException {
+    // EAPDF PATCH: Validate the block layout and descend at most one level.
     input.seek(0);
     if (input.read() != 2) throw new PSTException("Invalid subnode block signature");
     int level = input.read();
