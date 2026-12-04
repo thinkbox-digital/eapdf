@@ -1,0 +1,60 @@
+--- a/com/pff/PSTTable7C.java
++++ b/com/pff/PSTTable7C.java
+@@ -53 +53,3 @@
+-    private final int BLOCK_SIZE = 8176;
++    // Local java-libpst 0.9.3 correction: MS-PST 2.3.4.4 and 2.2.2.8.
++    // ANSI trailers are 12 bytes; Unicode trailers are 16 bytes.
++    private final int BLOCK_SIZE;
+@@ -56,5 +58,5 @@
+-    private int numberOfDataSets = 0;
+-    private int cCols = 0;
+-    private int TCI_bm = 0;
+-    private NodeInfo rowNodeInfo = null;
+-    private int TCI_1b = 0;
++    private int numberOfDataSets;
++    private int cCols;
++    private int TCI_bm;
++    private NodeInfo rowNodeInfo;
++    private int TCI_1b;
+@@ -70,0 +73 @@
++        this.BLOCK_SIZE = in.getPSTFile().getPSTFileType() == PSTFile.PST_TYPE_ANSI ? 8180 : 8176;
+@@ -199,4 +201,0 @@
+-        // repeat the reading process for every dataset
+-        int currentValueArrayStart = ((startAtRecord / numberOfRowsPerBlock) * this.BLOCK_SIZE)
+-            + ((startAtRecord % numberOfRowsPerBlock) * this.TCI_bm);
+-
+@@ -208,2 +206,0 @@
+-        // while ( currentValueArrayStart + ((cCols+7)/8) + TCI_1b <=
+-        // rowNodeInfo.length())
+@@ -212,19 +209,7 @@
+-            // add on some padding for block boundries?
+-            if (this.rowNodeInfo.in.getPSTFile().getPSTFileType() == PSTFile.PST_TYPE_ANSI) {
+-                if (currentValueArrayStart >= this.BLOCK_SIZE) {
+-                    currentValueArrayStart = currentValueArrayStart + (4) * (currentValueArrayStart / this.BLOCK_SIZE);
+-                }
+-                if (this.rowNodeInfo.startOffset + currentValueArrayStart + this.TCI_1b > this.rowNodeInfo.in
+-                    .length()) {
+-                    continue;
+-                }
+-            } else {
+-                if ((currentValueArrayStart % this.BLOCK_SIZE) > this.BLOCK_SIZE - this.TCI_bm) {
+-                    // adjust!
+-                    // currentValueArrayStart += 8176 - (currentValueArrayStart
+-                    // % 8176);
+-                    currentValueArrayStart += blockPadding;
+-                    if (currentValueArrayStart + this.TCI_bm > this.rowNodeInfo.length()) {
+-                        continue;
+-                    }
+-                }
++            // Each block starts at a fresh row; padding is skipped once per
++            // block, not repeatedly for every row beyond the first ANSI block.
++            int row = startAtRecord + rowCounter;
++            int currentValueArrayStart = (row / numberOfRowsPerBlock) * this.BLOCK_SIZE
++                + (row % numberOfRowsPerBlock) * this.TCI_bm;
++            if (currentValueArrayStart + this.TCI_bm > this.rowNodeInfo.length()) {
++                throw new PSTException("Truncated table row " + row);
+@@ -414 +398,0 @@
+-            currentValueArrayStart += this.TCI_bm;
+@@ -476 +460 @@
+-    HashMap<Integer, Integer> keyMap = null;
++    HashMap<Integer, Integer> keyMap;
