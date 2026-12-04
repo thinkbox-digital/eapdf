@@ -30,10 +30,14 @@ collection child. The gate also runs the packaged Creator and Validator GUIs and
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.7.0-beta.4** includes the Full browser reader **1.18.0** and
+Main release **2.7.0-beta.5** includes the Full browser reader **1.19.0** and
 Desktop Viewer **0.12.0**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.4) ·
-[Release notes](releases/2.7.0-beta.4.md) · [Code layout](ARCHITECTURE.md)
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5) ·
+[Release notes](releases/2.7.0-beta.5.md) · [Code layout](ARCHITECTURE.md)
+
+Local verification passed 555 Creator tests, 228 Java Validator tests, and
+28 Python regression tests. The Creator and Validator suites skipped 8 and 96
+tests respectively.
 
 The creator removes the separate PST transport header file.
 It still reads the stored header to populate message fields and embeds the
