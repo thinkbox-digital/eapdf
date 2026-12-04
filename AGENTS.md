@@ -5,8 +5,9 @@ Build with Java 21 and `mvn package`. For verification in a temporary build dire
 ## Development
 
 - Keep edits focused. Preserve CLI arguments and existing debug output unless the requested change requires otherwise. Leave generated files in `target/` and debug directories alone.
-- Main ships the Full browser viewer. Retain the shared Lite exporter for EA-PDF Lite and the viewer’s independent CSV metadata export. C2PA/PAdES development belongs in Secure. For embedded search, follow the [supported signing workflow](docs/EMBEDDED_SEARCH_INDEX.md).
-- Main is the source of truth for the common implementation. Preserve Lite and Secure additions and intentional edition differences. When changing Main, apply every shared change to each affected edition in the same task and verify it there. This includes contributor instructions and documentation. A change that applies to all three must reach Main, Lite, and Secure without a separate request. Follow the [cross-edition workflow](docs/ARCHITECTURE.md#cross-edition-improvements) and report the result for each edition.
+- Main ships the Full browser viewer. Retain Main’s Even More Lite exporter and the viewer’s independent CSV metadata export. For embedded search, follow the [supported signing workflow](docs/EMBEDDED_SEARCH_INDEX.md).
+- Develop and verify changes in Main. EA-PDF Lite and EA-PDF Secure are private and frozen. Leave their repositories and local checkouts alone unless a maintainer explicitly resumes work on that edition. See [edition maintenance](docs/ARCHITECTURE.md#edition-maintenance).
+- For local Chromium checks, use the [Linux browser test procedure](browser-viewer/DEVELOPMENT.md#local-linux-chromium-tests) before launching a browser from an agent shell. Use static checks for documentation-only edits.
 
 ## Conversion and validation
 

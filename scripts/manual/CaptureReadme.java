@@ -36,7 +36,7 @@ public final class CaptureReadme {
 
             var tree = (TreeView<?>) field("tree");
             var pages = (Parent) field("viewport");
-            var profile = (Label) field("profile");
+            var profile = (Label) field("documentFormat");
             var output = Path.of(args.get(1));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
 

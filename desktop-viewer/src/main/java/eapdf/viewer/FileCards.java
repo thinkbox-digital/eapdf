@@ -10,7 +10,6 @@ import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.FlowPane;
@@ -25,19 +24,20 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.shape.StrokeLineJoin;
 
 final class FileCards {
-    private static final int DESCRIPTION_PREVIEW = 155;
-
     private FileCards() {}
 
     static Node build(Asset asset, Function<String, String> ownerTitle, BiConsumer<Asset, AssetStream> open,
                       BiConsumer<Asset, AssetStream> save, IntConsumer goPage) {
         String name = asset.name();
-        var details = new VBox(5, label(name, "asset-title"));
+        boolean singleStream = asset.variants().size() == 1;
+        var fileTitle = singleStream ? sizedLabel(name, asset.variants().getFirst(), "asset-title")
+                : label(name, "asset-title");
+        var details = new VBox(5, fileTitle);
         details.setMinWidth(0);
         var card = new VBox(5);
         card.getStyleClass().add("asset-card");
         card.setMinWidth(0);
-        var actionRail = asset.variants().size() == 1 ? new VBox(6) : null;
+        var actionRail = singleStream ? new VBox(6) : null;
         if (actionRail != null) {
             actionRail.getStyleClass().add("asset-actions");
             HBox.setHgrow(details, Priority.ALWAYS);
@@ -48,20 +48,16 @@ final class FileCards {
         var owners = asset.owners().stream().map(ownerTitle).filter(title -> title != null && !title.isBlank())
                 .filter(title -> !title.equals(name)).distinct().toList();
         if (!owners.isEmpty()) details.getChildren().add(label(String.join(" · ", owners), "asset-meta"));
-        addDescription(details, asset);
+        String description = asset.shortDescription();
+        if (description.isBlank() && "Source".equals(asset.relationship())) description = "Email source";
+        if (!description.isBlank()) details.getChildren().add(label(description, "asset-meta"));
 
         if (asset.variants().isEmpty()) {
             details.getChildren().add(label("File contents unavailable", "asset-meta"));
         }
         for (var stream : asset.variants()) {
             String variant = stream.variantName();
-            String size = sizeLabel(stream.declaredSize());
-            var facts = label(asset.variants().size() > 1 ? size + " · " + variant : size, "asset-meta");
-            if (stream.declaredSize() != null) {
-                facts.setTooltip(new Tooltip("Declared size: " + stream.declaredSize() + " bytes"));
-            }
-            if (actionRail == null) details.getChildren().add(facts);
-            else details.getChildren().add(1, facts);
+            if (!singleStream) details.getChildren().add(sizedLabel(variant, stream, "asset-meta"));
             Pane controls = actionRail == null ? actions() : actionRail;
             String target = asset.variants().size() > 1 ? name + " (" + variant + ")" : name;
             if (stream.canPreview()) {
@@ -83,28 +79,11 @@ final class FileCards {
         return card;
     }
 
-    private static void addDescription(VBox card, Asset asset) {
-        String description = asset.description();
-        if (description.isBlank()) return;
-        String compact = asset.shortDescription();
-        if (compact.length() > DESCRIPTION_PREVIEW) {
-            int end = compact.offsetByCodePoints(0, Math.min(compact.codePointCount(0, compact.length()), DESCRIPTION_PREVIEW));
-            compact = compact.substring(0, end).stripTrailing() + "…";
-        }
-        var summary = label(compact, "asset-meta");
-        card.getChildren().add(summary);
-        if (compact.equals(description)) return;
-        String collapsed = compact;
-        var more = new Hyperlink("Show more");
-        more.getStyleClass().add("asset-description-link");
-        more.setAccessibleText("Show full description of " + asset.name());
-        more.setOnAction(event -> {
-            boolean expand = summary.getText().equals(collapsed);
-            summary.setText(expand ? description : collapsed);
-            more.setText(expand ? "Show less" : "Show more");
-            more.setAccessibleText((expand ? "Shorten description of " : "Show full description of ") + asset.name());
-        });
-        card.getChildren().add(more);
+    private static Label sizedLabel(String name, AssetStream stream, String style) {
+        Long size = stream.declaredSize();
+        var result = label(name + " (" + sizeLabel(size) + ")", style);
+        if (size != null) result.setTooltip(new Tooltip("Declared size: " + size + " bytes"));
+        return result;
     }
 
     private static String sizeLabel(Long size) {

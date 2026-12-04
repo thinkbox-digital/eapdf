@@ -100,6 +100,8 @@ completion percentage. Creator metadata scanning now reports examined objects
 with an unknown total (direct dictionaries also count), followed by counted
 metadata streams; attachment annotation checking reports examined attachments. A quiet work counter can reflect a single long operation.
 
+The creator GUI keeps recent process output in the Details window. Start the GUI with the JVM option `-Deapdf.persistConversionLog=true` to retain the full transcript under `~/.eapdf/logs` for troubleshooting. These transcripts may identify records. Conversion reports and Gmail resume checkpoints have their own retention settings.
+
 The conversion log prints `[progress]` lines on stage changes, final known counts
 and at ten-second intervals. The GUI refreshes the message count once per second
 and shows longer phases in the status line. Details keeps the stage history.

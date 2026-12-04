@@ -1,6 +1,6 @@
 {
   "name": "eapdf-browser-viewer",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -31,7 +31,7 @@
     "test:supplements": "node scripts/supplement-smoke.mjs",
     "test:inspection-warning": "node scripts/inspection-warning-smoke.mjs",
     "test:loading": "node scripts/loading-smoke.mjs",
-    "test:associations": "node scripts/association-smoke.mjs && node scripts/file-description-expansion-smoke.mjs",
+    "test:associations": "node scripts/association-smoke.mjs && node scripts/file-cards-smoke.mjs",
     "test:retry": "node scripts/retry-smoke.mjs",
     "test:reading": "node scripts/reading-improvements-smoke.mjs && node scripts/bookmark-navigation-stability-smoke.mjs && node scripts/opening-zoom-default-smoke.mjs",
     "test:export": "node scripts/export-smoke.mjs",

@@ -16,7 +16,7 @@ import {CollectionView} from './collection-view.js';
 import {readEmbeddedIndex} from './embedded-index.js';
 import {saveBlob} from './downloads.js';
 import {indexMessages,type IndexedMessage} from './message-index.js';
-import {BrowserSession,type BrowserDocument} from './browser-session.js';
+import {BrowserSession,type BrowserDocument,type ReaderHash,type ManagedPdf} from './browser-session.js';
 import {AttachmentViewer} from './attachment-viewer.js';
 import {ScrollingPages} from './scrolling-pages.js';
 import type {AssociatedFile,EmbeddedStream,MailMessage} from './domain/inspection.js';
@@ -105,6 +105,28 @@ const collectionView=new CollectionView({
 const PDF_TO_CSS=96/72;
 
 function collectionOverview(doc:BrowserDocument|undefined):boolean{return !!doc?.inspection.collection.value&&['c','ci'].includes(doc.inspection.identification.declaredProfile.value??'')&&!collectionView.active;}
+type ReaderOpen = {managed?:ManagedPdf; hash?:ReaderHash; embedded?:boolean};
+const readerStateListeners = new Set<()=>void>();
+function notifyReaderState():void {
+  for (const listener of readerStateListeners) listener();
+}
+export const readerHost = {
+  version: 1,
+  get activeDocument():BrowserDocument|undefined { return current; },
+  setPaneWidths(navigation:number,details:number) {
+    setPaneWidth('navigation',navigation);
+    setPaneWidth('details',details);
+  },
+  open(file:File, {managed,hash}:ReaderOpen={}) {
+    return openFile(file,file.name,{managed,hash,embedded:true});
+  },
+  close,
+  subscribe(listener:()=>void) {
+    readerStateListeners.add(listener);
+    return () => readerStateListeners.delete(listener);
+  },
+};
+
 function controls():void {
   fileInput.disabled=false;const available=!!current;
   collectionView.controls(busy);
@@ -128,12 +150,13 @@ function controls():void {
   for(const id of ['previous','next','back','zoom-in','zoom-out']){const control=element<HTMLButtonElement>(id);control.setAttribute('aria-disabled',String(control.disabled));}
   element<HTMLButtonElement>('open-search').disabled=!available;
   pageInput.style.width=`calc(${Math.max(4,String(current?.pdf.numPages??0).length)}ch + 1.5rem)`;
-  element('pages').textContent=`of ${current?.pdf.numPages??0}`;
+  element('pages').textContent=current?`of ${current.pdf.numPages}`:'';
   viewport.setAttribute('aria-busy',String(busy));
+  notifyReaderState();
 }
 function check(ticket:number):void {if(ticket!==generation)throw new Error('Cancelled.');}
 let keyboardSelection: (()=>HTMLElement|null|undefined)|undefined;
-let pendingOpen:{file:Blob;name:string}|undefined;
+let pendingOpen:{file:Blob;name:string;options:ReaderOpen}|undefined;
 async function operation(action:(ticket:number)=>Promise<void>):Promise<void>{
   if(busy)return;const ticket=generation;
   // Disabling a clicked tree button blurs it. Embedded PDFs also replace the row.
@@ -144,17 +167,19 @@ async function operation(action:(ticket:number)=>Promise<void>):Promise<void>{
   keyboardSelection??=collectionView.keyboardSelection(focused);
   busy=true;controls();
   try{await action(ticket);}catch(error){if(ticket===generation){element('restart').hidden=!current;status.textContent=`Unable to display PDF: ${error instanceof Error?error.message:String(error)}`;}}
-  finally{if(ticket===generation){busy=false;controls();const focus=keyboardSelection;keyboardSelection=undefined;focus?.()?.focus({preventScroll:true});if(pendingOpen)queueMicrotask(()=>{if(!busy&&pendingOpen){const next=pendingOpen;pendingOpen=undefined;void openFile(next.file,next.name);}});}}
+  finally{if(ticket===generation){busy=false;controls();const focus=keyboardSelection;keyboardSelection=undefined;focus?.()?.focus({preventScroll:true});if(pendingOpen)queueMicrotask(()=>{if(!busy&&pendingOpen){const next=pendingOpen;pendingOpen=undefined;void openFile(next.file,next.name,next.options);}});}}
 }
 const loadingDialog=element<HTMLDialogElement>('loading-dialog');
+const openingWorkspace=element('workspace');
 let loadingTimer:ReturnType<typeof setTimeout>|undefined;
 function finishLoading():void {
   clearTimeout(loadingTimer);loadingTimer=undefined;
-  loadingDialog.close();tree.hidden=false;
+  loadingDialog.close();tree.hidden=false;openingWorkspace.removeAttribute('data-opening-document');
 }
 element('loading-cancel').addEventListener('click',()=>close());
 loadingDialog.addEventListener('cancel',event=>{event.preventDefault();close();});
 function close():void {
+  void pendingOpen?.options.managed?.close();
   pendingOpen=undefined;
   threadPreview.reset();finishLoading();metadataDialog.close();cancelExport?.();
   collectionView.reset();delete document.body.dataset.documentKind;
@@ -380,7 +405,7 @@ function stopBrowseIndex():void {
 element('subject-index-cancel').addEventListener('click',stopBrowseIndex);
 function prepareBrowseSubjects(doc:BrowserDocument,ticket:number):void {
   if(detectDocument(doc.inspection).kind!=='eapdf'||!doc.inspection.collection.value||browseCompleted.has(doc)||browseSession)return;
-  const main=session!,epoch=++browseEpoch,isolated=new BrowserSession({},{reuseWorker:true});browseSession=isolated;
+  const main=session!,epoch=++browseEpoch,isolated=new BrowserSession({},{reuseWorker:true,hash:main.readerHash});browseSession=isolated;
   const checkIndex=()=>{check(ticket);if(epoch!==browseEpoch)throw new Error('Subject indexing cancelled.');};
   const updateSubjects=messageTree.subjectUpdater(doc);
   const update=(messages:readonly IndexedMessage[])=>{checkIndex();updateSubjects(messages);};
@@ -425,19 +450,20 @@ function evictDocument(doc:BrowserDocument):void {
   pageOwners.delete(doc);browseCompleted.delete(doc);browseMessageCounts.delete(doc);
 }
 function documentTree(doc:BrowserDocument):HTMLLIElement {return messageTree.build(doc);}
-async function openFile(file:Blob,name:string):Promise<void>{
+async function openFile(file:Blob,name:string,options:ReaderOpen={}):Promise<void>{
   // A file picker may finish while a layout/zoom render is in flight. Keep the
   // latest explicit selection and open it when that operation releases the UI.
-  if(busy){pendingOpen={file,name};return;}close();zoom.value=matchMedia('(max-width:799px)').matches?'fit-width':'fit-page';element('linked-file').hidden=true;session=new BrowserSession({},{onEvict:evictDocument,keepDocuments:()=>current?[current]:[]});const active=session;
+  if(busy){void pendingOpen?.options.managed?.close();pendingOpen={file,name,options};return;}close();zoom.value=matchMedia('(max-width:799px)').matches?'fit-width':'fit-page';element('linked-file').hidden=true;session=new BrowserSession({},{onEvict:evictDocument,keepDocuments:()=>current?[current]:[],hash:options.hash});const active=session;
   await operation(async ticket=>{
+    if(options.embedded)openingWorkspace.setAttribute('data-opening-document','');
     status.textContent=`Opening ${name}…`;
     tree.hidden=true;
     element('loading-message').textContent='Inspecting the email archive. Large files may take a while.';
     element('loading-progress').hidden=false;
     element('loading-cancel').textContent='Cancel';
-    loadingTimer=setTimeout(()=>{if(ticket===generation)loadingDialog.showModal();},1000);
+    loadingTimer=setTimeout(()=>{if(ticket===generation&&!document.querySelector('dialog[open] input[type=password]'))loadingDialog.showModal();},1000);
     try {
-    const doc=await active.open(file,name,fraction=>{if(ticket===generation)status.textContent=`Inspecting ${name} · ${Math.round(fraction*100)}%`;},null,undefined,undefined,async preview=>{check(ticket);const meta=await preview.run(preview.pdf.getMetadata());check(ticket);if(['c','ci'].includes(String(meta.metadata?.get('pdfmailid:conformance')??'')))return;empty.hidden=true;await pages.show(preview,await pageScale(preview,1),1,'',false);check(ticket);status.textContent='First page ready. Email and file inspection continues…';},message=>{check(ticket);status.textContent=message;element('loading-message').textContent=message;});check(ticket);
+    const doc=await active.open(file,name,fraction=>{if(ticket===generation)status.textContent=`Inspecting ${name} · ${Math.round(fraction*100)}%`;},null,undefined,undefined,options.embedded?undefined:async preview=>{check(ticket);const meta=await preview.run(preview.pdf.getMetadata());check(ticket);if('IsCollectionPresent' in meta.info&&meta.info.IsCollectionPresent===true){openingWorkspace.setAttribute('data-opening-document','');return;}if(['c','ci'].includes(String(meta.metadata?.get('pdfmailid:conformance')??'')))return;empty.hidden=true;await pages.show(preview,await pageScale(preview,1),1,'',false);check(ticket);status.textContent='First page ready. Email and file inspection continues…';},message=>{check(ticket);status.textContent=message;element('loading-message').textContent=message;},options.managed);check(ticket);
     tree.append(documentTree(doc));await showDocument(doc,ticket);
     await collectionView.opened(doc,ticket,true);
     if(ticket===generation){finishLoading();if(!collectionView.active)prepareBrowseSubjects(doc,ticket);}
@@ -449,6 +475,7 @@ async function openFile(file:Blob,name:string):Promise<void>{
         element('loading-cancel').textContent='Close';
         if(!loadingDialog.open)loadingDialog.showModal();
       }
+      void options.managed?.close();
       throw error;
     }
   });
@@ -475,7 +502,7 @@ element('export-csv').addEventListener('click',()=>{
 });
 async function exportCsv(doc:BrowserDocument,options:CsvOptions,ticket:number){
   const active=session;if(!active)return;
-  const isolated=new BrowserSession({},{reuseWorker:true});exportSession=isolated;
+  const isolated=new BrowserSession({},{reuseWorker:true,hash:active.readerHash});exportSession=isolated;
   let cancelled=false;
   const cancel=()=>{cancelled=true;isolated.close();exportDialog.close();};cancelExport=cancel;
   const verify=()=>{check(ticket);if(cancelled)throw new Error('Export cancelled.');};
@@ -653,9 +680,10 @@ function setPaneHidden(pane:Pane,hidden:boolean,focus=true):void {
 for(const pane of ['navigation','details'] as const){
   element('toggle-'+pane).addEventListener('click',()=>setPaneHidden(pane,true));
   element('show-'+pane).addEventListener('click',()=>setPaneHidden(pane,false));
+  notifyReaderState();
 }
 applyPaneLayout();
-setupPaneResizers(element('workspace'));
+const setPaneWidth=setupPaneResizers(element('workspace'));
 window.addEventListener('keydown',event=>{
   if(event.defaultPrevented||event.key!=='Escape'||layoutMode!=='compact'||document.querySelector('dialog[open]'))return;
   const pane=(['navigation','details'] as const).find(p=>!panePreferences.compact[p]);
@@ -673,8 +701,8 @@ element('navigation-panel').addEventListener('click',event=>{
 
 element('search-scope').addEventListener('change',()=>{const collection=element<HTMLSelectElement>('search-scope').value==='collection';search.placeholder=collection?'Find across collection PDFs…':'Find in this PDF…';search.setAttribute('aria-label',collection?'Find across collection PDFs':'Find in this PDF');});
 
-function openSearch(focus=true):void {element('search-panel').hidden=false;element('open-search').setAttribute('aria-expanded','true');if(focus)search.focus();}
-function closeSearch(focus=true):void {element('search-panel').hidden=true;element('open-search').setAttribute('aria-expanded','false');if(focus)element('open-search').focus();}
+function openSearch(focus=true):void {element('search-panel').hidden=false;element('open-search').setAttribute('aria-expanded','true');notifyReaderState();if(focus)search.focus();}
+function closeSearch(focus=true):void {element('search-panel').hidden=true;element('open-search').setAttribute('aria-expanded','false');notifyReaderState();if(focus)element('open-search').focus();}
 element('open-search').addEventListener('click',()=>openSearch());element('close-search').addEventListener('click',()=>closeSearch());
 window.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='f'&&!document.querySelector('dialog[open]')){event.preventDefault();openSearch();}else if(event.key==='Escape'&&!element('search-panel').hidden&&!document.querySelector('dialog[open]')){event.preventDefault();closeSearch();}},{capture:true});
 for(const [id,kind]of [['close','close'],['close-search','close'],['previous','left'],['next','right'],['find-previous','left'],['find','right'],['toggle-navigation','left'],['toggle-details','right'],['back','up'],['zoom-out','minus'],['zoom-in','plus']] as const){const control=element(id);if(!control.hasAttribute('aria-label'))control.setAttribute('aria-label',control.textContent!.trim());if(!control.title)control.title=control.getAttribute('aria-label')!;control.replaceChildren(treeIcon(kind));control.classList.add('icon-button');}

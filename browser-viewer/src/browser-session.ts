@@ -22,7 +22,12 @@ export type BrowserDocument = InspectedDocument & {
   ancestorIds:readonly string[]; active:boolean;
 };
 type Entry={metadataBytes:number;messageIndex?:MessageIndex;needsRefresh?:boolean;restarting?:Promise<void>;managed?:ReturnType<typeof loadManagedPdf>;blob?:Blob;parts:DocumentPartsInspection;assets:DocumentAssets;facts:Map<string,StreamFacts>;header:string|null;size:number;lastUse:number;supplementLinks?:Map<string,readonly string[]>;supplementError?:string;supplementScan?:Promise<void>};
+export type ManagedPdf = ReturnType<typeof loadManagedPdf>;
+export type ReaderHash = (blob:Blob, options:{signal:AbortSignal;onProgress?:(fraction:number)=>void})=>Promise<string>;
+
 export class BrowserSession {
+  private readonly hashes = new Set<AbortController>();
+  get readerHash():ReaderHash|undefined { return this.options.hash; }
   readonly limits:InspectionLimits;
   readonly extractionLimit:number;
   private decoded=0;
@@ -31,7 +36,7 @@ export class BrowserSession {
   private readonly cacheLimit=32*1024**2;
   private readonly exportReads=new WeakMap<BrowserDocument,number>();
   private readonly exportWorkers=new Map<number,{worker:ReturnType<typeof createManagedWorker>;used:number}>();
-  constructor(overrides:Partial<InspectionLimits>={},private readonly options:{reuseWorker?:boolean;metadataCacheBytes?:number;onEvict?:(doc:BrowserDocument)=>void;keepDocuments?:()=>readonly BrowserDocument[]}={}) {
+  constructor(overrides:Partial<InspectionLimits>={},private readonly options:{reuseWorker?:boolean;metadataCacheBytes?:number;onEvict?:(doc:BrowserDocument)=>void;keepDocuments?:()=>readonly BrowserDocument[];hash?:ReaderHash}={}) {
     const ceilings=ViewerFeature.LargeArchives?{...DEFAULT_LIMITS,maxObjects:1_000_000,maxParts:16384,maxFileBytes:4*1024**3,maxStreamBytes:32*1024**2,maxDecodedBytes:512*1024**2,maxMetadataBytes:128*1024**2,maxChildDepth:8,maxChildren:128}:{...DEFAULT_LIMITS};
     const limits={...ceilings};
     for(const key of Object.keys(overrides) as (keyof InspectionLimits)[]){
@@ -77,15 +82,15 @@ export class BrowserSession {
   private closed=false;
   private clock=0;
   private check=()=>{if(this.closed)throw new Error('Document processing cancelled.');};
-  close():void {this.closed=true;for(const cancel of this.interpretationCancels)cancel();for(const {worker} of this.exportWorkers.values())worker.close();this.exportWorkers.clear();for(const worker of this.associationWorkers)worker.close();this.associationWorkers.clear();for(const managed of this.pending)managed.close();for(const [doc,entry]of this.entries){entry.managed?.close();doc.payloads.clear();forgetEmbeddedIndex(doc);forgetFullTextIndex(doc);doc.fullTextIndex=undefined;doc.indexFileDigest=undefined;doc.embeddedIndex=undefined;doc.active=false;}this.entries.clear();this.pending.clear();this.extracted.clear();this.cachedBytes=0;}
-  async open(blob:Blob,name:string,progress?:(fraction:number)=>void,parent:BrowserDocument|null=null,fileId?:string,streamPath?:string,preview?:(doc:Pick<BrowserDocument,'pdf'|'run'>)=>Promise<void>,stage?:(message:string)=>void):Promise<BrowserDocument>{
+  close():void {this.closed=true;for(const hash of this.hashes)hash.abort();for(const cancel of this.interpretationCancels)cancel();for(const {worker} of this.exportWorkers.values())worker.close();this.exportWorkers.clear();for(const worker of this.associationWorkers)worker.close();this.associationWorkers.clear();for(const managed of this.pending)managed.close();for(const [doc,entry]of this.entries){entry.managed?.close();doc.payloads.clear();forgetEmbeddedIndex(doc);forgetFullTextIndex(doc);doc.fullTextIndex=undefined;doc.indexFileDigest=undefined;doc.embeddedIndex=undefined;doc.active=false;}this.entries.clear();this.pending.clear();this.extracted.clear();this.cachedBytes=0;}
+  async open(blob:Blob,name:string,progress?:(fraction:number)=>void,parent:BrowserDocument|null=null,fileId?:string,streamPath?:string,preview?:(doc:Pick<BrowserDocument,'pdf'|'run'>)=>Promise<void>,stage?:(message:string)=>void,adopted?:ManagedPdf):Promise<BrowserDocument>{
     this.check();
     if(blob.size>this.limits.maxFileBytes)throw new Error(ViewerFeature.LargeArchives?'PDF exceeds the configured input byte limit.':`PDF exceeds the configured input byte limit (${this.limits.maxFileBytes/1024**2} MiB).`);
     if(!ViewerFeature.LargeArchives&&parent&&(parent.ancestorIds.length+1>this.limits.maxChildDepth||[...this.entries.keys()].filter(doc=>doc.parent).length+this.pending.size>=this.limits.maxChildren))throw new Error('Lite retained-document limit reached. Close some embedded PDFs or reopen the file.');
     // Inventory traverses the entire archive. Range gaps restart that traversal.
     // Transfer large files once; the range transport also allocates a full-size
     // worker buffer, so this avoids repeated parsing without raising byte limits.
-    const input=ViewerFeature.LargeArchives&&blob.size>=16*1024**2?new Uint8Array(await blob.arrayBuffer()):blob;
+    const input=!adopted&&ViewerFeature.LargeArchives&&blob.size>=16*1024**2?new Uint8Array(await blob.arrayBuffer()):blob;
     this.check();
     if(this.pending.size>=3)throw new Error('Too many PDF operations are already pending.');
     // Reuse child workers in small batches; their allocation accounting is cumulative.
@@ -96,8 +101,13 @@ export class BrowserSession {
       if(!batch||batch.used===16){batch?.worker.close();batch={worker:createManagedWorker(),used:0};this.exportWorkers.set(depth,batch);}
       batch.used++;shared=batch.worker;
     }
-    const managed=loadManagedPdf(input,shared);this.pending.add(managed);
-    const hashing=sha256Blob(blob,()=>{this.check();if(managed.closed)throw new Error('Document is closed.');},progress);void hashing.catch(()=>{});
+    const managed=adopted??loadManagedPdf(input,shared);this.pending.add(managed);
+    const hash = new AbortController();
+    this.hashes.add(hash);
+    const hashing = this.options.hash
+      ? this.options.hash(blob,{signal:hash.signal,onProgress:progress})
+      : sha256Blob(blob,()=>{this.check();if(managed.closed)throw new Error('Document is closed.');},progress);
+    void hashing.catch(()=>{});
     try{
       const pdf=await managed.run(managed.task.promise,60000);this.check();
       if(!ViewerFeature.LargeArchives&&pdf.numPages>2048)throw new Error('Lite supports up to 2048 pages per PDF.');
@@ -124,6 +134,7 @@ export class BrowserSession {
       const doc:BrowserDocument={pdf,...interpreted,payloads:new Map(),children:new Map(),run:managed.run,name,parent,parentFileId:fileId,parentStreamPath:streamPath,ancestorIds:ancestors,active:true};
       this.entries.set(doc,entry);this.accountMetadata(doc,entry);this.pending.delete(managed);this.trim(doc);return doc;
     }catch(error){managed.close();this.pending.delete(managed);throw error;}
+    finally { hash.abort();this.hashes.delete(hash); }
   }
   async portfolio(doc:BrowserDocument):Promise<PortfolioData>{
     if(ViewerFeature.CollectionView){
@@ -337,7 +348,7 @@ export class BrowserSession {
       this.check();
       // Recover from allocation exhaustion without changing the stream limits.
       // Retry once in a fresh worker; keep all per-stream and worker limits intact.
-      const exhausted=error instanceof Error&&error.message.includes('Worker decoded-stream allocation limit exceeded');
+      const exhausted=String((error as Error)?.message??'').includes('Worker decoded-stream allocation limit exceeded');
       if(!exhausted&&!entry.restarting&&entry.managed===originalWorker)throw error;
       await this.restartExtractionWorker(doc,originalWorker);this.check();data=await extract();
     }

@@ -18,7 +18,8 @@ zoom=Fit width
 EOF
 
 mkdir -p -- "$(dirname -- "$output")"
+javac -cp "$work/javafx-graphics.jar:$viewer" -d "$work" "$root/scripts/manual/CaptureReadme.java"
 java -Dprism.order=sw -Duser.language=en -Duser.country=US \
   -Djava.io.tmpdir="$work" -Deapdf.viewer.settings="$work/window.properties" \
-  -cp "$work/javafx-graphics.jar:$viewer" "$root/scripts/manual/CaptureReadme.java" "$archive" "$work/screenshot.png"
+  -cp "$work:$work/javafx-graphics.jar:$viewer" CaptureReadme "$archive" "$work/screenshot.png"
 install -m 0644 -- "$work/screenshot.png" "$output"

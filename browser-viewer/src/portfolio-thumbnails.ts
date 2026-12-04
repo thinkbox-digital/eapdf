@@ -3,6 +3,10 @@ import {imageSize} from './attachment-viewer.js';
 import type {PortfolioRow} from './portfolio.js';
 export type ThumbnailData=Uint8Array|{width:number;height:number;data:Uint8Array};
 // Per-panel cache and a single rendering worker bound background preview work.
+function isPdfBytes(value:ThumbnailData): value is Uint8Array {
+  return ArrayBuffer.isView(value);
+}
+
 export class PortfolioThumbnails {
   private epoch=0;private active=false;private queue:{row:PortfolioRow;host:HTMLElement;epoch:number}[]=[];
   private observer:IntersectionObserver;private targets=new WeakMap<Element,PortfolioRow>();
@@ -30,7 +34,7 @@ export class PortfolioThumbnails {
   }
   private async render(data:ThumbnailData,epoch:number):Promise<string|null>{
     const canvas=document.createElement('canvas');canvas.width=160;canvas.height=110;
-    if(!(data instanceof Uint8Array)){if(data.width*data.height>1048576||data.data.length!==data.width*data.height*4)return null;const source=document.createElement('canvas');source.width=data.width;source.height=data.height;source.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data.data),data.width,data.height),0,0);const scale=Math.min(160/data.width,110/data.height);canvas.width=Math.max(1,Math.round(data.width*scale));canvas.height=Math.max(1,Math.round(data.height*scale));canvas.getContext('2d')!.drawImage(source,0,0,canvas.width,canvas.height);source.width=source.height=0;return canvas.toDataURL('image/png');}
+    if(!isPdfBytes(data)){if(data.width*data.height>1048576||data.data.length!==data.width*data.height*4)return null;const source=document.createElement('canvas');source.width=data.width;source.height=data.height;source.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(data.data),data.width,data.height),0,0);const scale=Math.min(160/data.width,110/data.height);canvas.width=Math.max(1,Math.round(data.width*scale));canvas.height=Math.max(1,Math.round(data.height*scale));canvas.getContext('2d')!.drawImage(source,0,0,canvas.width,canvas.height);source.width=source.height=0;return canvas.toDataURL('image/png');}
     if(/%PDF-/.test(new TextDecoder('latin1').decode(data.subarray(0,1024)))){
       const managed=loadManagedPdf(data);this.pending=managed;managed.task.onPassword=()=>managed.close();
       try{const pdf=await managed.run(managed.task.promise,10000);if(epoch!==this.epoch)return null;const page=await managed.run(pdf.getPage(1),10000),base=page.getViewport({scale:1}),scale=Math.min(160/base.width,110/base.height);const view=page.getViewport({scale});canvas.width=Math.max(1,Math.ceil(view.width));canvas.height=Math.max(1,Math.ceil(view.height));await managed.run(page.render({canvas,viewport:view}).promise,10000);page.cleanup();return canvas.toDataURL('image/png');}finally{managed.close();if(this.pending===managed)this.pending=undefined;}

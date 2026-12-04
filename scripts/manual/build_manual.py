@@ -56,7 +56,7 @@ class ManualDocument(BaseDocTemplate):
 
 
 def build(source,destination,bold_font):
-    regular=ROOT/'src/main/resources/assets/DejaVuSans.ttf';mono=ROOT/'assets/LiberationSans-Regular.ttf'
+    regular=ROOT/'src/main/resources/assets/DejaVuSans.ttf';mono=ROOT/'src/main/resources/assets/LiberationSans-Regular.ttf'
     pdfmetrics.registerFont(TTFont('ManualSans',str(regular)))
     pdfmetrics.registerFont(TTFont('ManualBold',str(bold_font)))
     pdfmetrics.registerFont(TTFont('ManualCode',str(mono)))

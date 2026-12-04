@@ -939,18 +939,6 @@ static String stripInvalidXml(String s) {
     throw fail("Cannot load bundled ICC profile sRGB.icc");
   }
 
-  static String bundledLogoUri() {
-    Path bundled = bundledAssetPath("assets/thinkbox_logo.jpg", ".jpg");
-    return bundled == null ? "" : bundled.toUri().toString();
-  }
-
-  static String bundledFooterUri() {
-    Path optimized = bundledAssetPath("assets/thinkbox_footer_optimized.png", ".png");
-    if (optimized != null) return optimized.toUri().toString();
-    Path bundled = bundledAssetPath("assets/thinkbox_footer.png", ".png");
-    return bundled == null ? "" : bundled.toUri().toString();
-  }
-
   static Path resolveExistingPath(String... candidates) {
     if (candidates == null) return null;
     for (String candidate : candidates) {

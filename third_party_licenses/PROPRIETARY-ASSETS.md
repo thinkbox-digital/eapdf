@@ -1,9 +1,6 @@
 # Proprietary Asset Notice
 
-The branding files under [`../assets/`](../assets/) appear to be proprietary
-ThinkBox assets rather than open-source artwork.
-
-Files currently in scope:
+Earlier versions included proprietary ThinkBox branding:
 
 - `thinkbox_footer.png`
 - `thinkbox_footer_optimized.png`

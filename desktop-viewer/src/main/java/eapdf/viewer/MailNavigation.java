@@ -39,6 +39,7 @@ final class MailNavigation {
     private static final String DC = "http://purl.org/dc/elements/1.1/";
     private static final String META = "http://www.pdfa.org/eapdf/ns/meta/";
     private static final String ID = "http://www.pdfa.org/eapdf/ns/id/";
+    private static final String PDFA = "http://www.aiim.org/pdfa/ns/id/";
     private static final String RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
     private static final String FOAF = "http://xmlns.com/foaf/0.1/";
     private static final int MAX_METADATA = 128 * 1024 * 1024;
@@ -63,8 +64,8 @@ final class MailNavigation {
 
     private record FileSignature(long size, String md5) {}
 
-    private record Metadata(String profile, String archiveDescription, List<Map<String, String>> messages,
-                            List<Map<String, String>> attachments) {}
+    private record Metadata(String profile, String pdfaProfile, String archiveDescription,
+                            List<Map<String, String>> messages, List<Map<String, String>> attachments) {}
 
     private record Part(COSBase value, COSDictionary parent, int depth, int owner) {}
 
@@ -83,6 +84,7 @@ final class MailNavigation {
     private final Placements placements;
     private final boolean collection;
     private final String profile;
+    private final String pdfaProfile;
     private final List<String> diagnostics;
     private final Map<Integer, Message> bodyOwners;
     private final Map<Integer, Message> pageOwners;
@@ -91,7 +93,7 @@ final class MailNavigation {
 
     private MailNavigation(List<Message> messages, int catalogMessageCount, Long catalogAttachmentCount,
                            String archiveDescription,
-                           Placements placements, boolean collection, String profile,
+                           Placements placements, boolean collection, String profile, String pdfaProfile,
                            Set<String> diagnostics, Map<Integer, Message> bodyOwners,
                            Map<Integer, Message> pageOwners, Map<COSDictionary, Set<String>> fileOwners,
                            Map<FileSignature, Set<String>> attachmentOwners) {
@@ -102,6 +104,7 @@ final class MailNavigation {
         this.placements = placements;
         this.collection = collection;
         this.profile = profile;
+        this.pdfaProfile = pdfaProfile;
         this.diagnostics = List.copyOf(diagnostics);
         this.bodyOwners = Map.copyOf(bodyOwners);
         this.pageOwners = Map.copyOf(pageOwners);
@@ -116,6 +119,7 @@ final class MailNavigation {
     List<Folder> folders() { return placements.folders(); }
     boolean collection() { return collection; }
     String profile() { return profile; }
+    String pdfaProfile() { return pdfaProfile; }
     List<String> diagnostics() { return diagnostics; }
     Message messageAt(int page) { return bodyOwners.get(page); }
     Message ownerAt(int page) { return pageOwners.get(page); }
@@ -219,7 +223,7 @@ final class MailNavigation {
             byIndex.put(id, message);
         }
         return new MailNavigation(messages, metadata.messages().size(), catalogAttachmentCount, metadata.archiveDescription(),
-                placements, collection, metadata.profile(), warnings,
+                placements, collection, metadata.profile(), metadata.pdfaProfile(), warnings,
                 pageMap(body, byIndex), pageMap(pages, byIndex), fileOwners, attachmentOwners);
     }
 
@@ -431,7 +435,7 @@ final class MailNavigation {
     }
 
     private static Metadata readMetadata(PDMetadata metadata, Set<String> warnings) {
-        var empty = new Metadata("", "", List.of(), List.of());
+        var empty = new Metadata("", "", "", List.of(), List.of());
         if (metadata == null) return empty;
         try (var input = PdfMetadataStreams.open(metadata.getCOSObject(), MAX_METADATA)) {
             var factory = XMLInputFactory.newDefaultFactory();
@@ -468,11 +472,35 @@ final class MailNavigation {
 
     private static final class MetadataRows {
         private final Set<String> profiles = new HashSet<>();
+        private final Set<String> pdfaParts = new HashSet<>();
+        private final Set<String> pdfaConformances = new HashSet<>();
         private final List<Element> roots = new ArrayList<>();
         private final List<Map<String, String>> emails = new ArrayList<>();
         private final List<Map<String, String>> attachments = new ArrayList<>();
         private String archiveDescription = "";
         private boolean unreadableProfile, descriptions, emailContainer, fallbackIncomplete;
+
+        void observePdfa(String field, String value) {
+            String text = value == null ? "" : value.strip();
+            if ("part".equals(field)) {
+                pdfaParts.add(Set.of("1", "2", "3", "4").contains(text) ? text : "");
+            } else {
+                pdfaConformances.add(Set.of("A", "B", "E", "F", "U").contains(text) ? text : "");
+            }
+        }
+
+        private String pdfaProfile() {
+            if (pdfaParts.size() != 1 || pdfaConformances.size() > 1) return "";
+            String part = pdfaParts.iterator().next();
+            String conformance = pdfaConformances.isEmpty() ? "" : pdfaConformances.iterator().next();
+            boolean recognized = switch (part) {
+                case "1" -> Set.of("A", "B").contains(conformance);
+                case "2", "3" -> Set.of("A", "B", "U").contains(conformance);
+                case "4" -> pdfaConformances.isEmpty() || Set.of("E", "F").contains(conformance);
+                default -> false;
+            };
+            return recognized ? "PDF/A-" + part + conformance.toLowerCase(Locale.ROOT) : "";
+        }
 
         void observeArchiveDescription(String value) {
             if (value == null || !archiveDescription.isEmpty()) return;
@@ -493,7 +521,7 @@ final class MailNavigation {
                 var record = fields(roots, warnings);
                 if (record.containsKey("Mail_GUID") || record.containsKey("Message-ID")) emails.add(record);
             }
-            return new Metadata(profile, archiveDescription, emails, attachments);
+            return new Metadata(profile, pdfaProfile(), archiveDescription, emails, attachments);
         }
     }
 
@@ -516,6 +544,10 @@ final class MailNavigation {
             throws XMLStreamException {
         String profile = parser.getAttributeValue(ID, "conformance");
         if (profile != null) rows.profiles.add(profile);
+        for (String field : List.of("part", "conformance")) {
+            String value = parser.getAttributeValue(PDFA, field);
+            if (value != null) rows.observePdfa(field, value);
+        }
         rows.observeArchiveDescription(parser.getAttributeValue(DC, "description"));
         String about = parser.getAttributeValue(RDF, "about");
         boolean couldBeStandalone = rows.profiles.isEmpty() || rows.profiles.contains("s") || rows.profiles.contains("si");
@@ -537,6 +569,10 @@ final class MailNavigation {
                 String value = field == null ? null : simpleText(field, false);
                 if (value == null) rows.unreadableProfile = true;
                 else rows.profiles.add(value);
+            } else if (is(parser, PDFA, "part") || is(parser, PDFA, "conformance")) {
+                String name = parser.getLocalName();
+                Element field = copyRecord(parser, dom);
+                rows.observePdfa(name, field == null ? null : simpleText(field, false));
             } else if (is(parser, DC, "description") && rows.archiveDescription.isEmpty()) {
                 var field = copyRecord(parser, dom);
                 if (field != null) rows.observeArchiveDescription(descriptionText(field));

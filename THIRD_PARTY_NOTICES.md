@@ -90,7 +90,7 @@ version audit and upstream links are in the README's dependency tables.
 
 ### ThinkBox branding assets
 
-Files under [`assets/`](assets/) such as:
+Earlier versions included the following ThinkBox branding files:
 
 - `thinkbox_footer.png`
 - `thinkbox_footer_optimized.png`
@@ -101,9 +101,8 @@ should be treated as proprietary unless separately licensed by their owner.
 
 ### Liberation Sans
 
-[`assets/LiberationSans-Regular.ttf`](assets/LiberationSans-Regular.ttf) appears
-to be an open-source Liberation Sans font build, but this repository should
-carry the exact upstream font license text before broader redistribution.
+[`LiberationSans-Regular.ttf`](src/main/resources/assets/LiberationSans-Regular.ttf) is
+licensed under the [SIL Open Font License 1.1](third_party_licenses/Liberation-OFL-1.1.txt).
 
 ## Recommended Release Accompaniments
 

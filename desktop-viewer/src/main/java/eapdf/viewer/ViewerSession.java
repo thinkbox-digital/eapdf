@@ -16,6 +16,7 @@ final class ViewerSession implements AutoCloseable {
     final PdfFileStamp sourceStamp;
     final EmbeddedTextSearch.Cache searchIndex = new EmbeddedTextSearch.Cache();
     final String name;
+    final PdfVersionSignatures.Identification pdfIdentification;
     final ViewerSession parent;
     final PdfNavigation.Asset parentAsset;
     final PdfNavigation pdf;
@@ -25,13 +26,16 @@ final class ViewerSession implements AutoCloseable {
     int page;
     ContinuousReader.Position position;
 
-    private ViewerSession(Path path, Path renderingPath, PdfFileStamp sourceStamp, String name, ViewerSession parent, PdfNavigation.Asset parentAsset,
+    private ViewerSession(Path path, Path renderingPath, PdfFileStamp sourceStamp, String name,
+                          PdfVersionSignatures.Identification pdfIdentification,
+                          ViewerSession parent, PdfNavigation.Asset parentAsset,
                           PdfNavigation pdf, MailNavigation mail, List<PdfNavigation.Asset> assets,
                           List<PdfNavigation.Bookmark> bookmarks) {
         this.path = path;
         this.renderingPath = renderingPath;
         this.sourceStamp = sourceStamp;
         this.name = name;
+        this.pdfIdentification = pdfIdentification;
         this.parent = parent;
         this.parentAsset = parentAsset;
         this.pdf = pdf;
@@ -62,7 +66,9 @@ final class ViewerSession implements AutoCloseable {
                     render.save(renderingPath.toFile());
                 }
             }
-            return new ViewerSession(path, renderingPath, sourceStamp, name, parent, asset, pdf, mail, pdf.assets(mail), pdf.bookmarks());
+            var pdfIdentification = PdfVersionSignatures.identify(path);
+            return new ViewerSession(path, renderingPath, sourceStamp, name, pdfIdentification, parent, asset,
+                    pdf, mail, pdf.assets(mail), pdf.bookmarks());
         } catch (IOException | RuntimeException | OutOfMemoryError error) {
             release(pdf, path, false);
             if (!renderingPath.equals(path)) deleteTemporaryFile(renderingPath);

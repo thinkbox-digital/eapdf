@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.StringJoiner;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
 import javafx.application.Application;
@@ -67,6 +68,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Modality;
@@ -75,6 +77,9 @@ import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination;
 
 public final class ViewerApplication extends Application {
     private static final String APP_NAME = "EA-PDF Desktop Viewer";
@@ -87,6 +92,7 @@ public final class ViewerApplication extends Application {
 
     private Stage stage;
     private ViewerSession current;
+    private ViewerSession startingPortfolio;
     private boolean loadingAttachmentPreview;
     private AttachmentPreviewRequest pendingAttachmentPreview;
     private long attachmentPreviewGeneration;
@@ -105,6 +111,7 @@ public final class ViewerApplication extends Application {
     private boolean filesVisibilityChosen;
     private long request;
     private Thread opening;
+    private final OpeningOverlay openingOverlay = new OpeningOverlay(this::closeOrCancel);
     private boolean cancellingOpen;
     private final Object openingCompletionLock = new Object();
     private Runnable pendingOpeningCleanup;
@@ -135,8 +142,9 @@ public final class ViewerApplication extends Application {
     private final Label fileName = styled(new Label(), "document-title");
     private final HBox documentLocation = styled(new HBox(), "document-location");
     private final Label status = styled(new Label(), "status-message");
+    private final Label containerFormat = styled(new Label(), "document-format", "container-format");
+    private final Label documentFormat = styled(new Label(), "document-format");
     private final Label archiveStats = styled(new Label(), "archive-stats");
-    private final Label profile = styled(new Label(), "profile-label");
     private final Label totalPages = styled(new Label(), "page-count");
     private final Label fileCount = styled(new Label(), "sidebar-subtitle");
     private final Label messageCount = styled(new Label(), "sidebar-subtitle");
@@ -202,7 +210,10 @@ public final class ViewerApplication extends Application {
         buildSidebars();
         buildControls();
         buildWelcome();
-        var statusBar = styled(new HBox(12, status, archiveStats, spacer(), profile), "viewer-status");
+        var viewerVersion = styled(new Label("viewer " + VERSION), "status-message");
+        viewerVersion.setMinWidth(Region.USE_PREF_SIZE);
+        var statusBar = styled(new HBox(12, status, containerFormat, documentFormat, archiveStats, spacer(), viewerVersion),
+                "viewer-status");
         statusBar.setAlignment(Pos.CENTER_LEFT);
         paneRestorers = styled(new HBox(8, messagesToggle, filesToggle), "reader-heading");
         reader.setTop(new VBox(paneRestorers, controls));
@@ -241,14 +252,22 @@ public final class ViewerApplication extends Application {
         javafx.scene.layout.StackPane.setMargin(searchPanel, new javafx.geometry.Insets(68, 16, 16, 16));
         shell.getTop().layoutBoundsProperty().addListener((obs, old, bounds) ->
                 javafx.scene.layout.StackPane.setMargin(searchPanel, new javafx.geometry.Insets(bounds.getHeight() + 8, 16, 16, 16)));
-        var scene = new Scene(layers, 1440, 920);
+        layers.disableProperty().bind(openingOverlay.visibleProperty());
+        var scene = new Scene(new StackPane(layers, openingOverlay), 1440, 920);
         scene.getStylesheets().add(STYLE);
         scene.getAccelerators().put(KeyCombination.keyCombination("Shortcut+O"), this::choosePdf);
         scene.getAccelerators().put(KeyCombination.keyCombination("Shortcut+W"), this::closeOrCancel);
         scene.getAccelerators().put(KeyCombination.keyCombination("Shortcut+F"), this::openSearch);
         filterViewerInput(stage, scene);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.ESCAPE && searchBar.isVisible()) {
+            if (openingOverlay.isVisible()) {
+                if (event.getCode() == KeyCode.ESCAPE || (event.isShortcutDown() && event.getCode() == KeyCode.W)) {
+                    event.consume();
+                    closeOrCancel();
+                } else if (event.isShortcutDown()) {
+                    event.consume();
+                }
+            } else if (event.getCode() == KeyCode.ESCAPE && searchBar.isVisible()) {
                 showSearch(false);
                 searchToggle.requestFocus();
                 event.consume();
@@ -276,6 +295,7 @@ public final class ViewerApplication extends Application {
 
     @Override
     public void stop() {
+        openingOverlay.dismiss();
         if (portalPicker != null) portalPicker.cancel(true);
         Runnable cleanup;
         synchronized (openingCompletionLock) {
@@ -785,7 +805,8 @@ public final class ViewerApplication extends Application {
     private void load(Path path, String name, ViewerSession parent, PdfNavigation.Asset source,
                       PdfNavigation.AssetStream stream, String password, FolderStep continuation,
                       boolean lastPage, PageTarget target) {
-        startOpening(name, token -> {
+        boolean startingMember = parent != null && parent == startingPortfolio;
+        startOpening(name, "Inspecting embedded files…", token -> {
             Path openedPath = path;
             ViewerSession session = null;
             PDFBoxDocument document = null;
@@ -797,6 +818,7 @@ public final class ViewerApplication extends Application {
                 session = ViewerSession.open(openedPath, name, parent, source, password);
                 checkOpeningInterrupted();
                 if (target != null) session.page = resolvePage(session, target);
+                else if (startingMember) session.page = portfolioOpeningPage(session);
                 checkOpeningInterrupted();
                 document = new ViewerRenderingDocument(session.renderingPath.toFile());
                 checkOpeningInterrupted();
@@ -810,9 +832,11 @@ public final class ViewerApplication extends Application {
                     if (token != request) {
                         discard.run();
                         finishOpening(token);
+                        if (startingMember) showPortfolioPreview();
                         return;
                     }
                     finishOpening(token);
+                    if (startingMember) showPortfolioPreview();
                     if (continuation != null && loaded.mail.collection()) {
                         rendered.close();
                         loaded.close();
@@ -836,7 +860,7 @@ public final class ViewerApplication extends Application {
                         closeSessions(previousSession, parent);
                     }
                     if (isPortfolio(loaded)) PortfolioView.initialFile(loaded)
-                            .ifPresent(asset -> openPortfolioMember(loaded, asset));
+                            .ifPresent(asset -> openPortfolioStart(loaded, asset));
                 }, discard);
             } catch (IOException | RuntimeException | OutOfMemoryError failure) {
                 if (document != null) document.close();
@@ -851,6 +875,7 @@ public final class ViewerApplication extends Application {
                     finishOpening(token);
                     if (token != request) {
                         if (retryPassword) discard.run();
+                        if (startingMember) showPortfolioPreview();
                         return;
                     }
                     if (retryPassword) {
@@ -863,17 +888,19 @@ public final class ViewerApplication extends Application {
                         discard.run();
                     } else showError(continuation != null ? "Could not open the next PDF in this folder"
                             : parent != null ? "Could not open embedded PDF" : "Could not open PDF", messageOf(failure));
+                    if (startingMember) showPortfolioPreview();
                 }, discard);
             }
         });
     }
 
-    private void startOpening(String name, LongConsumer task) {
+    private void startOpening(String name, String phase, LongConsumer task) {
         discardImagePreview();
         long token = ++request;
         opening = Thread.ofVirtual().name("eapdf-open-pdf").unstarted(() -> task.accept(token));
         setBusy(true);
         report("Opening " + name + "…");
+        openingOverlay.schedule(phase);
         opening.start();
     }
 
@@ -899,6 +926,7 @@ public final class ViewerApplication extends Application {
     }
 
     private void finishOpening(long token) {
+        openingOverlay.dismiss();
         opening = null;
         cancellingOpen = false;
         setBusy(false);
@@ -925,6 +953,7 @@ public final class ViewerApplication extends Application {
         if (opening != null && !cancellingOpen) {
             request++;
             cancellingOpen = true;
+            openingOverlay.dismiss();
             opening.interrupt();
             updateControls();
             report("Canceling opening…");
@@ -1008,8 +1037,9 @@ public final class ViewerApplication extends Application {
         toggle(fileName, session == null || session.parent == null);
         updateBreadcrumbs(session);
         updateBookmarks(session);
-        String declared = session == null ? "" : session.mail.profile().isBlank() ? "PDF" : "EA-PDF 1" + session.mail.profile();
-        profile.setText((declared.isBlank() ? "" : declared + " · ") + "viewer " + VERSION);
+        boolean member = session != null && session.parent != null;
+        updateFormat(containerFormat, member ? rootOf(session) : null, "Container ");
+        updateFormat(documentFormat, session, member ? "Member " : "");
         if (!keepSearch) {
             search.clear();
             showSearch(false);
@@ -1025,6 +1055,34 @@ public final class ViewerApplication extends Application {
         else if (!session.mail.diagnostics().isEmpty() || session.pdf.assetsIncomplete()) {
             report(readingStatus(session) + " · Some document information is unavailable");
         } else report(readingStatus(session));
+    }
+
+    private static void updateFormat(Label label, ViewerSession session, String prefix) {
+        toggle(label, session != null);
+        if (session == null) {
+            label.setText("");
+            label.setTooltip(null);
+            return;
+        }
+        var formats = new StringJoiner(" · ", prefix, "");
+        var details = new StringJoiner("\n").add(session.name);
+        if (!session.mail.profile().isEmpty()) formats.add("EA-PDF 1" + session.mail.profile());
+        var identification = session.pdfIdentification;
+        for (var variant : identification.variants()) {
+            formats.add(variant.name());
+            details.add(variant.tooltip());
+        }
+        var archival = PdfVersionSignatures.archivalProfile(session.mail.pdfaProfile());
+        if (archival != null) {
+            formats.add(archival.name());
+            details.add("Declared " + archival.tooltip());
+        }
+        var base = identification.base();
+        if (identification.variants().isEmpty()) formats.add(base == null ? "PDF version unknown" : base.name());
+        if (base != null) details.add((identification.variants().isEmpty() && archival == null ? "" : "Base version · ")
+                + base.tooltip());
+        label.setText(formats.toString());
+        label.setTooltip(new Tooltip(details.toString()));
     }
 
     private static ViewerSession navigationFor(ViewerSession session) {
@@ -1526,7 +1584,7 @@ public final class ViewerApplication extends Application {
 
     private void returnTo(ViewerSession destination, boolean markChild, Integer page) {
         if (busy) return;
-        startOpening(destination.name, token -> {
+        startOpening(destination.name, "Opening PDF pages…", token -> {
             ViewerRenderingDocument document = null;
             try {
                 checkOpeningInterrupted();
@@ -1593,6 +1651,40 @@ public final class ViewerApplication extends Application {
         if (current.parent == navigationDocument && current.parentAsset == asset) return;
         var variant = chooseVariant(asset);
         if (variant != null) openVariant(navigationDocument, asset, variant, null);
+    }
+
+    private void openPortfolioStart(ViewerSession owner, PdfNavigation.Asset asset) {
+        if (owner.depth() >= MAX_CHILD_DEPTH || asset.variants().size() != 1
+                || !asset.variants().getFirst().isPdf()) {
+            openPortfolioMember(owner, asset);
+            return;
+        }
+        // Keep the cover out of the screen while the declared PDF opens.
+        // Leave the preview managed so it retains its geometry.
+        startingPortfolio = owner;
+        viewport.setVisible(false);
+        openVariant(owner, asset, asset.variants().getFirst(), null);
+    }
+
+    private void showPortfolioPreview() {
+        startingPortfolio = null;
+        viewport.setVisible(true);
+    }
+
+    private static int portfolioOpeningPage(ViewerSession session) {
+        var catalog = session.pdf.document().getDocumentCatalog();
+        try {
+            var action = catalog.getOpenAction();
+            var destination = action instanceof PDActionGoTo goTo ? goTo.getDestination() : action;
+            if (destination instanceof PDNamedDestination name) destination = catalog.findNamedDestinationPage(name);
+            if (destination instanceof PDPageDestination page) {
+                int index = page.retrievePageNumber();
+                if (index >= 0 && index < session.pdf.document().getNumberOfPages()) return index;
+            }
+        } catch (IOException | IllegalArgumentException ignored) {
+            // Fall back to the first page when the document's destination is unreadable.
+        }
+        return 0;
     }
 
     private void openPortfolioMember(ViewerSession owner, PdfNavigation.Asset asset) {
@@ -2061,7 +2153,7 @@ public final class ViewerApplication extends Application {
             return;
         }
         String name = hit.path().isEmpty() ? root.name : hit.path().getLast().replaceFirst("^<\\d+>", "");
-        startOpening(name, token -> {
+        startOpening(name, "Inspecting embedded files…", token -> {
             var found = root;
             ViewerRenderingDocument document = null;
             try {

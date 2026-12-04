@@ -66,7 +66,6 @@ try {
  await put('src/extension/manifest.json',JSON.stringify(extension,null,2)+'\n','src/extension/manifest.json');
  const background='src/extension/background.ts';await put(background,(await readFile(join(stage,background),'utf8')).replaceAll('EA-PDF viewer',title),minimal?'even-more-lite/overrides/'+relative('src',background):background);
  for(const dir of ['src/icons','vendor/sources'])for(const name of await readdir(join(root,dir)))await copy(dir+'/'+name);
- if(!minimal)await put('assets/thinkbox_logo.jpg',await readFile(new URL('../../assets/thinkbox_logo.jpg',import.meta.url)),'../assets/thinkbox_logo.jpg');
  const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));pkg.name='eapdf-viewer-'+profile;
  pkg.scripts={check:'tsc --noEmit && node scripts/verify-hooks.mjs',build:'node scripts/build.mjs',test:'node --test tests/lite.test.mjs tests/message-download.test.mjs tests/rtl-ligatures.test.mjs tests/page-only-extraction.test.mjs','test:browser':'node scripts/browser-smoke.mjs','build:pdfjs':'node scripts/rebuild-pdfjs.mjs',package:'node scripts/package.mjs','verify:licenses':'node scripts/licenses.mjs'};
  if(minimal)pkg.scripts.test='node --test tests/minimal.test.mjs';

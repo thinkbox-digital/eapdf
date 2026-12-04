@@ -17,8 +17,8 @@ npm test
 npm run package:beta
 ```
 
-Full Chromium and Firefox packages appear in `releases/`. The shared
-exporter also supports the separate [EA-PDF Lite repository](https://github.com/thinkbox-digital/eapdf-lite).
+Full Chromium and Firefox packages appear in `releases/`. Run
+`npm run build:even-more-lite` to build the Even More Lite variant from Main.
 
 ## Tests
 
@@ -33,6 +33,21 @@ and extracted-record differences, then run `npm run test:m1` and
 their expected records automatically.
 Browser tests need the corresponding browser and driver installed. Use
 `CHROMIUM_PATH`, `FIREFOX_PATH` and `GECKODRIVER_PATH` when they are outside the default locations.
+
+### Local Linux Chromium tests
+
+On the local Linux workstation, the agent command sandbox can deny Chromium's
+socket setup and cause a `SIGTRAP` at startup. Run Chromium checks from a regular
+terminal or use the approved outside-sandbox execution for that command. From
+`browser-viewer/`, run the smoke test with a core limit for its process tree:
+
+```sh
+prlimit --core=0:0 -- npm run test:browser
+```
+
+Use the same prefix for other local Chromium checks. If outside-sandbox execution
+is unavailable, run the applicable static or unit checks and report that browser
+verification is pending.
 
 For PDF.js API and fixture details, see the [inspection contract](docs/inspection-schema.md).
 
