@@ -20,6 +20,7 @@ import static eapdf.MailRenderPolicy.*;
 
 /** HTML preparation and rendering; document assembly and publication stay with the writer. */
 final class MailHtmlRenderer {
+ private static final int MAX_PAGE_DIMENSION_PT = 14_400;
  static final String WARNING_STYLES = """
      .conversion-warning {
        background-color: #fff6ed;
@@ -242,7 +243,13 @@ private void renderXhtmlPdf(String xhtml, String baseUri, String fontPath, boole
       if (paintedWidth > availableWidth + 1) {
         // Preserve fixed email tables at their authored size instead of clipping columns.
         float dotsPerPoint = renderer.getDotsPerPoint();
-        float width = (float) Math.ceil((page.getWidth(context) + paintedWidth - availableWidth) / dotsPerPoint) + 1f;
+        long fittedWidth = (long) page.getWidth(context) + paintedWidth - availableWidth;
+        float width = (float) Math.ceil(fittedWidth / dotsPerPoint) + 1f;
+        if (width > MAX_PAGE_DIMENSION_PT) {
+          Common.warn(renderRecord, "Email content was wider than the maximum page width of "
+              + MAX_PAGE_DIMENSION_PT + " pt and may be clipped.");
+          width = MAX_PAGE_DIMENSION_PT;
+        }
         float height = page.getHeight(context) / dotsPerPoint;
         Document fitted = Jsoup.parse(xhtml, "", Parser.xmlParser());
         fitted.outputSettings().syntax(Document.OutputSettings.Syntax.xml).prettyPrint(false);
@@ -662,8 +669,8 @@ String canonicalizeEmailHtml(String html, EmailRecord r, boolean debug) {
     }
     for (String dimension : List.of("width", "height")) {
       String value = e.attr(dimension).trim();
-      if (value.matches("\\d+")) declarations.append(dimension).append(':').append(value).append("px;");
-      else if (value.matches("(?:\\d+(?:\\.\\d+)?|\\.\\d+)%"))
+      if (value.matches("\\d{1,6}")) declarations.append(dimension).append(':').append(value).append("px;");
+      else if (value.matches("(?:\\d{1,6}(?:\\.\\d+)?|\\.\\d+)%"))
         declarations.append(dimension).append(':').append(value).append(';');
       e.removeAttr(dimension);
     }

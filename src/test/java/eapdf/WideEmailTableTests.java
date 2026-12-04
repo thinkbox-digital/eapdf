@@ -9,6 +9,9 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WideEmailTableTests {
@@ -19,7 +22,7 @@ class WideEmailTableTests {
     if (sizing.equals("shared")) body.append("<style>table{width:900px;table-layout:fixed}</style>");
     body.append("</head><body><p>Quarterly totals</p><table ");
     body.append(sizing.equals("shared") ? "" : sizing.equals("attribute") ? "width=\"900\""
-        : "style=\"width:" + sizing + "px;table-layout:fixed\"");
+        : sizing.startsWith("width=") ? sizing : "style=\"width:" + sizing + "px;table-layout:fixed\"");
     body.append("><thead><tr>");
     for (int column = 1; column <= 6; column++) body.append("<th>Column ").append(column).append("</th>");
     body.append("</tr></thead><tbody>");
@@ -37,7 +40,14 @@ class WideEmailTableTests {
   }
 
   byte[] pdf(byte[] raw) throws Exception {
-    var record = EmlReader.readRfc822Bytes(raw, "totals.eml", "totals.eml", "", List.of(), false);
+    return pdf(record(raw));
+  }
+
+  private static EmailRecord record(byte[] raw) throws Exception {
+    return EmlReader.readRfc822Bytes(raw, "totals.eml", "totals.eml", "", List.of(), false);
+  }
+
+  private byte[] pdf(EmailRecord record) throws Exception {
     return PdfMailWriter.buildSingleMessagePdf(directory.resolve("totals.pdf"), record,
         TestSupport.fontPath(), TestSupport.iccPath(), false, directory, 1, "s").pdfBytes;
   }
@@ -89,6 +99,56 @@ class WideEmailTableTests {
       String text = new PDFTextStripper().getText(document);
       for (int row = 1; row <= 45; row++) assertTrue(text.contains("R" + row + "C6"));
       assertTextFits(document);
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"50000000", "99999999999999999999"})
+  void absurdLegacyDimensionsAreIgnored(String dimension) throws Exception {
+    var record = record(message("width=\"" + dimension + "\" height=\"" + dimension + "\"", 2));
+    assertBoundedConversion(record);
+    String canonical = PdfMailWriter.canonicalizeEmailHtml(record.htmlBody, record, false);
+    assertFalse(canonical.contains(dimension), "Oversized width and height must be ignored");
+  }
+
+  @Test
+  void absurdCssWidthIsBounded() throws Exception {
+    assertBoundedConversion(record(message("99999999", 2)));
+  }
+
+  @Test
+  void fittingWideContentStopsAtTheMaximumPageWidthAndWarns() throws Exception {
+    var record = record(message("30000", 2));
+    try (var document = Loader.loadPDF(pdf(record))) {
+      assertBoundedPages(document);
+      assertEquals(14400f, document.getPage(0).getMediaBox().getWidth(), 0.05f);
+    }
+    assertTrue(record.conversionWarnings.stream().anyMatch(warning -> warning.contains("maximum page width")));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"900,775.98755", "2000,1600.9875"})
+  void usualWideTablesKeepTheirPageSizes(String width, float expectedPageWidth) throws Exception {
+    try (var document = Loader.loadPDF(pdf(message(width, 2)))) {
+      for (var page : document.getPages()) {
+        assertEquals(expectedPageWidth, page.getMediaBox().getWidth(), 0.01f);
+        assertEquals(792f, page.getMediaBox().getHeight(), 0.01f);
+      }
+    }
+  }
+
+  private void assertBoundedConversion(EmailRecord record) throws Exception {
+    try (var document = Loader.loadPDF(pdf(record))) {
+      assertBoundedPages(document);
+    } catch (Common.UserFacingException failure) {
+      assertFalse(failure.getMessage().isBlank());
+    }
+  }
+
+  private static void assertBoundedPages(PDDocument document) {
+    for (var page : document.getPages()) {
+      var box = page.getMediaBox();
+      assertTrue(box.getWidth() <= 14400f && box.getHeight() <= 14400f, "Oversized page " + box);
     }
   }
 }
