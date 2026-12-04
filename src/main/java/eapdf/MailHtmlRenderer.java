@@ -392,7 +392,8 @@ String buildRenderHtml(EmailRecord r, boolean debug, Path assetDir, String profi
   s.append(".message-delimiter-label { font-size: 8.5pt; color: #7f7462; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }");
   s.append(".hdr-table th, .hdr-table td { vertical-align: top; }");
   s.append(".pagebreak { page-break-before: always; }");
-  s.append(emailStyles);
+  // Preserve email CSS as text when the assembled XHTML is parsed again.
+  s.append(Common.escapeHtml(emailStyles.toString()));
   s.append("</style></head><body>");
   if (!Common.nz(EapdfConfig.get().validationWarning).isBlank()) {
     System.err.println("warning: VALIDATION WARNING BANNER: " + EapdfConfig.get().validationWarning);
