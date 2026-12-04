@@ -90,23 +90,24 @@ does not establish equivalence to the local bounds and duplicate checks.
 [Unified addition diff](vendored-libpst/EaPdfPstProperties.java.diff) ·
 [PstHeaderExportTests](../src/test/java/eapdf/PstHeaderExportTests.java) ·
 [RealWorldInputTests](../src/test/java/eapdf/RealWorldInputTests.java) ·
-[RtfExpansionLimitTests](../src/test/java/eapdf/RtfExpansionLimitTests.java)
+[RtfExpansionLimitTests](../src/test/java/eapdf/RtfExpansionLimitTests.java) ·
+[PstRtfLimitTests](../src/test/java/com/pff/PstRtfLimitTests.java)
 
-The `+1,39` addition hunk is primarily **(c)**. It bridges the converter
-to native properties and includes the following bug fix and resource checks.
+The `+1,39` addition hunk includes category **(a)** RTF security hardening,
+a native-property bridge, and a missing-attachment bug fix.
 
 | Added region | Category | Change and reason | Test coverage |
 | --- | --- | --- | --- |
 | `internetReferences` | (c) | Preserve the native References property when the transport header supplies none. Use the library's string decoding, including code-page and external-value handling. | `PstHeaderExportTests.suppliedPstReplyExportsItsNativeReferencesWhenTheTransportHeaderIsAbsent` checks reconstruction from `attached-message.pst`. |
 | `hasAttachmentPayload` | (b) | Check for the attachment data property before opening the stream. In 0.9.3, the public stream and size methods dereference the missing property. EA-PDF reports the missing attachment and can retain the rest of the message. | `RealWorldInputTests.missingRealPstAttachmentIsReportedWithoutNullDereference` checks the diagnostic. `realPstAttachmentExportsRetainCountAndPayload` checks native payload preservation. |
-| `checkRtfHeader` | (a) | Check the header length, declared decoded size and actual uncompressed payload length before decoding. The helper also serves MSG preflight. | `RtfExpansionLimitTests.compressedRtfSizeIsCheckedBeforeLibraryAllocation` checks decoded-size and uncompressed payload limits. **Gap** for a short RTF header passed directly to the helper. |
-| `boundedRtf` | (a) | Cap encoded bytes before reading external data or passing an inline body to the decoder. Validate the header before `LZFu.decode`. | `RealWorldInputTests.realPstEmptyRtfBodyRetainsTheNativeRtf` checks valid RTF preservation. **Gap** for PST rejection paths, including inline and external encoded sizes and decoded size through the PST call path. |
+| `checkRtfHeader` | (a) | Check the header length, declared decoded size and actual uncompressed payload length before decoding. The helper also serves MSG preflight. | `RtfExpansionLimitTests.compressedRtfSizeIsCheckedBeforeLibraryAllocation` checks decoded-size and uncompressed payload limits. `PstRtfLimitTests.shortRtfHeaderIsRejectedBeforeDecoding` checks truncated headers. |
+| `boundedRtf` | (a) | Cap encoded bytes before reading external data or passing an inline body to the decoder. Validate the header before `LZFu.decode`. | `RealWorldInputTests.realPstEmptyRtfBodyRetainsTheNativeRtf` checks valid RTF preservation. `PstRtfLimitTests` checks inline and external encoded and decoded limits, rejection before reading external data, and decoding a body at both limits. |
 
 The 0.9.3 APIs expose the RTF body after decoding and give no public
 equivalent to these native-property lookups on existing PST objects.
-`checkRtfHeader` depends only on byte-array and size inputs. It is a candidate
-to move independently while retaining the entry point used by the existing
-test.
+Keep `checkRtfHeader` and `boundedRtf` in place as category (a) security
+hardening. Prepare upstream changes for RTF header validation and bounded
+PST RTF retrieval.
 
 ### Existing working-tree hardening
 
