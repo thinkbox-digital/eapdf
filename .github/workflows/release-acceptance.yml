@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: read
+env:
+  MAVEN_ARGS: --settings ${{ github.workspace }}/.github/maven-central-settings.xml
 
 concurrency:
   group: release-acceptance-${{ github.ref }}
