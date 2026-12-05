@@ -1,7 +1,7 @@
 # Technical guide
 
-[EA-PDF Main 2.7.0-beta.6](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6)
-includes the Creator, Validator, Desktop Viewer 0.13.0, and Full browser reader 1.20.0.
+[EA-PDF Main 2.7.0-beta.7](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7)
+includes the Creator, Validator, Desktop Viewer 0.14.0, and Full browser reader 1.21.0.
 
 ## From the command line
 

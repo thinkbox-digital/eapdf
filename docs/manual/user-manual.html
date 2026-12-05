@@ -7,7 +7,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <body>
 <section class="chapter" id="start">
 <h1>EA-PDF</h1>
-<p class="edition" data-edition="2026-12-05">User Manual · Creator and validators 2.7.0-beta.6 · documentation revision 5 December 2026</p>
+<p class="edition" data-edition="2026-12-05">User Manual · Creator and validators 2.7.0-beta.7 · documentation revision 5 December 2026</p>
 <p>EA-PDF converts email into PDF files for preservation and access. It supports saved EML and MSG messages, PST and MBOX mailboxes, and Gmail downloads.</p>
 <p>The creator produces readable email pages with structured metadata and retained source messages and attachments where the selected profile allows them. The Validator checks PDF/A and EA-PDF requirements. The viewer lets people browse messages, collections and embedded files.</p>
 <p>Created by <strong>Thinkbox.DIGITAL</strong>.</p>
@@ -56,7 +56,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>A collection's outer pages are its introduction and index. To read the actual emails, open its embedded message PDFs. A basic PDF reader may show only those outer pages. The project viewer supports browsing these children.</p>
 </section>
 <section class="chapter" id="installation"><h1>2. Get the tools ready</h1>
-<p>Open the <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6">release downloads</a>. Install a desktop version of Java 21 or later, then download the apps you need.</p>
+<p>Open the <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7">release downloads</a>. Install a desktop version of Java 21 or later, then download the apps you need.</p>
 <ul><li><strong>Desktop Viewer:</strong> open a PDF and browse its email and attachments.</li><li><strong>Validator:</strong> check a PDF and save a report.</li><li><strong>Creator:</strong> turn email into PDFs in a desktop window.</li></ul>
 <p>The Creator can run with built-in settings. See the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/config/README.md">configuration guide</a> to customize them.</p>
 <p>Double-click a desktop app’s JAR file to open it. A JAR is the app itself. If a ZIP or archive program opens, use <strong>Open with</strong> in your file manager and select Java.</p>
@@ -130,11 +130,11 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <section class="chapter" id="viewer"><h1>6. Viewer: read messages and attachments</h1>
 
 <h2 id="desktop-viewer">Open a PDF in Desktop Viewer</h2>
-<ol><li><a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.6/eapdf-desktop-viewer-full-0.13.0.jar">Download Desktop Viewer 0.13.0</a> and double-click the JAR.</li><li>Choose <strong>Open PDF…</strong> or drag a PDF into the window.</li><li>Select a message or folder to see its pages. Use the Files pane to preview or save an attachment. In a collection, open a member and use <strong>Parent</strong> to return.</li><li>Use <strong>Search</strong> to find text. Open Portfolio view when you want to browse the files in a PDF Portfolio.</li></ol>
+<ol><li><a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-desktop-viewer-full-0.14.0.jar">Download Desktop Viewer 0.14.0</a> and double-click the JAR.</li><li>Choose <strong>Open PDF…</strong> or drag a PDF into the window.</li><li>Select a message or folder to see its pages. Use the Files pane to preview or save an attachment. In a collection, open a member and use <strong>Parent</strong> to return.</li><li>Use <strong>Search</strong> to find text. Open Portfolio view when you want to browse the files in a PDF Portfolio.</li></ol>
 <p>When <strong>Opening EA-PDF</strong> appears during a slow open, click <strong>Cancel</strong> or press Esc to stop.</p>
 <p>Desktop Viewer requires a desktop version of Java 21 or later. On Linux, the app uses a graphical session with GTK 3. See the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/desktop-viewer/USER_GUIDE.md">Desktop Viewer guide</a> for more controls.</p>
 <h2>Read in your browser</h2>
-<p>The <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6">Full browser reader</a> is an alternative for Chromium and Firefox.</p>
+<p>The <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7">Full browser reader</a> is an alternative for Chromium and Firefox.</p>
 <h2>Install in Chromium or Chrome</h2>
 <p>Use the Chromium viewer ZIP, extract it, and keep the extracted folder in a stable location. The current package requires Chromium 156 or newer.</p>
 <ol><li>Enter <code>chrome://extensions</code> in the browser's address bar.</li><li>Enable <strong>Developer mode</strong>.</li><li>Click <strong>Load unpacked</strong> and select the extracted extension folder containing <code>manifest.json</code>.</li><li>Open the extensions menu and click <strong>EA-PDF viewer beta</strong>. Pin it if you want easy access.</li></ol>
@@ -148,9 +148,10 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <ol><li>Click <strong>Open PDF</strong>, drag a PDF into the viewer.</li><li>Use <strong>Messages</strong> on the left to select a message. Its known body page opens.</li><li>Scroll through the PDF, use the page arrows, or type a page number and press Enter.</li><li>Use minus/plus or the percentage selector to change zoom, or choose Fit width or Fit page.</li><li>Select text on the page to copy it. Open <strong>Search</strong> (Ctrl/Cmd+F), enter a phrase and press Enter. Shift+Enter goes to the previous match; Esc closes the panel. Clearing the input clears results.</li></ol>
 <figure><img src="screenshots/viewer-email.png" alt="The viewer displaying a selected fictional message, its PDF page, a text attachment and document information."/><figcaption>The left panel chooses the message, the middle shows its pages, and the right lists its files. Selecting the document name shows the document's full file list.</figcaption></figure>
 <p>Use the filter at the top of <strong>Messages</strong> to find a subject, sender, recipient or date across collection members, including emails you have not opened. Select a result to open that email. The list stays visible, and scrolling beyond the email follows the filtered results in either direction. Clear the filter to resume ordinary archive scrolling. Use <strong>All files</strong> in the text search controls to search text inside collection PDFs. The viewer reports incomplete searches when a file cannot be read or a safety limit is reached. Search does not perform OCR on scanned images. When the file does not supply a unique message-to-page link, the viewer explains that and leaves the document available for manual page navigation.</p>
+<p>Messages are listed by sent date, oldest first. Messages with no usable sent date appear last. When folder names appear, sibling folders are listed alphabetically, and each folder’s messages follow sent-date order.</p>
 <h2>Collections and nested PDFs</h2>
 <p>Full offers <strong>Portfolio view</strong> only for PDF Portfolios. EA-PDF collections use the email navigation, including formats 1c and 1ci. When reading a member of an open Portfolio, the Portfolio view button remains available to return to its file list.</p>
-<p>Folders start expanded. Click a chevron to collapse or expand a folder. Select a message PDF or use its <strong>View</strong> icon to open its own pages and files. The <strong>Return to parent PDF</strong> icon returns to its containing PDF. Breadcrumbs near the top let you return to an earlier document.</p>
+<p>In the Full browser reader, folders start collapsed. Click a chevron to expand or collapse a folder. Select a message PDF or use its <strong>View</strong> icon to open its own pages and files. The <strong>Return to parent PDF</strong> icon returns to its containing PDF. Breadcrumbs near the top let you return to an earlier document.</p>
 <figure><img src="screenshots/viewer-collection.png" alt="A collection opened in the viewer, with collection navigation and embedded email PDFs."/><figcaption>A collection has its own outer index pages and embedded email PDFs. Open a child to read the message; the outer PDF is not a continuous rendering of every message.</figcaption></figure>
 <p>At the end or beginning of a child message PDF, scrolling can move to the next or previous message in the <strong>same immediate folder</strong>, following sidebar order. It stops at folder ends and where membership is ambiguous. Choose a different folder explicitly. Nested collections are not guessed into the same sequence.</p>
 <h2>View and download attachments</h2>
@@ -239,7 +240,7 @@ done</code></pre>
 <section class="chapter" id="maintenance"><h1>10. Updates and help</h1>
 <h2>Edition and verification notes</h2>
 <p>This manual was updated on 25 November 2026.</p>
-<p class="note"><strong>Edition and availability.</strong> This guide covers creator and validator 2.7.0-beta.6, Desktop Viewer 0.13.0, and Full browser reader 1.20.0. The Full reader reports an incomplete inventory when it reaches a file inspection limit. macOS Firefox rendering still needs platform verification. Read the release notes for the exact package you use.</p>
+<p class="note"><strong>Edition and availability.</strong> This guide covers creator and validator 2.7.0-beta.7, Desktop Viewer 0.14.0, and Full browser reader 1.21.0. The Full reader reports an incomplete inventory when it reaches a file inspection limit. macOS Firefox rendering still needs platform verification. Read the release notes for the exact package you use.</p>
 <p>The names, addresses, messages and attachments in the screenshots are fictional. The screenshots come from the actual applications on Linux; window borders and file pickers will look different on other systems. Linux and the listed browser versions are the tested environment.</p>
 <h2>Update carefully</h2>
 <p>Keep a copy of your configuration, originals and completed records. Read the new release notes, download the intended files, and test a small known email before a large job. Replacing a JAR does not update a conversion that is already running. Unpacked viewer installations need an explicit reload and a new viewer tab.</p>

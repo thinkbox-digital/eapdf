@@ -30,14 +30,14 @@ collection child. The gate also runs the packaged Creator and Validator GUIs and
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.7.0-beta.6** includes the Full browser reader **1.20.0** and
-Desktop Viewer **0.13.0**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6) ·
-[Release notes](releases/2.7.0-beta.6.md) · [Code layout](ARCHITECTURE.md)
+Main release **2.7.0-beta.7** includes the Full browser reader **1.21.0** and
+Desktop Viewer **0.14.0**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7) ·
+[Release notes](releases/2.7.0-beta.7.md) · [Code layout](ARCHITECTURE.md)
 
-Local verification passed 555 Creator tests, 228 Java Validator tests, and
-28 Python regression tests. The Creator and Validator suites skipped 8 and 96
-tests respectively.
+The 2.7.0-beta.5 qualification passed 555 Creator tests, 228 Java Validator
+tests, and 28 Python regression tests. The Creator and Validator suites skipped
+8 and 96 tests respectively.
 
 The creator removes the separate PST transport header file.
 It still reads the stored header to populate message fields and embeds the
@@ -54,7 +54,19 @@ retains the C2PA/PAdES and WeasyPrint experiments on `experiment/c2pa-pades`.
 The Lite checkout in `../eapdf-lite` retains the EML-only CLI, standalone Java
 validator and Even More Lite reader.
 
-## This release
+## 2.7.0-beta.7 changes
+
+- **Bug fix.** Desktop Viewer and both browser builds list messages oldest
+  first and sibling folders alphabetically. Messages with unavailable sent
+  dates appear last. Chromium and Firefox checks cover the opening order of
+  1m, 1mi, 1c and 1ci files. The Desktop Viewer smoke test covers all six
+  profiles, including filtered collection rows beyond the initial scan.
+- **Code improvement.** Creator records conversion findings in the PDF and
+  recovers readable messages from damaged mailboxes when possible. Desktop
+  Viewer and Validator display the recorded findings.
+- **Bug fix.** Validator limits decoded XMP streams and nested PDF validation.
+
+## 2.7.0-beta.6 changes
 
 - **Code improvement.** Desktop search and XMP actions now have dedicated
   components. Creator bookmark generation and per-PDF logging have dedicated

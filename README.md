@@ -6,17 +6,17 @@
 
 Turn saved emails and mailboxes into PDFs you can read, search and archive. Supports EML, MSG, PST, MBOX and Gmail.
 
-[User manual](docs/manual/user-manual.html) · [PDF manual](docs/EA-PDF_User_Manual.pdf) · [EA-PDF Main 2.7.0-beta.6 downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6)
+[User manual](docs/manual/user-manual.html) · [PDF manual](docs/EA-PDF_User_Manual.pdf) · [EA-PDF Main 2.7.0-beta.7 downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7)
 
 ![EA-PDF Desktop Viewer displaying the anonymized Seating Question email in a 1m archive](docs/screenshots/readme-viewer-1m.png)
 
 ## Download
 | Item | Use it to |
 | --- | --- |
-| [Creator](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.6/emailtopdfa-2.7.0-beta.6-gui.jar) | Convert email to PDF in a desktop window. |
-| [Validator](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.6/eapdf-validator-2.7.0-beta.6.jar) | Check a PDF and save a report. |
-| [Desktop Viewer 0.13.0](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.6/eapdf-desktop-viewer-full-0.13.0.jar) | Open PDFs, browse email and attachments, and save files. |
-| Full browser reader 1.20.0 for [Chromium](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.6/eapdf-viewer-1.20.0-chromium.zip) and [Firefox](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.6/eapdf-viewer-1.20.0-firefox.zip) | Read PDFs in your browser. |
+| [Creator](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/emailtopdfa-2.7.0-beta.7-gui.jar) | Convert email to PDF in a desktop window. |
+| [Validator](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-validator-2.7.0-beta.7.jar) | Check a PDF and save a report. |
+| [Desktop Viewer 0.14.0](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-desktop-viewer-full-0.14.0.jar) | Open PDFs, browse email and attachments, and save files. |
+| Full browser reader 1.21.0 for [Chromium](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-viewer-1.21.0-chromium.zip) and [Firefox](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-viewer-1.21.0-firefox.zip) | Read PDFs in your browser. |
 | [Examples (ZIP)](https://thinkbox-digital.github.io/eapdf/ea-pdf-examples.zip) | Download sample EA-PDF messages, archives and collections. |
 
 ## Get started
