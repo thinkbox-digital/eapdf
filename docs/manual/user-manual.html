@@ -197,14 +197,14 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>The viewer's metadata CSV can help you inventory messages. It does not replace the source emails or the PDF. Do not assume isolated output is safe to share without reviewing its visible text and metadata.</p>
 </section>
 <section class="chapter" id="command-line"><h1>8. Command-line reference and batch work</h1>
-<p>Install Java 21 or later. Download the <a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.5/emailtopdfa-2.7.0-beta.5.jar">Creator command-line JAR</a> and the <a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.5/eapdf-validator-2.7.0-beta.5.jar">Validator JAR</a>. Use the Creator JAR whose name ends in the version number followed by <code>.jar</code>.</p>
+<p>Install Java 21 or later. Download the <a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/emailtopdfa-2.7.0-beta.7.jar">Creator command-line JAR</a> and the <a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-validator-2.7.0-beta.7.jar">Validator JAR</a>. Use the Creator JAR whose name ends in the version number followed by <code>.jar</code>.</p>
 <h2>Convert one email and validate the PDF</h2>
 <p>In a macOS or Linux terminal, work from the directory containing both JARs. Replace <code>message.eml</code> with the path to one email file. Run:</p>
 <pre><code>output=$(mktemp -d "${TMPDIR:-/tmp}/eapdf.XXXXXX")
-java -jar emailtopdfa-2.7.0-beta.5.jar --out "$output" "message.eml"</code></pre>
+java -jar emailtopdfa-2.7.0-beta.7.jar --out "$output" "message.eml"</code></pre>
 <p>The Creator prints a <strong>Published PDF</strong> line with the actual filename. After conversion succeeds, run the Validator on the PDF in that fresh output folder:</p>
 <pre><code>for pdf in "$output"/*.pdf; do
-  java -cp eapdf-validator-2.7.0-beta.5.jar eapdf.JavaValidation "$pdf" "$output/report.json"
+  java -cp eapdf-validator-2.7.0-beta.7.jar eapdf.JavaValidation "$pdf" "$output/report.json"
 done</code></pre>
 <p>The Validator returns <code>0</code> for <strong>PASS</strong> and <code>2</code> for <strong>FAIL</strong> or <strong>INCOMPLETE</strong>. An unreadable input returns <code>1</code>. Check <code>summary.status</code> in <code>report.json</code> for the exact result and read the findings for details. Save the PDF and report outside the temporary folder if you want to keep them.</p>
 <h2>Choose an output for batch work</h2>
