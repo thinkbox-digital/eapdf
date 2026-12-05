@@ -61,9 +61,9 @@ class JavaValidationTests {
     Path marked = temporary.resolve("source-incomplete.pdf");
     try (var document = Loader.loadPDF(SAMPLE.toFile())) {
       String xml = new String(document.getDocumentCatalog().getMetadata().toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
-      xml = xml.replace("</rdf:RDF>", "<rdf:Description rdf:about='' xmlns:c='https://thinkbox.digital/ns/eapdf/conversion/1.0/'>"
-          + "<c:status>INCOMPLETE</c:status><c:problems><rdf:Seq><rdf:li>Missing source attachment</rdf:li></rdf:Seq></c:problems>"
-          + "</rdf:Description></rdf:RDF>");
+      String status = "<conversion:status>RECORDED</conversion:status>";
+      assertTrue(xml.contains(status), "Expected the sample to record its conversion status");
+      xml = xml.replace(status, "<conversion:status>INCOMPLETE</conversion:status>");
       document.getDocumentCatalog().getMetadata().importXMPMetadata(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
       document.save(marked.toFile());
     }
