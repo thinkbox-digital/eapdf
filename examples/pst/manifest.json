@@ -1,11 +1,11 @@
 {
   "input_type": "pst",
-  "creator_version": "1.6.0-beta.19",
+  "creator_version": "2.7.0-beta.7",
   "filename_policy": "Lower-case input type, input filename stem, _archive for multiple inputs, and EA-PDF profile. Single-message mailbox examples contain one extracted child.",
-  "creator_sha256": "551326c2de07588d390bd4d15f8f6d0f938c0655c2d01eacb9f5cf14046ac68e",
-  "validator_sha256": "259e445062a92edccf6a4ab2e787af0b1f7a379238fce370e899ebcc0e42f5a7",
-  "rulebook_sha256": "5753d02350f1ff8262090c272bde6e760dfed20c5a5c97031871f8cbeebb1d21",
-  "configuration_sha256": "42914a99a1a7997c2f7e80ef282197321db24c138b4b2cd5db3fcffa8c9df6a0",
+  "creator_sha256": "c49efdd3c877e18cfdeb11cc84ffaa9ade8fa268590fa97c2d37bd8291857be7",
+  "validator_sha256": "afb8f73a9ed8102ad5f27bab7025c925ad1b047a391d68a0598e2093e346d286",
+  "rulebook_sha256": "3c67c97189fd627ff617498286c5b1cb36a0bf458e9c4c8f9c84645867ba7202",
+  "configuration_sha256": "589bf22af9e4cf2818822b49bc1978d2e0ce4fcdfb97129ee8eb23e0ee3498e9",
   "sources": {
     "in/quality-attached-message.pst": "f2a6b1d2cad00f574e3d1c1211c4b1c854d6526caea77213adc3da92b7813ae3"
   },
@@ -13,15 +13,15 @@
   "archive_policy": "Every message in all listed inputs.",
   "validation": "Standalone Java validator, bundled real PDF/A and selected ISO structure checks, including collection children; default validator limits unchanged.",
   "parallelism": {
-    "creator_jobs": 2,
-    "creator_heap_mb": 2048,
-    "concurrent_formats": 1
+    "creator_jobs": 1,
+    "creator_heap_mb": 512,
+    "concurrent_formats": 2
   },
   "samples": [
     {
       "profile": "1s",
       "file": "pst_quality-attached-message_1s.pdf",
-      "sha256": "507046ca84a8784a250d79a60e7f62adca212d81515b3014ab8c1a99c7ca9274",
+      "sha256": "0ab652d4527d4592719a20de15132b702ec4ec3d5f27a84723b0a83deed604f4",
       "pages": 2,
       "inputs": [
         "in/quality-attached-message.pst"
@@ -29,17 +29,17 @@
       "extracted_from": {
         "collection": "pst_quality-attached-message_1c.pdf",
         "member": "<1>FW_ First email_000001_1s.pdf",
-        "member_sha256": "507046ca84a8784a250d79a60e7f62adca212d81515b3014ab8c1a99c7ca9274"
+        "member_sha256": "0ab652d4527d4592719a20de15132b702ec4ec3d5f27a84723b0a83deed604f4"
       },
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 3.683
+      "validation_seconds": 3.98
     },
     {
       "profile": "1si",
       "file": "pst_quality-attached-message_1si.pdf",
-      "sha256": "9e6b74dc04fc1419c9391d0ae257c2ddf243a9f2e00262e6b2ed1a31ecf13d18",
+      "sha256": "3f63ed04aaf1e254113721a4e12a781360cc0c35a37194471e40b001dc25570a",
       "pages": 2,
       "inputs": [
         "in/quality-attached-message.pst"
@@ -47,18 +47,18 @@
       "extracted_from": {
         "collection": "pst_quality-attached-message_1ci.pdf",
         "member": "<1>FW_ First email_000001_1si.pdf",
-        "member_sha256": "9e6b74dc04fc1419c9391d0ae257c2ddf243a9f2e00262e6b2ed1a31ecf13d18"
+        "member_sha256": "3f63ed04aaf1e254113721a4e12a781360cc0c35a37194471e40b001dc25570a"
       },
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 3.282
+      "validation_seconds": 3.477
     },
     {
       "profile": "1m",
       "file": "pst_quality-attached-message_1m.pdf",
-      "sha256": "76856fc8d1e4dbfafaac1aeff59f6dc63c05dd9905de97b4089547a21b8bfff5",
-      "pages": 12,
+      "sha256": "079d8c17e82996a2d819e8f7c3a1d3842a73b980706c1f63002e6f0b3ec91da7",
+      "pages": 13,
       "inputs": [
         "in/quality-attached-message.pst"
       ],
@@ -66,13 +66,13 @@
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 4.786
+      "validation_seconds": 7.111
     },
     {
       "profile": "1mi",
       "file": "pst_quality-attached-message_1mi.pdf",
-      "sha256": "7baface4e47be413d90a983088876d22d8e9123eb46e01ae6207acd25509ff4c",
-      "pages": 12,
+      "sha256": "4c3689a03e9374c26ea60a36756b1c571f710477463fbe4d8789c101a73bf34e",
+      "pages": 13,
       "inputs": [
         "in/quality-attached-message.pst"
       ],
@@ -80,12 +80,12 @@
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 3.879
+      "validation_seconds": 5.658
     },
     {
       "profile": "1c",
       "file": "pst_quality-attached-message_1c.pdf",
-      "sha256": "03f47439d6208b66a992417674a68f70bfd941039f6209259f1397ed1e9fa3c9",
+      "sha256": "9d33678c19faada0272f5ab0bb24c690268b1b9ec89cf00c70f91e6cadfe5252",
       "pages": 1,
       "inputs": [
         "in/quality-attached-message.pst"
@@ -94,12 +94,12 @@
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 8.723
+      "validation_seconds": 12.713
     },
     {
       "profile": "1ci",
       "file": "pst_quality-attached-message_1ci.pdf",
-      "sha256": "edd02c17597bc411e42e3d69f39e659879241c3a3ba03d8157e68bc81c65a76a",
+      "sha256": "782274e09c9eb052dfae464770226983f367fc112d5e9edf6f2baa0f8fa778f9",
       "pages": 1,
       "inputs": [
         "in/quality-attached-message.pst"
@@ -108,7 +108,7 @@
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 9.031
+      "validation_seconds": 11.337
     }
   ],
   "sidecars": []
