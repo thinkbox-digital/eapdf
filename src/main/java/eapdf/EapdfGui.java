@@ -576,20 +576,17 @@ public class EapdfGui {
           int exitCode = get();
           appendLog("Exit code: " + exitCode);
           if(runLog!=null)appendSummary(logNotice);
-          boolean stopped = stopRequested() && exitCode != 0;
+          RunStatus status = RunStatus.fromExitCode(exitCode, stopRequested(), incompleteSource);
           if (exitCode == 0 && Files.isDirectory(outputDirectory)) {
             lastOutputDirectory = outputDirectory;
             outputLabel.setText("Saved to: " + outputDirectory);
             outputLabel.setToolTipText(outputDirectory.toString());
           }
-          setRunning(false, stopped ? "Stopped" : exitCode == 0 ? incompleteSource ? "Created with source exceptions" : "Finished" : "Failed");
-          appendSummary(stopped ? "Stopped." : exitCode == 0 ? incompleteSource
-              ? "Created with source exceptions. Review the warnings and validation report before accepting these files."
-              : "Finished. Validate the PDFs before accepting them."
-              : lastRunError == null ? "The conversion did not finish. See Details for the error."
-              : "Could not finish: " + lastRunError);
-          if (exitCode != 0 && !stopped) {
-            showError(lastRunError == null ? "The conversion did not finish. See Details for the error." : lastRunError);
+          setRunning(false, status.label);
+          appendSummary(status == RunStatus.FAILED && lastRunError != null
+              ? "Could not finish: " + lastRunError : status.summary);
+          if (status == RunStatus.FAILED) {
+            showError(lastRunError == null ? status.summary : lastRunError);
           }
         } catch (Exception ex) {
           appendLog("Error: " + ex.getMessage());
@@ -608,6 +605,27 @@ public class EapdfGui {
       }
     };
     worker.execute();
+  }
+
+  enum RunStatus {
+    FINISHED("Finished", "Finished. Validate the PDFs before accepting them."),
+    SOURCE_EXCEPTIONS("Created with source exceptions",
+        "Created with source exceptions. Review the warnings and validation report before accepting these files."),
+    STOPPED("Stopped", "Stopped."),
+    FAILED("Failed", "The conversion did not finish. See Details for the error.");
+
+    final String label;
+    final String summary;
+
+    RunStatus(String label, String summary) {
+      this.label = label;
+      this.summary = summary;
+    }
+
+    static RunStatus fromExitCode(int exitCode, boolean stopRequested, boolean incompleteSource) {
+      if (exitCode == 0) return incompleteSource ? SOURCE_EXCEPTIONS : FINISHED;
+      return stopRequested ? STOPPED : FAILED;
+    }
   }
 
   private void stopActiveProcess() {
