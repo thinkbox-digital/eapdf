@@ -56,19 +56,28 @@ async function exercise(page,label){
    await page.locator('#back').click();await idle();assert.equal(await page.locator('#back').isEnabled(),false);
   }else{
    if(['1m','1mi'].includes(profile)&&await page.locator('#tree button[data-message-id]').count()>1){
-    const pageInput = page.locator('#page');
-    const lastPage = (await page.locator('#pages').textContent()).match(/\d+$/)?.[0];
-    assert.ok(lastPage);
-    await pageInput.fill(lastPage);
-    await pageInput.press('Enter');
-    await idle();
-    const expected = await page.locator('#tree button[aria-current][data-message-id]').getAttribute('data-message-id');
-    const other = page.locator(`#tree button[data-message-id]:not([data-message-id=${JSON.stringify(expected)}])`).first();
-    await other.click();
+    const messages = page.locator('#tree button[data-message-id]');
+    const destinations = [];
+    for (const row of [messages.first(), messages.last()]) {
+     const id = await row.getAttribute('data-message-id');
+     await row.click();
+     await idle();
+     destinations.push({row, id, number:Number(await page.locator('#page').inputValue())});
+    }
+    const [earlier, later] = destinations.sort((a,b)=>a.number-b.number);
+    assert.ok(earlier.number < later.number);
+    await earlier.row.click();
     await idle();
     await page.locator('#viewport').focus();
-    await page.locator('#viewport').evaluate(el=>{el.scrollTop=el.scrollHeight;});
-    await page.waitForFunction(id=>document.querySelector('#tree button[aria-current]')?.dataset.messageId===id,expected);
+    await page.locator('#viewport').evaluate((viewport, number) => {
+     const target = viewport.querySelector(`.pdf-page[data-page="${number}"]`);
+     if (target) {
+      viewport.scrollTop += target.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+     } else {
+      viewport.scrollTop = viewport.scrollHeight;
+     }
+    }, later.number);
+    await page.waitForFunction(id=>document.querySelector('#tree button[aria-current]')?.dataset.messageId===id,later.id);
     const activePage=await page.locator('#page').inputValue();await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
     assert.equal(await page.locator('#page').inputValue(),activePage);assert.equal(await page.evaluate(()=>document.activeElement.id),'viewport');
     checks.push(label+': scrolling an archive selects the corresponding left-pane message without moving the reading position');
