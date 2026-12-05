@@ -80,7 +80,7 @@ final class MetadataScanner extends PDFParser {
     }
   }
   private static void check(COSStream stream) throws Exception {
-    try (var input = stream.createInputStream()) { PdfCreationValidator.validateUtf8(input); }
+    PdfCreationValidator.validateUtf8(stream);
   }
   private ObjectKeyIndex objectKeys;
   @Override protected COSObjectKey getObjectKey(long number,int generation) {

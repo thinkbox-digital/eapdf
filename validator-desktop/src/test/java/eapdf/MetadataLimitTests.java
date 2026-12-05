@@ -57,6 +57,29 @@ class MetadataLimitTests {
             else System.setProperty("VALIDATOR_MAX_METADATA_BYTES", old);
         }
     }
+    @Test void catalogXmpLimitStopsBeforePdfaAndCleansDecodedScratch() throws Exception {
+        String property = "VALIDATOR_MAX_METADATA_BYTES";
+        String previousLimit = System.getProperty(property);
+        String previousTemp = System.getProperty("java.io.tmpdir");
+        Path sample = Path.of("../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf");
+        try {
+            System.setProperty("java.io.tmpdir", directory.toString());
+            System.setProperty(property, "4096");
+            var report = JavaValidation.validate(sample);
+            assertEquals("INCOMPLETE", report.getAsJsonObject("summary").get("status").getAsString());
+            var items = report.getAsJsonArray("items").asList().stream().map(item -> item.getAsJsonObject()).toList();
+            assertTrue(items.stream().anyMatch(item -> item.get("message").getAsString()
+                .contains("Decoded XMP exceeds the limit of 4096 bytes")));
+            assertFalse(report.getAsJsonObject("pdfa").get("ran").getAsBoolean());
+            try (var paths = Files.list(directory)) {
+                assertFalse(paths.anyMatch(path -> path.getFileName().toString().startsWith("eapdf-xmp-")));
+            }
+        } finally {
+            if (previousLimit == null) System.clearProperty(property);
+            else System.setProperty(property, previousLimit);
+            System.setProperty("java.io.tmpdir", previousTemp);
+        }
+    }
     @Test void upstreamFailureReportsItsUnderlyingCause() {
         var failure = new RuntimeException("upstream", new java.io.IOException("File too large"));
         assertTrue(JavaValidation.failureReason(failure).contains("File too large"));

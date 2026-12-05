@@ -79,6 +79,42 @@ class AdditionalSpecRuleTests {
     Assertions.assertThrows(java.io.IOException.class,()->PdfCreationValidator.validateUtf8(new java.io.ByteArrayInputStream(bytes.toByteArray())));
   }
 
+  @Test void decodedXmpLimitAppliesToBothScannersAndAcceptsFlate() throws Exception {
+    String property = "VALIDATOR_MAX_METADATA_BYTES";
+    String previousLimit = System.getProperty(property);
+    String previousTemp = System.getProperty("java.io.tmpdir");
+    byte[] xml = "<xmp>café</xmp>".getBytes(StandardCharsets.UTF_8);
+    try {
+      System.setProperty("java.io.tmpdir", directory.toString());
+      for (boolean compressed : List.of(false, true)) {
+        Path file = directory.resolve("metadata-" + compressed + ".pdf");
+        try (PDDocument pdf = new PDDocument()) {
+          pdf.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+          PDMetadata metadata = new PDMetadata(pdf);
+          try (var out = metadata.createOutputStream(compressed ? COSName.FLATE_DECODE : null)) {
+            out.write(xml);
+          }
+          pdf.getDocumentCatalog().setMetadata(metadata);
+          pdf.save(file.toFile());
+          System.setProperty(property, Integer.toString(xml.length));
+          PdfCreationValidator.validateXmpEncoding(pdf);
+          MetadataScanner.validate(file, false);
+          System.setProperty(property, Integer.toString(xml.length - 1));
+          var failure = Assertions.assertThrows(XmpStreams.Limit.class, () -> MetadataScanner.validate(file, false));
+          Assertions.assertTrue(failure.getMessage().contains("Decoded XMP exceeds the limit"));
+          Assertions.assertThrows(XmpStreams.Limit.class, () -> PdfCreationValidator.validateXmpEncoding(pdf));
+        }
+      }
+      try (var paths = Files.list(directory)) {
+        Assertions.assertFalse(paths.anyMatch(path -> path.getFileName().toString().startsWith("eapdf-xmp-")));
+      }
+    } finally {
+      if (previousLimit == null) System.clearProperty(property);
+      else System.setProperty(property, previousLimit);
+      System.setProperty("java.io.tmpdir", previousTemp);
+    }
+  }
+
   @Test void relatedFilesRequireMatchingEfKeysAndFilenameStreamPairs() throws Exception {
     try (PDDocument document = new PDDocument()) {
       var stream = document.getDocument().createCOSStream();

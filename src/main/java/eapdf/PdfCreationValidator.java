@@ -78,7 +78,8 @@ final class PdfCreationValidator {
     ProcessingLimits.checkCancelled();
     ProcessingLimits.checkPages(document.getNumberOfPages());
     var catalog = document.getDocumentCatalog();
-    require(catalog.getMetadata() != null, "Missing document XMP metadata");
+    var xmp = catalog.getMetadata();
+    require(xmp != null, depth == 0 ? "Missing document XMP metadata" : "Contained file is not an EA-PDF");
     if (depth != 0 || !context.outerMetadataScanned)
       validateXmpEncoding(document, depth == 0 && context.reportProgress);
     var factory = DocumentBuilderFactory.newInstance();
@@ -86,9 +87,20 @@ final class PdfCreationValidator {
     factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
     factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
     factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-    var metadata = factory.newDocumentBuilder().parse(new ByteArrayInputStream(catalog.getMetadata().toByteArray()));
-    validateAttachmentContainer(metadata.getDocumentElement());
+    org.w3c.dom.Document metadata;
+    try (var input = XmpStreams.open(xmp.getCOSObject())) {
+      metadata = factory.newDocumentBuilder().parse(input);
+    }
     var profiles = metadata.getElementsByTagNameNS(ID, "conformance");
+    if (depth > 0) {
+      require(profiles.getLength() == 1 && List.of("s", "si", "m", "mi", "c", "ci").contains(profiles.item(0).getTextContent()),
+          "Contained file is not an EA-PDF; use an auxiliary sidecar");
+      for (var expected : java.util.Map.of("version", "1", "rev", "2024").entrySet()) {
+        var values = metadata.getElementsByTagNameNS(ID, expected.getKey());
+        require(values.getLength() == 1 && expected.getValue().equals(values.item(0).getTextContent()), "Contained file has invalid EA-PDF identification");
+      }
+    }
+    validateAttachmentContainer(metadata.getDocumentElement());
     require(profiles.getLength() == 1, "Missing or ambiguous EA-PDF identification");
     String profile = profiles.item(0).getTextContent();
     require(List.of("s", "si", "m", "mi", "c", "ci").contains(profile), "Unknown EA-PDF profile");
@@ -241,6 +253,10 @@ final class PdfCreationValidator {
     validateUtf8(new ByteArrayInputStream(bytes));
   }
 
+  static void validateUtf8(COSStream stream) throws Exception {
+    try (var input = XmpStreams.open(stream)) { validateUtf8(input); }
+  }
+
   static void validateUtf8(java.io.InputStream input) throws Exception {
     var decoder = java.nio.charset.StandardCharsets.UTF_8.newDecoder()
         .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
@@ -324,7 +340,7 @@ final class PdfCreationValidator {
     });
     if (reportProgress) ConversionProgress.begin("checking_metadata_encoding", streams.size(), "metadata streams");
     for (COSStream stream : streams) {
-      try (var input = stream.createInputStream()) { validateUtf8(input); }
+      validateUtf8(stream);
       if (reportProgress) ConversionProgress.advance("checking_metadata_encoding");
     }
   }
@@ -466,19 +482,6 @@ final class PdfCreationValidator {
           }
         }
         try (PDDocument child = IndexedPdfLoader.load(temporary, org.apache.pdfbox.io.IOUtils.createTempFileOnlyStreamCache())) {
-          require(child.getDocumentCatalog().getMetadata() != null, "Contained file is not an EA-PDF");
-          validateXmpEncoding(child);
-          var factory = DocumentBuilderFactory.newInstance();
-          factory.setNamespaceAware(true);
-          factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-          var xml = factory.newDocumentBuilder().parse(new ByteArrayInputStream(child.getDocumentCatalog().getMetadata().toByteArray()));
-          var profiles = xml.getElementsByTagNameNS(ID, "conformance");
-          require(profiles.getLength() == 1 && List.of("s", "si", "m", "mi", "c", "ci").contains(profiles.item(0).getTextContent()),
-              "Contained file is not an EA-PDF; use an auxiliary sidecar");
-          for (var expected : java.util.Map.of("version", "1", "rev", "2024").entrySet()) {
-            var values = xml.getElementsByTagNameNS(ID, expected.getKey());
-            require(values.getLength() == 1 && expected.getValue().equals(values.item(0).getTextContent()), "Contained file has invalid EA-PDF identification");
-          }
           // Reopen and check the bytes actually embedded in the final parent.
           // Identification alone cannot establish child creation consistency.
           validate(child, depth + 1, context);

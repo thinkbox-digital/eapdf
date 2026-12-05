@@ -240,7 +240,17 @@ public final class JavaValidation {
     boolean complete = false;
     try {
     ValidationSession.stage("Checking PDF/A", path);
-    boolean checkIso = memberIsoApplicable != null ? memberIsoApplicable : isoApplicable(path);
+    boolean checkIso;
+    try {
+      checkIso = memberIsoApplicable != null ? memberIsoApplicable : isoApplicableAfterXmpCheck(path);
+    } catch (XmpStreams.Limit limit) {
+      report.pdfa = upstreamResult(path);
+      report.pdfa.addProperty("message", limit.getMessage());
+      report.unavailable("EAPDF_XMP_UNCHECKED", limit.getMessage());
+      report.finishCoverage();
+      complete = true;
+      return report;
+    }
     UpstreamPass upstreamPass = checkIso ? checkWithSharedTraversal(path) : new UpstreamPass(pdfa(path, null), null);
     JsonObject pdfa = upstreamPass.primary();
     report.pdfa = pdfa;
@@ -286,9 +296,17 @@ public final class JavaValidation {
         && EaPdfChecks.dict(probe.getDocumentCatalog().getCOSObject(), "StructTreeRoot") != null;
   }
 
-  private static boolean isoApplicable(Path path) {
+  private static boolean isoApplicableAfterXmpCheck(Path path) throws XmpStreams.Limit {
     try (PDDocument probe = openForInspection(path)) {
+      var metadata = probe.getDocumentCatalog().getMetadata();
+      if (metadata != null) {
+        try (var input = XmpStreams.open(metadata.getCOSObject())) {
+          input.transferTo(java.io.OutputStream.nullOutputStream());
+        }
+      }
       return isoApplicable(probe);
+    } catch (XmpStreams.Limit limit) {
+      throw limit;
     } catch (IOException ignored) {
       return false;
     }
