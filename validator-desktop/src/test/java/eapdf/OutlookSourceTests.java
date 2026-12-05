@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Random;
+import java.util.regex.Pattern;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
@@ -85,6 +87,57 @@ class OutlookSourceTests {
 
   private static void writeMsgText(DirectoryNode directory, String tag, String value) throws IOException {
     directory.createDocument("__substg1.0_" + tag + "001F", new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_16LE)));
+  }
+
+  @Test void inlineReferenceIndexAgreesWithTheOriginalRegex() throws IOException {
+    String[][] cases = {
+        {"cid:two words>", "two words"}, {"cid:'a\"b'", "a\"b"}, {"cid:\"a'b\"", "a'b"},
+        {"cid:'first>", "'first"}, {"cid:\"first>", "\"first"}, {"cid:''first>", "'first"},
+        {"cid:<a>}", "<a>"}, {"cid:a\\b}", "a\\b"}, {"cid:a}b\\", "a}b"}, {"cid:name>", "name>"},
+        {"x-cid:name", "name"}, {"cid:nameLong>", "name"}, {"cid:Name>", "name"}, {"CID:name>", "name"},
+        {"cid:café>", "café"}, {"cid:name\u0085", "name"}, {"cid:name\u0085later", "name"},
+        {"cid:name\u2028", "name"}, {"cid:name\u2029", "name"}, {"cid:name\u00a0", "name"},
+        {"cid:name\r\n", "name"}, {"cid:name\u000b!", "name"}, {"cid:", "a"}, {"cid:'", "a"},
+        {"", "name"}, {"cid:", ""}, {"cid:a cid:b>", "b"}
+    };
+    for (String[] pair : cases) assertInlineAgreement(pair[0], pair[1]);
+
+    var random = new Random(0x434944);
+    String[] prefixes = {"cid:", "cid:'", "cid:\"", "CID:", "x-cid:", ""};
+    String[] endings = {"", "'", "\"", " ", "\r\n", ">", "\\", "}", "x", "\u0085", "\u00a0"};
+    for (int trial = 0; trial < 4000; trial++) {
+      String reference = randomCidText(random);
+      var body = new StringBuilder(randomCidText(random));
+      int occurrences = random.nextInt(8);
+      for (int index = 0; index < occurrences; index++) {
+        body.append(prefixes[random.nextInt(prefixes.length)]);
+        body.append(random.nextBoolean() ? reference : randomCidText(random));
+        body.append(endings[random.nextInt(endings.length)]);
+      }
+      assertInlineAgreement(body.toString(), reference);
+    }
+  }
+
+  @Test void inlineReferenceBudgetIsSharedAcrossLookups() throws IOException {
+    var references = new OutlookSource.InlineReferences("cid:a cid:b", 4);
+    assertTrue(references.contains("a"));
+    assertEquals("MSG inline attachment reference scan exceeds the inspection limit",
+        assertThrows(IOException.class, () -> references.contains("b")).getMessage());
+  }
+
+  private static void assertInlineAgreement(String body, String reference) throws IOException {
+    boolean original = !reference.isEmpty() && reference.codePoints().noneMatch(c -> c > 127)
+        && Pattern.compile("cid:['\"]?" + Pattern.quote(reference) + "(?=['\"\\s>\\\\}]|$)").matcher(body).find();
+    assertEquals(original, new OutlookSource.InlineReferences(body, 4096).contains(reference),
+        () -> "Body [" + body + "], reference [" + reference + "]");
+  }
+
+  private static String randomCidText(Random random) {
+    String alphabet = "aAbB09 :'\"<>\\}\t\r\n\f\u000b\u0085\u00a0ü";
+    int length = random.nextInt(10);
+    var text = new StringBuilder(length);
+    for (int index = 0; index < length; index++) text.append(alphabet.charAt(random.nextInt(alphabet.length())));
+    return text.toString();
   }
 
   @Test void originalStoredHeadersAndBodyTypesAreAvailable() throws Exception {

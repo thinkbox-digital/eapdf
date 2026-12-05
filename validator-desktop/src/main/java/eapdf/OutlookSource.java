@@ -8,6 +8,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.DocumentEntry;
@@ -18,6 +19,8 @@ import org.apache.poi.poifs.property.DirectoryProperty;
 /** Stored transport and native property evidence. Unsupported MSG inventories remain unavailable. */
 final class OutlookSource {
   private static final int MAX_STORAGE_DEPTH = 128;
+  private static final int INLINE_WORK_PER_SOURCE_BYTE = 64;
+  private static final long MAX_INLINE_WORK = 64L * 1024 * 1024;
 
   record Attachment(List<String> names, String contentType, long size, String md5, java.util.Map<String, String> nestedContent) {
     Attachment(List<String> names, String contentType, long size, String md5) { this(names, contentType, size, md5, java.util.Map.of()); }
@@ -107,7 +110,7 @@ final class OutlookSource {
     }
     if (ByteBuffer.wrap(properties).order(ByteOrder.LITTLE_ENDIAN).getInt(20) != directories.size()) throw new IOException("MSG attachment count differs from stored attachment entries");
     List<Attachment> attachments = new ArrayList<>();
-    String renderedBody = null;
+    InlineReferences inlineReferences = null;
     directories.sort(java.util.Comparator.comparing(DirectoryNode::getName));
     for (DirectoryNode directory : directories) {
       byte[] attachmentProperties = stream(directory, "__properties_version1.0");
@@ -134,25 +137,83 @@ final class OutlookSource {
       String filename = text(directory, "3707");
       if (filename.isEmpty()) filename = text(directory, "3704");
       if (!cid.isEmpty() || !filename.isEmpty()) {
-        if (renderedBody == null) {
+        if (inlineReferences == null) {
+          String renderedBody;
           byte[] html = stream(root, "__substg1.0_10130102");
           if (html != null) renderedBody = new String(html, StandardCharsets.ISO_8859_1);
           else {
             byte[] rtf = stream(root, "__substg1.0_10090102");
             renderedBody = rtf == null ? "" : new String(OutlookRtf.decode(rtf), StandardCharsets.ISO_8859_1);
           }
+          long workBudget = Math.min(MAX_INLINE_WORK, (long) INLINE_WORK_PER_SOURCE_BYTE * limit);
+          inlineReferences = new InlineReferences(renderedBody, workBudget);
         }
-        boolean inline = false;
-        for (String reference : List.of(cid, filename)) if (!reference.isEmpty()) {
-          if (reference.codePoints().anyMatch(c -> c > 127)) continue;
-          inline |= java.util.regex.Pattern.compile("cid:['\"]?" + java.util.regex.Pattern.quote(reference) + "(?=['\"\\s>\\\\}]|$)").matcher(renderedBody).find();
-        }
-        if (inline) continue;
+        if (inlineReferences.contains(cid) || inlineReferences.contains(filename)) continue;
       }
       attachments.add(new Attachment(filename.isEmpty() ? List.of() : List.of(filename), media, payload.length,
           java.util.HexFormat.of().formatHex(digest(payload))));
     }
     return List.copyOf(attachments);
+  }
+
+  static final class InlineReferences {
+    private static final String PREFIX = "cid:";
+    private final String body;
+    private final int[] offsets;
+    private final int count;
+    private long remainingWork;
+
+    InlineReferences(String body, long workBudget) {
+      this.body = body;
+      remainingWork = workBudget;
+      int maxOffsets = body.length() / PREFIX.length();
+      int[] positions = new int[Math.min(16, maxOffsets)];
+      int size = 0;
+      int start = 0;
+      for (int prefix; (prefix = body.indexOf(PREFIX, start)) >= 0;) {
+        start = prefix + PREFIX.length();
+        if (size == positions.length) positions = Arrays.copyOf(positions, Math.min(maxOffsets, positions.length * 2));
+        positions[size++] = start;
+      }
+      offsets = positions;
+      count = size;
+    }
+
+    boolean contains(String reference) throws IOException {
+      if (reference.isEmpty() || reference.chars().anyMatch(c -> c > 127)) return false;
+      for (int index = 0; index < count; index++) {
+        spend(1);
+        int start = offsets[index];
+        if (start == body.length()) continue;
+        char first = body.charAt(start);
+        // The optional quote can also be the first literal character of the reference.
+        if (matches(reference, start) || ((first == '\'' || first == '"') && matches(reference, start + 1))) return true;
+      }
+      return false;
+    }
+
+    private boolean matches(String reference, int start) throws IOException {
+      if (reference.length() > body.length() - start || body.charAt(start) != reference.charAt(0)) return false;
+      if (!endsReference(start + reference.length())) return false;
+      // Charge the upper bound on characters that startsWith can compare.
+      spend(reference.length());
+      return body.startsWith(reference, start);
+    }
+
+    private boolean endsReference(int end) {
+      if (end == body.length()) return true;
+      return switch (body.charAt(end)) {
+        case '\'', '"', ' ', '\t', '\n', '\u000b', '\f', '\r', '>', '\\', '}' -> true;
+        // Java regex $ also matches before a final line terminator.
+        case '\u0085', '\u2028', '\u2029' -> end == body.length() - 1;
+        default -> false;
+      };
+    }
+
+    private void spend(int work) throws IOException {
+      remainingWork -= work;
+      if (remainingWork < 0) throw new IOException("MSG inline attachment reference scan exceeds the inspection limit");
+    }
   }
 
   static java.util.Map<String, String> standaloneContent(byte[] bytes) throws IOException {
