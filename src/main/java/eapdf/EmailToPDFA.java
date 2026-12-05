@@ -142,7 +142,7 @@ public class EmailToPDFA {
           continue;
         }
         if (!shouldCollectInput(Path.of(candidate))) {
-          Common.inputState(candidate, "skipped");
+          Common.skippedArchiveInput(candidate, "The file is not a readable Outlook MSG or RFC 822 email.");
           System.out.println("skipped input: " + candidate + " (not an Outlook MSG or RFC 822 email)");
           continue;
         }
@@ -218,16 +218,28 @@ public class EmailToPDFA {
         && !"c".equals(archiveProfile) && !"ci".equals(archiveProfile)) {
       throw Common.fail("unsupported --archive-profile (expected m, mi, c, or ci): " + archiveProfile);
     }
+    try (var mailbox = new MailboxArchive(inputs, !archiveProfile.endsWith("i"))) {
+      runArchive(inputs, outDir, archiveOutput, fontPath, iccPath, globalId, archiveEmails, debug, debugDir,
+          archiveProfile, inputRoot, mailbox);
+    }
+  }
+
+  private static void runArchive(List<String> inputs, String outDir, String archiveOutput, String fontPath, String iccPath,
+                                  String globalId, List<String> archiveEmails, boolean debug, String debugDir,
+                                  String archiveProfile, Path inputRoot, MailboxArchive mailbox) throws Exception {
     Path requestedOutput = archiveOutput == null || archiveOutput.isBlank() ? null : Path.of(archiveOutput);
     if (requestedOutput != null) {
       OutputTransaction.protectArchiveInputs(requestedOutput, inputs, fontPath, iccPath);
       OutputTransaction.allowReplacement(requestedOutput);
     }
     List<EmailRecord> all = new ArrayList<>();
-    for (List<EmailRecord> recs : readManyForArchive(inputs, globalId, archiveEmails, debug)) {
+    for (List<EmailRecord> recs : readManyForArchive(inputs, globalId, archiveEmails, debug, mailbox)) {
       all.addAll(recs);
     }
-    if (all.isEmpty()) throw Common.fail("no messages found for archive output");
+    if (all.isEmpty() && !mailbox.hasProblems()) throw Common.fail("no messages found for archive output");
+    if (all.size() == 1 && mailbox.hasProblems() && archiveProfile.startsWith("m")) {
+      archiveProfile = "c" + archiveProfile.substring(1);
+    }
     if (inputRoot != null) {
       Path base = inputRoot.toAbsolutePath().normalize();
       for (EmailRecord record : all) {
@@ -245,30 +257,52 @@ public class EmailToPDFA {
     boolean embedSource = "m".equals(archiveProfile);
     for (EmailRecord r : all) r.embedSourceMessage = embedSource;
 
-    Path out;
-    if (requestedOutput != null) {
-      out = requestedOutput;
-    } else {
-      String inputStem = inputStem(inputs.get(0));
-      if (inputs.size() > 1) inputStem = inputStem + "_archive";
-      out = Common.availableArchivePath(Paths.get(outDir).resolve(inputStem + "_1" + archiveProfile + ".pdf"));
-    }
+    Path out = archivePath(requestedOutput, outDir, inputs, archiveProfile, mailbox.hasProblems());
     Path debugBase = Paths.get(debugDir, "archive_1" + archiveProfile);
     if (debug) Files.createDirectories(debugBase);
-    if ("c".equals(archiveProfile) || "ci".equals(archiveProfile)) {
-      PdfMailWriter.writeEaPdfCollection(out, all, fontPath, iccPath, debug, debugBase, archiveProfile);
+    var skipped = PdfConversionFindings.skippedInputs();
+    if (all.isEmpty()) {
+      PdfMailWriter.writeSourceOnly(out, fontPath, iccPath, debug, mailbox);
+    } else if ("c".equals(archiveProfile) || "ci".equals(archiveProfile)) {
+      PdfMailWriter.writeEaPdfCollection(out, all, fontPath, iccPath, debug, debugBase, archiveProfile, skipped, mailbox);
     } else {
-      PdfMailWriter.writeEaPdfArchive(out, all, fontPath, iccPath, debug, debugBase, archiveProfile);
+      try {
+        PdfMailWriter.writeEaPdfArchive(out, all, fontPath, iccPath, debug, debugBase, archiveProfile, skipped, mailbox);
+      } catch (PdfCreationValidator.CheckFailure failure) {
+        OutputTransaction.discardFailedWrite(out);
+        String collectionProfile = "c" + archiveProfile.substring(1);
+        mailbox.archiveProfileFallback(failure);
+        out = archivePath(requestedOutput, outDir, inputs, collectionProfile, true);
+        ConversionProgress.retryRendering();
+        PdfMailWriter.writeEaPdfCollection(out, all, fontPath, iccPath, debug, debugBase, collectionProfile, skipped, mailbox);
+      }
     }
     System.out.println("wrote archive: " + out);
-    for (String input : inputs) Common.inputState(input, "completed");
+    for (String input : inputs) if (!skipped.containsKey(input)) Common.inputState(input, "completed");
+  }
+
+  private static Path archivePath(Path requested, String outDir, List<String> inputs, String profile,
+      boolean incomplete) {
+    if (requested != null) {
+      if (!incomplete || Files.notExists(requested, LinkOption.NOFOLLOW_LINKS)) return requested;
+      String filename = requested.getFileName().toString();
+      Path pdf = filename.toLowerCase(Locale.ROOT).endsWith(".pdf") ? requested : requested.resolveSibling(filename + ".pdf");
+      return Common.availableArchivePath(pdf);
+    }
+    String stem = inputStem(inputs.get(0)) + (inputs.size() > 1 ? "_archive" : "");
+    return Common.availableArchivePath(Path.of(outDir, stem + "_1" + profile + ".pdf"));
   }
 
   static List<List<EmailRecord>> readManyForArchive(List<String> inputs, String globalId, List<String> archiveEmails,
                                                     boolean debug) throws Exception {
+    return readManyForArchive(inputs, globalId, archiveEmails, debug, null);
+  }
+
+  private static List<List<EmailRecord>> readManyForArchive(List<String> inputs, String globalId, List<String> archiveEmails,
+                                                            boolean debug, MailboxArchive mailbox) throws Exception {
     if (inputs.size() <= 1) {
       List<List<EmailRecord>> out = new ArrayList<>();
-      for (String input : inputs) out.add(readAny(input, globalId, archiveEmails, debug));
+      for (String input : inputs) out.add(readArchiveInput(input, globalId, archiveEmails, debug, mailbox));
       return out;
     }
 
@@ -279,13 +313,34 @@ public class EmailToPDFA {
       List<List<EmailRecord>> out = new ArrayList<>();
       for (String input : inputs) {
         if (futures.size() >= workers) out.add(awaitRecords(futures.removeFirst()));
-        futures.addLast(pool.submit(() -> readAny(input, globalId, archiveEmails, debug)));
+        futures.addLast(pool.submit(() -> readArchiveInput(input, globalId, archiveEmails, debug, mailbox)));
       }
       while (!futures.isEmpty()) out.add(awaitRecords(futures.removeFirst()));
       return out;
     } finally {
       Common.stopWorkers(pool);
     }
+  }
+
+  private static List<EmailRecord> readArchiveInput(String input, String globalId, List<String> archiveEmails,
+                                                    boolean debug, MailboxArchive mailbox) throws Exception {
+    List<EmailRecord> records;
+    InputKind kind = mailbox == null ? InputKind.UNSUPPORTED : mailbox.kind(input);
+    if (kind == InputKind.MBOX || kind == InputKind.PST) {
+      Common.inputState(input, "started");
+      records = kind == InputKind.MBOX
+          ? MboxReader.readMbox(input, globalId, archiveEmails, debug, mailbox)
+          : PstReader.readPst(input, globalId, archiveEmails, debug, mailbox);
+      ConversionProgress.inputRead();
+    } else {
+      records = readAny(input, globalId, archiveEmails, debug);
+    }
+    if (records.isEmpty() && (mailbox == null || !mailbox.hasProblems(input))) {
+      String reason = "No messages could be extracted from the input.";
+      if (kind == InputKind.MBOX || kind == InputKind.PST) mailbox.unreadable(input, "", reason);
+      else Common.skippedArchiveInput(input, reason);
+    }
+    return records;
   }
 
   static List<EmailRecord> awaitRecords(Future<List<EmailRecord>> records) throws Exception {

@@ -20,12 +20,28 @@ class PstReader {
     return out;
   }
 
+  static List<EmailRecord> readPst(String path, String globalId, List<String> archiveEmails, boolean debug,
+                                   MailboxArchive mailbox) throws Exception {
+    List<EmailRecord> records = new ArrayList<>();
+    try {
+      forEach(path, globalId, archiveEmails, debug, mailbox, records::add);
+    } catch (PSTException | java.io.IOException unreadable) {
+      mailbox.unreadable(path, "", unreadable.getMessage());
+    }
+    return records;
+  }
+
   @FunctionalInterface interface RecordConsumer { void accept(EmailRecord record) throws Exception; }
 
   static void forEach(String path, String globalId, List<String> archiveEmails, boolean debug, RecordConsumer consumer) throws Exception {
+    forEach(path, globalId, archiveEmails, debug, null, consumer);
+  }
+
+  private static void forEach(String path, String globalId, List<String> archiveEmails, boolean debug,
+                              MailboxArchive mailbox, RecordConsumer consumer) throws Exception {
     try (var pst = EaPdfPstFile.open(Path.of(path))) {
       int[] counts = new int[2];
-      walkPstFolder(pst.getRootFolder(), "", path, globalId, archiveEmails, consumer, debug, counts);
+      walkPstFolder(pst.getRootFolder(), "", path, globalId, archiveEmails, consumer, debug, counts, mailbox);
       if (counts[1] > 0) System.out.println("PST non-email items skipped: " + counts[1]);
     } catch (PSTNodeInputStream.ProcessingLimitExceeded limit) {
       var error = Common.fail(limit.getMessage());
@@ -47,6 +63,11 @@ class PstReader {
 
   static void walkPstFolder(PSTFolder f, String prefix, String sourcePath, String globalId, List<String> archiveEmails,
                             RecordConsumer out, boolean debug, int[] counts) throws Exception {
+    walkPstFolder(f, prefix, sourcePath, globalId, archiveEmails, out, debug, counts, null);
+  }
+
+  private static void walkPstFolder(PSTFolder f, String prefix, String sourcePath, String globalId, List<String> archiveEmails,
+                                    RecordConsumer out, boolean debug, int[] counts, MailboxArchive mailbox) throws Exception {
     record Folder(PSTFolder value, String parent, int depth) {}
     var pending = new ArrayDeque<Folder>();
     var visited = new HashSet<Long>();
@@ -60,10 +81,25 @@ class PstReader {
       String name = Common.nz(folder.getDisplayName());
       String here = entry.parent().isEmpty() ? name : entry.parent() + "/" + name;
       ProcessingLimits.checkBody(here, "PST folder path");
-      if (folder.getContentCount() > 0) {
-        PSTMessage message;
-        while ((message = (PSTMessage)folder.getNextChild()) != null) {
-          collectPstMessage(message, here, sourcePath, globalId, archiveEmails, out, debug, counts);
+      int entries = folder.getContentCount();
+      for (int index = 0; index < entries; index++) {
+        PSTObject item;
+        try {
+          item = folder.getNextChild();
+        } catch (PSTException | java.io.IOException | IndexOutOfBoundsException | NullPointerException unreadable) {
+          if (mailbox == null) throw unreadable;
+          mailbox.unreadable(sourcePath, "Entry " + (index + 1) + " in " + here, unreadable.toString());
+          // The PST reader advances only after successfully loading the item.
+          folder.moveChildCursorTo(index + 1);
+          continue;
+        }
+        if (item == null) {
+          if (mailbox != null) mailbox.unreadable(sourcePath, "Entry " + (index + 1) + " in " + here,
+              "The PST contents table ended before its declared entry count");
+          break;
+        }
+        if (item instanceof PSTMessage message) {
+          collectPstMessage(message, here, sourcePath, globalId, archiveEmails, out, debug, counts, mailbox);
         }
       }
       if (folder.hasSubfolders()) {
@@ -82,6 +118,12 @@ class PstReader {
 
   static void collectPstMessage(PSTMessage message, String folder, String sourcePath, String globalId,
                                 List<String> archiveEmails, RecordConsumer out, boolean debug, int[] counts) throws Exception {
+    collectPstMessage(message, folder, sourcePath, globalId, archiveEmails, out, debug, counts, null);
+  }
+
+  private static void collectPstMessage(PSTMessage message, String folder, String sourcePath, String globalId,
+                                       List<String> archiveEmails, RecordConsumer out, boolean debug, int[] counts,
+                                       MailboxArchive mailbox) throws Exception {
     ProcessingLimits.checkCancelled();
     ProcessingLimits.checkCount((long) ++counts[0]);
     String itemClass = Common.stripInvalidXml(Common.nz(message.getMessageClass())).trim();
@@ -90,7 +132,15 @@ class PstReader {
       System.out.println("skipped PST item: " + sourcePath + "#" + message.getDescriptorNodeId() + " (" + itemClass + ")");
       return;
     }
-    out.accept(Common.stageRecord(readMessage(message, folder, sourcePath, globalId, archiveEmails, debug, 0)));
+    EmailRecord record;
+    try {
+      record = readMessage(message, folder, sourcePath, globalId, archiveEmails, debug, 0);
+    } catch (PSTException | java.io.IOException | jakarta.mail.MessagingException unreadable) {
+      if (mailbox == null) throw unreadable;
+      mailbox.unreadable(sourcePath, "Outlook item " + message.getDescriptorNodeId(), unreadable.getMessage());
+      return;
+    }
+    out.accept(Common.stageRecord(record));
   }
 
   static EmailRecord readMessage(PSTMessage m, String here, String sourcePath, String globalId, List<String> archiveEmails, boolean debug, int depth) throws Exception {

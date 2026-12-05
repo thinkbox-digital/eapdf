@@ -1,5 +1,7 @@
 package eapdf.viewer;
 
+import eapdf.findings.FindingsReport;
+import eapdf.findings.FindingsReport.Row;
 import eapdf.viewer.MailNavigation.Message;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -283,6 +285,16 @@ final class ViewerTools {
         withOutput(session, target, staging -> {
             try (var input = PdfMetadataStreams.open(metadata.getCOSObject(), ViewerXmp.MAX_PACKET)) {
                 Files.copy(input, staging, StandardCopyOption.REPLACE_EXISTING);
+            }
+        });
+    }
+
+    static void saveConversionFindings(ViewerSession session, Path target, List<Row> rows) throws IOException {
+        var history = session.mail.conversionHistory();
+        withOutput(session, target, staging -> {
+            try (var writer = Files.newBufferedWriter(staging)) {
+                writer.write("Conversion Findings\n" + session.name + "\n" + history.description() + "\n\n");
+                for (Row row : rows) FindingsReport.writeRow(writer, row);
             }
         });
     }

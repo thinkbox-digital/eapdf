@@ -351,9 +351,20 @@ static void configureRendererLogging() {
 static void writeEaPdfA3(Path out, EmailRecord r, String fontPath, String iccPath, boolean debug, Path debugDir, int idx) throws Exception {
   PerFileLog.capture(out, () -> {
   ConversionProgress.stage("rendering");
-  buildSingleMessagePdf(out, r, fontPath, iccPath, debug, debugDir, idx, null, out, true);
+  try {
+    buildSingleMessagePdf(out, r, fontPath, iccPath, debug, debugDir, idx, null, out, true);
+  } catch (PdfCreationValidator.CheckFailure failure) {
+    try (var recovery = new MailboxArchive(List.of(), r.embedSourceMessage)) {
+      recovery.retainFailedMessage(r, failure);
+      writeSourceOnly(out, fontPath, iccPath, debug, recovery);
+    }
+    ConversionProgress.completed();
+    return;
+  }
   ConversionProgress.completed();
   Common.recordWarnings(r);
+  PdfConversionFindings.reportPublished(out, 1, PdfConversionFindings.message(r, 1),
+      PdfConversionFindings.sourceFilenames(List.of(r)));
 
   if (debug) Common.dbg(r, "wrote pdf=" + out);
   });
@@ -419,7 +430,10 @@ private static SingleMessageBuildResult buildSingleMessagePdf(Path logicalOut, E
       addDPartStructure(doc, r);
 
       Map<String, PDComplexFileSpecification> embeddedFiles = embedAssociatedFiles(doc, r, debug);
-      PdfAttachmentSupport.rewriteAttachmentLaunchLinks(doc, embeddedFiles);
+      var source = embeddedFiles.values().stream()
+          .filter(file -> "Source".equals(file.getCOSObject().getNameAsString(COSName.getPDFName("AFRelationship"))))
+          .findFirst();
+      PdfAttachmentSupport.rewriteAttachmentLaunchLinks(doc, embeddedFiles, source.map(file -> Map.of(r, file)).orElseGet(Map::of));
       addLogicalStructure(doc, r);
       setPdfA3Metadata(doc, iccPath, r, profileOverride);
       normalizePageContentStreams(doc);
@@ -577,6 +591,16 @@ private static void consumeArchivePart(RenderedPartConsumer consumer, RenderedMe
 }
 
 static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile) throws Exception {
+  writeEaPdfArchive(out, records, fontPath, iccPath, debug, debugDir, archiveProfile, Map.of());
+}
+
+static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPath, String iccPath,
+    boolean debug, Path debugDir, String archiveProfile, Map<String, String> skippedInputs) throws Exception {
+  writeEaPdfArchive(out, records, fontPath, iccPath, debug, debugDir, archiveProfile, skippedInputs, null);
+}
+
+static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPath, String iccPath,
+    boolean debug, Path debugDir, String archiveProfile, Map<String, String> skippedInputs, MailboxArchive mailbox) throws Exception {
   PerFileLog.capture(out, () -> {
   if (records == null || records.size() < 2) throw Common.fail("PDF/mail-1m and PDF/mail-1mi require at least two emails; use a single-message profile for one email.");
   ProcessingLimits.checkCount(records.size());
@@ -586,19 +610,26 @@ static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPa
     Common.finalizeRecordMetadata(record);
     if (!identifiers.add(record.mailGuid)) throw Common.fail("Each email in an archive must have a unique internal Mail_GUID.");
   }
-  PreservationInventory expected = PreservationInventory.capture(records, archiveProfile);
+  PreservationInventory expected = PreservationInventory.capture(records, archiveProfile,
+      mailbox == null ? List.of() : mailbox.retainedFiles());
   // Return from the writer with all PDF graphs out of scope before the saved
   // archive is reopened for the unchanged creation/preservation checks.
   ConversionProgress.stage("preparing_archive");
+  List<PdfConversionFindings.Finding> publishedFindings = new ArrayList<>();
+  Map<String, String> publishedNames = PdfConversionFindings.sourceFilenames(records);
   Common.writeOuterPdfAtomically(out, temporary -> saveArchiveDocument(
-      temporary, out, records, fontPath, iccPath, debug, debugDir, archiveProfile), expected);
+      temporary, out, records, fontPath, iccPath, debug, debugDir, archiveProfile, skippedInputs, mailbox,
+      publishedFindings, publishedNames), expected);
   for (EmailRecord record : records) Common.recordWarnings(record);
+  PdfConversionFindings.reportPublished(out, records.size(), publishedFindings, publishedNames);
   });
 }
 
 
 private static void saveArchiveDocument(Path temporary, Path out, List<EmailRecord> records,
-    String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile) throws Exception {
+    String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile,
+    Map<String, String> skippedInputs, MailboxArchive mailbox, List<PdfConversionFindings.Finding> publishedFindings,
+    Map<String, String> publishedNames) throws Exception {
   List<MessageSegment> segments = new ArrayList<>();
   try (PDDocument archive = new PDDocument(CompactStreamCache::new)) {
     try {
@@ -617,23 +648,44 @@ private static void saveArchiveDocument(Path temporary, Path out, List<EmailReco
         });
       }
       ConversionProgress.stage("assembling");
+      Map<String, Integer> messagePages = new HashMap<>();
+      for (MessageSegment segment : segments) messagePages.put(segment.record.mailGuid, segment.startPage);
+      List<PdfConversionFindings.Finding> mailboxFindings = mailbox == null ? List.of() : mailbox.findings();
+      var findings = PdfConversionFindings.collect(records, messagePages, skippedInputs, mailboxFindings);
+      var filePlans = buildArchiveEmbeddedFilePlans(records);
+      var sourceFiles = new HashMap<String, String>();
+      for (var plan : filePlans) if ("Source".equals(plan.relationship)) {
+        sourceFiles.putIfAbsent(plan.record.mailGuid, plan.filename);
+      }
+      ArchiveFindingsCover cover = findings.isEmpty() ? new ArchiveFindingsCover(0, null)
+          : prependArchiveFindings(archive, records, findings, messagePages, archiveProfile, fontPath, debug, sourceFiles);
+      int frontPages = cover.pages();
+      if (frontPages > 0) {
+        for (MessageSegment segment : segments) {
+          segment.startPage += frontPages;
+          segment.endPage += frontPages;
+          messagePages.put(segment.record.mailGuid, segment.startPage);
+        }
+        findings = PdfConversionFindings.collect(records, messagePages, skippedInputs, mailboxFindings);
+      }
       setDocumentInfo(archive, records.get(0));
       configureArchiveCatalog(archive, archiveProfile);
       applyPageLabels(archive, 0, false);
       ConversionProgress.begin("bookmarks", segments.size(), "emails");
-      PdfOutlines.addArchive(archive, segments, 0);
+      PdfOutlines.addArchive(archive, segments, frontPages);
       ConversionProgress.begin("document_parts", segments.size(), "emails");
-      addArchiveDPartStructure(archive, segments, 0);
+      addArchiveDPartStructure(archive, segments, frontPages);
 
       ConversionProgress.stage("embedding");
-      EmbeddedFileBindings embeddedFiles = embedAssociatedFiles(archive, records, debug);
-      PdfAttachmentSupport.rewriteAttachmentLaunchLinks(archive, embeddedFiles.filesByToken);
+      EmbeddedFileBindings embeddedFiles = embedAssociatedFiles(archive, filePlans);
+      var supplementalAssets = mailbox == null ? List.<PdfMetadataWriter.Asset>of() : mailbox.embed(archive);
+      PdfAttachmentSupport.rewriteAttachmentLaunchLinks(archive, embeddedFiles.filesByToken, embeddedFiles.sourceFiles);
       ConversionProgress.begin("page_information", archive.getNumberOfPages() < 2 || !CONFIG.accessibility.pageLabels.enabled ? 0 : archive.getNumberOfPages(), "pages");
       drawPageContext(archive, fontPath);
       ConversionProgress.begin("tagging", segments.size(), "emails");
-      addArchiveLogicalStructure(archive, segments, 0);
+      addArchiveLogicalStructure(archive, segments, frontPages, cover.semanticTree());
       ConversionProgress.stage("metadata");
-      setPdfA3Metadata(archive, iccPath, records, archiveProfile);
+      setPdfA3Metadata(archive, iccPath, records, archiveProfile, findings, supplementalAssets);
       ConversionProgress.begin("page_streams", archive.getNumberOfPages(), "pages");
       normalizePageContentStreams(archive);
       Files.createDirectories(out.getParent() == null ? Paths.get(".") : out.getParent());
@@ -642,9 +694,67 @@ private static void saveArchiveDocument(Path temporary, Path out, List<EmailReco
       fontUsage.apply(archive);
       // Larger bounded groups improve lossless compression of repeated archive structures.
       PdfFontMetadata.saveWithProgress(archive, temporary, new org.apache.pdfbox.pdfwriter.compress.CompressParameters(2000));
+      publishedFindings.addAll(findings);
+      publishedNames.putAll(sourceFiles);
     } finally {
       PdfDocumentParts.releaseAllocator(archive);
     }
+  }
+}
+
+/** An unrenderable input gets a findings PDF with the available sources allowed by the requested policy. */
+static void writeSourceOnly(Path out, String fontPath, String iccPath, boolean debug, MailboxArchive mailbox) throws Exception {
+  var findings = mailbox.findings();
+  String html = "<!DOCTYPE html><html><head><meta charset='utf-8'/><style>"
+      + "@page { size: letter; margin: 0.7in; } body { font-family: ArchiveFont; font-size: 11pt; }"
+      + MailHtmlRenderer.WARNING_STYLES + PdfConversionFindings.SUMMARY_STYLES
+      + "</style></head><body><h1>Conversion findings</h1><p>No emails could be displayed."
+      + (mailbox.hasRetainedFiles() ? " The available source files are attached for download." : "") + "</p>"
+      + PdfConversionFindings.archiveSummary(List.of(), findings, Map.of(), false) + "</body></html>";
+  PdfSigning.preflight();
+  OutputTransaction.write(out, temporary -> {
+    try (PayloadStore cover = new PayloadStore();
+         PDDocument pdf = PdfCollectionSupport.renderCollectionCover(html, fontPath, debug, cover.createPdf())) {
+      pdf.setVersion(2.0f);
+      pdf.getDocument().setVersion(2.0f);
+      pdf.getDocument().getTrailer().removeItem(COSName.INFO);
+      if (mailbox.hasRetainedFiles()) pdf.getDocumentCatalog().setPageMode(org.apache.pdfbox.pdmodel.PageMode.USE_ATTACHMENTS);
+      mailbox.embed(pdf);
+      setCompressedMetadata(pdf, METADATA.sourceOnlyMetadata(findings));
+      setOutputIntent(pdf, iccPath);
+      normalizePageContentStreams(pdf);
+      PdfFontMetadata.save(pdf, temporary.toFile());
+    }
+    if (EapdfConfig.get().signing.enabled) PdfSigning.signConfigured(temporary);
+  });
+  OutputTransaction.complete(out);
+  PdfConversionFindings.reportPublished(out, 0, findings);
+}
+
+private record ArchiveFindingsCover(int pages, COSDictionary semanticTree) {}
+
+private static ArchiveFindingsCover prependArchiveFindings(PDDocument archive, List<EmailRecord> records,
+    List<PdfConversionFindings.Finding> findings, Map<String, Integer> messagePages, String profile,
+    String fontPath, boolean debug, Map<String, String> sourceFiles) throws Exception {
+  String html = "<!DOCTYPE html><html><head><meta charset='utf-8'/><style>"
+      + "@page { size: letter; margin: 0.7in; } body { font-family: ArchiveFont; font-size: 11pt; }"
+      + MailHtmlRenderer.WARNING_STYLES + PdfConversionFindings.SUMMARY_STYLES
+      + "</style></head><body><h1>Email archive summary</h1><p>EA-PDF 1" + profile + "</p>"
+      + (profile.endsWith("i") ? "<p>This isolated copy omits source messages and native attachment contents.</p>" : "")
+      + PdfConversionFindings.archiveSummary(records, findings, messagePages, false, sourceFiles) + "</body></html>";
+  try (PayloadStore scratch = new PayloadStore();
+       PDDocument cover = PdfCollectionSupport.renderCollectionCover(html, fontPath, debug, scratch.createPdf())) {
+    clearImageInterpolation(cover);
+    PDPage firstMessage = archive.getPage(0);
+    PDFCloneUtility cloner = new PDFCloneUtility(archive) {};
+    for (PDPage page : cover.getPages()) {
+      COSDictionary cloned = (COSDictionary) cloner.cloneForNewDocument(page.getCOSObject());
+      cloned.removeItem(COSName.PARENT);
+      archive.getPages().insertBefore(new PDPage(cloned), firstMessage);
+    }
+    int pages = cover.getNumberOfPages();
+    PdfConversionFindings.linkArchiveSummary(archive, pages);
+    return new ArchiveFindingsCover(pages, SemanticStructure.importedTree(archive, cover, cloner));
   }
 }
 
@@ -680,20 +790,47 @@ private static AppendedPages appendClonedPagesWithLast(PDDocument target, PDDocu
 }
 
 static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir, String collectionProfile) throws Exception {
+  writeEaPdfCollection(out, records, fontPath, iccPath, debug, debugDir, collectionProfile, Map.of());
+}
+
+static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fontPath, String iccPath,
+    boolean debug, Path debugDir, String collectionProfile, Map<String, String> skippedInputs) throws Exception {
+  writeEaPdfCollection(out, records, fontPath, iccPath, debug, debugDir, collectionProfile, skippedInputs, null);
+}
+
+static void writeEaPdfCollection(Path out, List<EmailRecord> inputRecords, String fontPath, String iccPath,
+    boolean debug, Path debugDir, String collectionProfile, Map<String, String> skippedInputs, MailboxArchive mailbox) throws Exception {
   PerFileLog.capture(out, () -> {
-  try (PayloadStore memberStore = new PayloadStore()) {
-  if (records == null || records.isEmpty()) throw new IllegalArgumentException("records must not be empty");
-  ProcessingLimits.checkCount(records.size());
-  PreservationInventory expected = PreservationInventory.capture(records, collectionProfile);
-  List<FolderSection> sections = PdfCollectionSupport.buildFolderSections(records);
+  try (PayloadStore memberStore = new PayloadStore();
+       MailboxArchive ownedSources = mailbox == null ? new MailboxArchive(List.of(), !collectionProfile.endsWith("i")) : null) {
+  MailboxArchive sources = mailbox == null ? ownedSources : mailbox;
+  if (inputRecords == null || inputRecords.isEmpty()) throw new IllegalArgumentException("records must not be empty");
+  ProcessingLimits.checkCount(inputRecords.size());
+  PreservationInventory inventory = PreservationInventory.capture(inputRecords, collectionProfile);
+  List<FolderSection> sections = PdfCollectionSupport.buildFolderSections(inputRecords);
   if (sections.isEmpty()) throw new IllegalArgumentException("collection requires at least one folder section");
   List<CollectionFolder> folders = PdfCollectionSupport.buildCollectionFolders(sections);
   ConversionProgress.stage("rendering");
-  List<CollectionMember> members = PdfCollectionSupport.buildFolderCollectionMembers(sections, folders, fontPath, iccPath, debug, debugDir, collectionProfile, memberStore, archiveRenderWorkers(records));
+  var failures = new LinkedHashMap<EmailRecord, PdfCreationValidator.CheckFailure>();
+  List<CollectionMember> members = PdfCollectionSupport.buildFolderCollectionMembers(sections, folders, fontPath, iccPath,
+      debug, debugDir, collectionProfile, memberStore, archiveRenderWorkers(inputRecords), failures);
   ConversionProgress.stage("assembling");
-  if (members.isEmpty()) throw new IllegalArgumentException("collection requires at least one embedded EA-PDF member");
+  for (var failure : failures.entrySet()) sources.retainFailedMessage(failure.getKey(), failure.getValue());
+  if (members.isEmpty()) {
+    writeSourceOnly(out, fontPath, iccPath, debug, sources);
+    return;
+  }
+  List<EmailRecord> records = failures.isEmpty() ? inputRecords
+      : inputRecords.stream().filter(record -> !failures.containsKey(record)).toList();
+  folders.removeIf(folder -> folder.messageCount == 0);
+  PreservationInventory expected = inventory.forRenderedCollection(failures.keySet(), sources.retainedFiles());
+  var findings = PdfConversionFindings.collect(records, Map.of(), skippedInputs, sources.findings());
+  var memberFiles = new HashMap<String, String>();
+  for (CollectionMember member : members) {
+    for (EmailRecord record : member.records) memberFiles.putIfAbsent(record.mailGuid, member.filename);
+  }
   try (PayloadStore cover = new PayloadStore(); PDDocument archive = PdfCollectionSupport.buildCollectionStartPage(records,
-      collectionProfile, fontPath, debug, cover.createPdf())) {
+      collectionProfile, fontPath, debug, cover.createPdf(), findings, memberFiles)) {
     archive.setVersion(2.0f);
     archive.getDocument().setVersion(2.0f);
     clearImageInterpolation(archive);
@@ -703,8 +840,13 @@ static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fon
     PdfCollectionSupport.addTopLevelCollectionDictionary(archive, folders);
     PdfOutlines.addSingle(archive, PdfCollectionSupport.buildCollectionFrontRecord(records, collectionProfile, members));
     PdfCollectionSupport.addCollectionDPartStructure(archive, records, collectionProfile);
-    setPdfA3Metadata(archive, iccPath, records, collectionProfile);
-    PdfCollectionSupport.embedCollectionFiles(archive, records, members, debug, true);
+    var bindings = PdfCollectionSupport.embedCollectionFiles(archive, records, members, debug, true);
+    var supplementalAssets = sources.embed(archive);
+    PdfAttachmentSupport.rewriteAttachmentLaunchLinks(archive, Map.of(), bindings.filesByMessage());
+    Map<String, String> childKeys = bindings.keysByMessage();
+    var locatedFindings = findings.stream().map(finding -> finding.atCollectionKey(childKeys)).toList();
+    setPdfA3Metadata(archive, iccPath, records, collectionProfile, locatedFindings, supplementalAssets);
+    bindings.embedIndex(archive, members);
     // Embedded streams now own their copied bytes. Release child working PDFs before saving the collection.
     memberStore.close();
     PdfCollectionSupport.addCollectionLogicalStructure(archive);
@@ -722,6 +864,7 @@ static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fon
     }, expected);
   }
   for (EmailRecord record : records) Common.recordWarnings(record);
+  PdfConversionFindings.reportPublished(out, records.size(), findings, memberFiles);
   }
   });
 }
@@ -1057,36 +1200,33 @@ static void setPdfA3Metadata(PDDocument doc, String iccPath, EmailRecord r) thro
 }
 
 static void setPdfA3Metadata(PDDocument doc, String iccPath, EmailRecord r, String profileOverride) throws Exception {
-  PDDocumentCatalog cat = doc.getDocumentCatalog();
-  String xmp = buildXmpMetadata(r, profileOverride);
-  setCompressedMetadata(doc, xmp);
-
-  try (InputStream icc = Files.newInputStream(Paths.get(iccPath))) {
-    PDOutputIntent oi = new PDOutputIntent(doc, icc);
-    oi.setInfo("sRGB IEC61966-2.1");
-    oi.setOutputCondition("sRGB IEC61966-2.1");
-    oi.setOutputConditionIdentifier("sRGB IEC61966-2.1");
-    oi.setRegistryName("http://www.color.org");
-    // Replace the intermediate intent so all final ICC references remain consistent.
-    cat.setOutputIntents(List.of(oi));
-  }
+  setCompressedMetadata(doc, buildXmpMetadata(r, profileOverride));
+  setOutputIntent(doc, iccPath);
 }
 
-
-
 static void setPdfA3Metadata(PDDocument doc, String iccPath, List<EmailRecord> records, String archiveProfile) throws Exception {
-  PDDocumentCatalog cat = doc.getDocumentCatalog();
-  String xmp = buildXmpMetadata(records, archiveProfile);
-  setCompressedMetadata(doc, xmp);
+  setPdfA3Metadata(doc, iccPath, records, archiveProfile, PdfConversionFindings.collect(records, Map.of()));
+}
 
+static void setPdfA3Metadata(PDDocument doc, String iccPath, List<EmailRecord> records, String archiveProfile,
+    List<PdfConversionFindings.Finding> findings) throws Exception {
+  setPdfA3Metadata(doc, iccPath, records, archiveProfile, findings, List.of());
+}
+
+private static void setPdfA3Metadata(PDDocument doc, String iccPath, List<EmailRecord> records, String archiveProfile,
+    List<PdfConversionFindings.Finding> findings, List<PdfMetadataWriter.Asset> supplementalAssets) throws Exception {
+  setCompressedMetadata(doc, METADATA.buildXmpMetadata(records, archiveProfile, findings, supplementalAssets));
+  setOutputIntent(doc, iccPath);
+}
+
+private static void setOutputIntent(PDDocument doc, String iccPath) throws Exception {
   try (InputStream icc = Files.newInputStream(Paths.get(iccPath))) {
-    PDOutputIntent oi = new PDOutputIntent(doc, icc);
-    oi.setInfo("sRGB IEC61966-2.1");
-    oi.setOutputCondition("sRGB IEC61966-2.1");
-    oi.setOutputConditionIdentifier("sRGB IEC61966-2.1");
-    oi.setRegistryName("http://www.color.org");
-    // Replace the intermediate intent so all final ICC references remain consistent.
-    cat.setOutputIntents(List.of(oi));
+    PDOutputIntent intent = new PDOutputIntent(doc, icc);
+    intent.setInfo("sRGB IEC61966-2.1");
+    intent.setOutputCondition("sRGB IEC61966-2.1");
+    intent.setOutputConditionIdentifier("sRGB IEC61966-2.1");
+    intent.setRegistryName("http://www.color.org");
+    doc.getDocumentCatalog().setOutputIntents(List.of(intent));
   }
 }
 
@@ -1409,6 +1549,11 @@ static void addLogicalStructure(PDDocument doc, EmailRecord r) throws IOExceptio
 }
 
 static void addArchiveLogicalStructure(PDDocument doc, List<MessageSegment> segments, int frontMatterPages) throws IOException {
+  addArchiveLogicalStructure(doc, segments, frontMatterPages, null);
+}
+
+private static void addArchiveLogicalStructure(PDDocument doc, List<MessageSegment> segments, int frontMatterPages,
+    COSDictionary frontMatterTree) throws IOException {
   if (doc.getNumberOfPages() == 0 || segments.isEmpty()) return;
   // Page order is final here. Share one index across every message and content
   // set, instead of rescanning the page tree for each structure association.
@@ -1427,7 +1572,7 @@ static void addArchiveLogicalStructure(PDDocument doc, List<MessageSegment> segm
   if (frontMatterPages > 0) {
     COSDictionary front = structElem("Mail_ContentSet", root, pageAt.apply(0));
     addStringUserProperty(front, "Mail_ContentSetType", "FrontMatter");
-    SemanticStructure.attach(doc, tree, front, null, 0, frontMatterPages - 1, pageAt);
+    SemanticStructure.attach(doc, tree, front, frontMatterTree, 0, frontMatterPages - 1, pageAt);
     children.add(PdfDocumentParts.indirect(doc, front));
   }
   for (MessageSegment segment : segments) {
@@ -1580,6 +1725,10 @@ static Map<String, PDComplexFileSpecification> embedAssociatedFiles(PDDocument d
 }
 
 static EmbeddedFileBindings embedAssociatedFiles(PDDocument doc, List<EmailRecord> records, boolean debug) throws Exception {
+  return embedAssociatedFiles(doc, buildArchiveEmbeddedFilePlans(records));
+}
+
+private static EmbeddedFileBindings embedAssociatedFiles(PDDocument doc, List<ArchiveEmbeddedFilePlan> plans) throws Exception {
   PDDocumentCatalog cat = doc.getDocumentCatalog();
   COSDictionary catd = cat.getCOSObject();
   EmbeddedFileBindings bindings = new EmbeddedFileBindings();
@@ -1603,7 +1752,6 @@ static EmbeddedFileBindings embedAssociatedFiles(PDDocument doc, List<EmailRecor
   Set<String> normalizedNames = new HashSet<>();
   for (String name : nameMap.keySet()) normalizedNames.add(Common.filenameCaseKey(name));
 
-  List<ArchiveEmbeddedFilePlan> plans = buildArchiveEmbeddedFilePlans(records);
   ConversionProgress.begin("embedding", plans.size(), "files");
   for (ArchiveEmbeddedFilePlan plan : plans) {
     AssociatedFile af = plan.file;
@@ -1887,7 +2035,7 @@ static List<String> collectionGroupNames(EmailRecord record) {
 
 
 static void embedCollectionFiles(PDDocument doc, List<EmailRecord> records, List<CollectionMember> members, boolean debug, boolean topLevelFolders) throws Exception {
-  PdfCollectionSupport.embedCollectionFiles(doc, records, members, debug, topLevelFolders);
+  PdfCollectionSupport.embedCollectionFiles(doc, records, members, debug, topLevelFolders).embedIndex(doc, members);
 }
 
 static void addEmbeddedPlan(PDDocument doc, COSArray afArray, Map<String, PDComplexFileSpecification> nameMap,

@@ -243,9 +243,9 @@ class RemainingWorkflowTests {
 
   @Test
   void collectionSummaryCountsMessagesOnceAcrossFolderAliases() throws Exception {
-    var first = AttachmentProfilePolicyTests.record("First subject must not appear on cover");
+    var first = AttachmentProfilePolicyTests.record("Message without a finding");
     first.folderMemberships.addAll(List.of("Collection/Inbox", "Collection/Sent"));
-    var second = AttachmentProfilePolicyTests.record("Second subject must not appear on cover");
+    var second = AttachmentProfilePolicyTests.record("Message with a finding");
     second.folderMemberships.add("Collection/Sent");
     second.sourceProblems.add("Missing original data");
     try (var cover = new PayloadStore(); var document = PdfCollectionSupport.buildCollectionStartPage(
@@ -254,10 +254,10 @@ class RemainingWorkflowTests {
       Assertions.assertTrue(text.contains("Messages 2"), text);
       Assertions.assertTrue(text.contains("Folders 2"), text);
       Assertions.assertTrue(text.contains("Attachments 2"), text);
-      Assertions.assertTrue(text.contains("INCOMPLETE SOURCE"), text);
-      Assertions.assertTrue(text.contains("1 message(s) have source-data warnings"), text);
+      Assertions.assertTrue(text.contains("Archive incomplete"), text);
+      Assertions.assertTrue(text.contains("1 archived message has a conversion notice"), text);
       Assertions.assertFalse(text.contains(first.subject));
-      Assertions.assertFalse(text.contains(second.subject));
+      Assertions.assertTrue(text.contains(second.subject), text);
       Assertions.assertEquals(1, document.getNumberOfPages());
     }
   }

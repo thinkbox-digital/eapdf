@@ -5,6 +5,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import eapdf.findings.ConversionWarningText;
+import eapdf.findings.FindingsReport;
+import eapdf.findings.FindingsReport.Location;
+import eapdf.findings.FindingsReport.Row;
+import eapdf.findings.FindingsWindow;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Color;
@@ -36,6 +41,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -128,6 +134,69 @@ public final class ValidatorGui {
     }
   }
 
+  private final JButton conversionButton = new JButton("Conversion Findings");
+  private List<Finding> conversionFindings = List.of();
+
+  private static Row conversionRow(Finding finding) {
+    var fields = finding.details().isBlank() ? new JsonObject() : JsonParser.parseString(finding.details()).getAsJsonObject();
+    String code = finding.code().substring("CONVERSION_".length());
+    String plain = ConversionWarningText.summary(code, finding.message());
+    String page = JavaValidation.text(fields, "page");
+    String label = JavaValidation.text(fields, "label");
+    String filename = "INPUT_SKIPPED".equals(code) ? label : JavaValidation.text(fields, "filename");
+    var location = new Location("", JavaValidation.text(fields, "mail_guid"), JavaValidation.text(fields, "collection_key"),
+        page.matches("[1-9][0-9]{0,8}") ? Integer.parseInt(page) : 0, filename, label);
+    return new Row(location, code, plain, finding.message());
+  }
+
+  private String conversionDescription() {
+    return switch (result.conversionHistory()) {
+      case "RECORDED" -> "The Creator recorded no conversion limitations.";
+      case "INCOMPLETE" -> "The Creator recorded missing input or source information.";
+      case "LIMITATIONS" -> "The Creator recorded conversion limitations.";
+      case "PARTIAL" -> "Part of the conversion history could not be read.";
+      default -> "Conversion history unavailable.";
+    };
+  }
+
+  private void showConversionFindings() {
+    if (result == null || running) return;
+    int total = conversionFindings.size();
+    var displayed = conversionFindings.stream().limit(2000).map(ValidatorGui::conversionRow).toList();
+    String guidance = total > 0 && "LIMITATIONS".equals(result.conversionHistory()) ? "" : conversionDescription();
+    FindingsWindow.show(frame, checkedInput.getFileName().toString(), guidance, total, displayed,
+        this::downloadConversionFindings);
+  }
+
+  private void downloadConversionFindings(JDialog owner) {
+    var chooser = new JFileChooser();
+    chooser.setDialogTitle("Download conversion findings");
+    chooser.setSelectedFile(new java.io.File("conversion-findings.txt"));
+    if (chooser.showSaveDialog(owner) != JFileChooser.APPROVE_OPTION) return;
+    Path file = chooser.getSelectedFile().toPath().toAbsolutePath();
+    if (!file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".txt"))
+      file = file.resolveSibling(file.getFileName() + ".txt");
+    try {
+      if (Files.exists(file) && Files.isSameFile(file, checkedInput))
+        throw new IOException("Choose a different file for the findings report.");
+      if (Files.exists(file) && JOptionPane.showConfirmDialog(owner, "Replace the existing report?",
+          "Download conversion findings", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+      Path temporary = Files.createTempFile(file.getParent(), ".conversion-findings-", ".txt");
+      try {
+        try (var writer = Files.newBufferedWriter(temporary)) {
+          writer.write("Conversion Findings\n" + checkedInput.getFileName() + "\n" + conversionDescription() + "\n\n");
+          for (var entry : conversionFindings) FindingsReport.writeRow(writer, conversionRow(entry));
+        }
+        ValidationSession.replace(temporary, file);
+      } finally {
+        Files.deleteIfExists(temporary);
+      }
+    } catch (IOException error) {
+      JOptionPane.showMessageDialog(owner, "Could not save the conversion findings.\n" + error.getMessage(),
+          "Download conversion findings", JOptionPane.ERROR_MESSAGE);
+    }
+  }
+
   private void showOutcome() {
     String state = result.status();
     status.setText("Result: " + state + "    PDF/A: " + result.pdfaStatus()
@@ -214,7 +283,11 @@ public final class ValidatorGui {
   }
 
   record Result(String status, String pdfaStatus, String profile, String scope,
-                List<Finding> findings, String json) {
+                List<Finding> findings, String json, String conversionHistory) {
+    Result(String status, String pdfaStatus, String profile, String scope, List<Finding> findings, String json) {
+      this(status, pdfaStatus, profile, scope, findings, json, "UNAVAILABLE");
+    }
+
     Result {
       if (!(findings instanceof ReportFindings)) findings = List.copyOf(findings);
     }
@@ -286,6 +359,9 @@ public final class ValidatorGui {
     input.add(file, BorderLayout.CENTER);
     JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
     actions.add(browse); actions.add(validate); actions.add(stop); actions.add(save);
+    conversionButton.setEnabled(false);
+    conversionButton.addActionListener(event -> showConversionFindings());
+    actions.add(conversionButton);
     input.add(actions, BorderLayout.EAST);
     validate.setIcon(new ResultIcon("PASS")); stop.setIcon(new ResultIcon("STOP"));
     save.setIcon(UIManager.getIcon("FileView.floppyDriveIcon"));
@@ -481,6 +557,9 @@ public final class ValidatorGui {
     status.setOpaque(false);
     status.setForeground(UIManager.getColor("Label.foreground"));
     rows.setRowCount(0);
+    conversionFindings = List.of();
+    conversionButton.setText("Conversion Findings");
+    conversionButton.setEnabled(false);
     filterRules();
     detail.setText("");
     save.setEnabled(false);
@@ -513,7 +592,13 @@ public final class ValidatorGui {
           {
             result = checked;
             checkedInput = input;
-            groups = groupFindings(result.findings());
+            List<FindingGroup> allGroups = groupFindings(result.findings());
+            groups = allGroups.stream().filter(group -> !group.code().startsWith("CONVERSION_")).toList();
+            conversionFindings = result.findings() instanceof ReportFindings stored ? stored.conversionFindings()
+                : result.findings().stream().filter(finding -> finding.code().startsWith("CONVERSION_")).toList();
+            int total = conversionFindings.size();
+            if (total > 0) conversionButton.setText("Conversion Findings (" + total + ")");
+            conversionButton.setEnabled(true);
             for (FindingGroup finding : groups) rows.addRow(new Object[]{finding.level(), finding.ruleNumber(), finding.code(), finding.message()});
             filterRules();
             detail.setText(result.scope());

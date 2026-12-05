@@ -12,6 +12,9 @@ import static eapdf.viewer.ViewerUi.toggle;
 import com.dlsc.pdfviewfx.PDFBoxDocument;
 import com.dlsc.pdfviewfx.PDFView;
 import com.sun.javafx.stage.WindowHelper;
+import eapdf.findings.FindingSource;
+import eapdf.findings.FindingsReport.Location;
+import eapdf.findings.FindingsReport.Row;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -182,6 +185,9 @@ public final class ViewerApplication extends Application {
     private final Map<MailNavigation.Message, TreeItem<NavigationRow>> messageRows = new HashMap<>();
     private final java.util.Set<Integer> expandedCollectionFolders = new java.util.HashSet<>();
     private VBox leftPanel;
+    private final Button conversionButton = button("Conversion Findings", "Show conversion findings", this::showConversionFindings);
+    private Stage conversionWindow;
+    private ViewerSession conversionWindowSession;
     private VBox rightPanel;
     private VBox welcome;
     private HBox paneRestorers;
@@ -317,7 +323,7 @@ public final class ViewerApplication extends Application {
         documentLocation.setMinWidth(0);
         documentLocation.getChildren().setAll(fileName, breadcrumbs);
         HBox.setHgrow(documentLocation, Priority.ALWAYS);
-        var global = styled(group(portfolioToggle, searchPane.openButton(), tools, close), "global-actions");
+        var global = styled(group(portfolioToggle, conversionButton, searchPane.openButton(), tools, close), "global-actions");
         var gap = spacer();
         var header = styled(new HBox(12, brand, open, gap, documentLocation, global), "viewer-toolbar");
         header.setAlignment(Pos.CENTER_LEFT);
@@ -964,6 +970,7 @@ public final class ViewerApplication extends Application {
         toggle(fileName, session == null || session.parent == null);
         updateBreadcrumbs(session);
         updateBookmarks(session);
+        updateConversionHistory(session);
         boolean member = session != null && session.parent != null;
         updateFormat(containerFormat, member ? rootOf(session) : null, "Container ");
         updateFormat(documentFormat, session, member ? "Member " : "");
@@ -1081,6 +1088,9 @@ public final class ViewerApplication extends Application {
         tools.setDisable(current == null);
         searchPane.openButton().setDisable(current == null);
         downloadMessage.setDisable(current == null || selectedMessage() == null);
+        conversionButton.setDisable(busy);
+        toggle(conversionButton, current != null && (!current.mail.profile().isBlank()
+                || !current.mail.conversionHistory().status().isBlank()));
         portfolioToggle.setDisable(busy);
         toggle(portfolioToggle, portfolioDocument(current) != null);
     }
@@ -1089,6 +1099,95 @@ public final class ViewerApplication extends Application {
         saveDividers();
         showMessages = !showMessages;
         updatePanels();
+    }
+
+    private void updateConversionHistory(ViewerSession session) {
+        if (conversionWindow != null && conversionWindowSession != session) conversionWindow.close();
+        var history = session == null ? ConversionHistory.UNAVAILABLE : session.mail.conversionHistory();
+        conversionButton.setText(history.findings().isEmpty() ? "Conversion Findings"
+                : "Conversion Findings (" + history.findings().size() + ")");
+        conversionButton.getStyleClass().remove("conversion-findings-button");
+        if (!history.findings().isEmpty()) conversionButton.getStyleClass().add("conversion-findings-button");
+    }
+
+    private void showConversionFindings() {
+        if (current == null || busy) return;
+        var session = current;
+        if (conversionWindow != null) {
+            if (conversionWindowSession == session) {
+                conversionWindow.toFront();
+                return;
+            }
+            conversionWindow.close();
+        }
+        var history = session.mail.conversionHistory();
+        var pdf = session.pdf.document();
+        int documentPages = pdf.getNumberOfPages();
+        var pages = new HashMap<String, Integer>();
+        if (!session.mail.collection()) for (var message : session.mail.messages()) {
+            if (!message.guid().isBlank() && message.firstPage() >= 0 && message.firstPage() < documentPages)
+                pages.putIfAbsent(message.guid(), message.firstPage() + 1);
+        }
+        var rows = history.findings().stream().map(finding -> {
+            int candidate = pages.getOrDefault(finding.guid(), finding.page());
+            int page = candidate > 0 && candidate <= documentPages ? candidate : 0;
+            String filename = "INPUT_SKIPPED".equals(finding.code()) ? finding.label()
+                    : FindingSource.filename(pdf, finding.guid(), finding.collectionKey(), page);
+            var location = new Location("", finding.guid(), finding.collectionKey(), page, filename, finding.label());
+            return new Row(location, finding.code(), finding.summary(), finding.details());
+        }).toList();
+        String status = rows.isEmpty() || !"LIMITATIONS".equals(history.status()) ? history.description() : "";
+        var content = ViewerConversionFindings.content(session.name, status, rows,
+                location -> conversionDestination(session, location), () -> downloadConversionFindings(session, rows));
+        int height = rows.isEmpty() ? 245 : rows.size() == 1 ? 380 : 630;
+        var popup = showWindow("Conversion Findings", content, 880, height);
+        popup.setMinWidth(Math.min(540, popup.getWidth()));
+        popup.setMinHeight(Math.min(320, popup.getHeight()));
+        conversionWindow = popup;
+        conversionWindowSession = session;
+        popup.setOnHidden(event -> {
+            if (conversionWindow == popup) {
+                conversionWindow = null;
+                conversionWindowSession = null;
+            }
+        });
+    }
+
+    private void downloadConversionFindings(ViewerSession session, List<Row> rows) {
+        Path destination = savePath("Download conversion findings", "conversion-findings.txt");
+        if (destination == null) return;
+        if (!destination.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".txt"))
+            destination = destination.resolveSibling(destination.getFileName() + ".txt");
+        try {
+            ViewerTools.saveConversionFindings(session, destination, rows);
+        } catch (IOException failure) {
+            error("Could not save conversion findings", failure);
+        }
+    }
+
+    private ViewerConversionFindings.Destination conversionDestination(ViewerSession session, Location location) {
+        if (current != session || busy) return null;
+        var children = session.mail.collection() && !location.guid().isBlank()
+                ? session.assets.stream().filter(asset -> asset.isCollectionPdf()
+                        && (location.collectionKey().isBlank() ? asset.owners().contains(location.guid())
+                            : asset.nameTreeKeys().contains(location.collectionKey()))).limit(2).toList()
+                : List.<PdfNavigation.Asset>of();
+        String label;
+        Runnable open;
+        if (children.size() == 1) {
+            label = "Open message";
+            open = () -> openAsset(children.getFirst(), null);
+        } else if (location.page() > 0) {
+            label = location.pageLabel();
+            open = () -> goPage(location.page() - 1);
+        } else {
+            return null;
+        }
+        return new ViewerConversionFindings.Destination(label, () -> {
+            if (current != session || busy) return false;
+            open.run();
+            return true;
+        });
     }
 
     private void toggleFiles() {
@@ -1109,7 +1208,8 @@ public final class ViewerApplication extends Application {
         var panels = new ArrayList<Node>();
         var portfolio = "Portfolio".equals(navigationMode.getValue()) ? portfolioDocument(current) : null;
         boolean left = current != null && portfolio == null && showMessages;
-        boolean right = current != null && portfolio == null && (filesVisibilityChosen ? showFiles : shell.getWidth() >= 1200);
+        boolean right = current != null && portfolio == null
+                && (filesVisibilityChosen ? showFiles : shell.getWidth() >= 1200);
         if (portfolio != null) panels.add(portfolioBrowsers.computeIfAbsent(portfolio, owner ->
                 PortfolioView.build(owner, asset -> openPortfolioMember(owner, asset),
                         asset -> saveAsset(owner, asset), () -> {

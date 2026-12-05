@@ -69,7 +69,7 @@ final class MailNavigation {
     private record FileSignature(long size, String md5) {}
 
     private record Metadata(String profile, String pdfaProfile, String archiveDescription,
-                            List<Map<String, String>> messages, List<Map<String, String>> attachments) {}
+                            List<Map<String, String>> messages, List<Map<String, String>> attachments, ConversionHistory history) {}
 
     private record Part(COSBase value, COSDictionary parent, int depth, int owner) {}
 
@@ -90,6 +90,7 @@ final class MailNavigation {
     private final String profile;
     private final String pdfaProfile;
     private final List<String> diagnostics;
+    private final ConversionHistory conversionHistory;
     private final Map<String, MessageHeaders> collectionHeaders;
     private final Map<Integer, Message> bodyOwners;
     private final Map<Integer, Message> pageOwners;
@@ -102,7 +103,7 @@ final class MailNavigation {
                            Set<String> diagnostics, Map<String, MessageHeaders> collectionHeaders,
                            Map<Integer, Message> bodyOwners,
                            Map<Integer, Message> pageOwners, Map<COSDictionary, Set<String>> fileOwners,
-                           Map<FileSignature, Set<String>> attachmentOwners) {
+                           Map<FileSignature, Set<String>> attachmentOwners, ConversionHistory conversionHistory) {
         this.messages = List.copyOf(messages);
         this.catalogMessageCount = catalogMessageCount;
         this.catalogAttachmentCount = catalogAttachmentCount;
@@ -117,6 +118,7 @@ final class MailNavigation {
         this.pageOwners = Map.copyOf(pageOwners);
         this.fileOwners = fileOwners;
         this.attachmentOwners = Map.copyOf(attachmentOwners);
+        this.conversionHistory = conversionHistory;
     }
 
     List<Message> messages() { return messages; }
@@ -129,6 +131,7 @@ final class MailNavigation {
     String pdfaProfile() { return pdfaProfile; }
     List<String> diagnostics() { return diagnostics; }
     MessageHeaders collectionHeaders(String messageId) { return collectionHeaders.get(messageId); }
+    ConversionHistory conversionHistory() { return conversionHistory; }
     Message messageAt(int page) { return bodyOwners.get(page); }
     Message ownerAt(int page) { return pageOwners.get(page); }
     Set<String> fileOwners(COSDictionary fileSpec) { return fileOwners.getOrDefault(fileSpec, Set.of()); }
@@ -240,7 +243,7 @@ final class MailNavigation {
         }
         return new MailNavigation(messages, metadata.messages().size(), catalogAttachmentCount, metadata.archiveDescription(),
                 placements, collection, metadata.profile(), metadata.pdfaProfile(), warnings, collectionHeaders,
-                pageMap(body, byIndex), pageMap(pages, byIndex), fileOwners, attachmentOwners);
+                pageMap(body, byIndex), pageMap(pages, byIndex), fileOwners, attachmentOwners, metadata.history());
     }
 
     static Long parseMetadataCount(String text) {
@@ -451,7 +454,7 @@ final class MailNavigation {
     }
 
     private static Metadata readMetadata(PDMetadata metadata, Set<String> warnings) {
-        var empty = new Metadata("", "", "", List.of(), List.of());
+        var empty = new Metadata("", "", "", List.of(), List.of(), ConversionHistory.UNAVAILABLE);
         if (metadata == null) return empty;
         try (var input = PdfMetadataStreams.open(metadata.getCOSObject(), MAX_METADATA)) {
             var factory = XMLInputFactory.newDefaultFactory();
@@ -494,6 +497,11 @@ final class MailNavigation {
         private final List<Map<String, String>> emails = new ArrayList<>();
         private final List<Map<String, String>> attachments = new ArrayList<>();
         private String archiveDescription = "";
+        private String conversionStatus = "";
+        private final List<ConversionHistory.Finding> conversionFindings = new ArrayList<>();
+        private final List<ConversionHistory.Finding> legacyProblems = new ArrayList<>();
+        private boolean hasFindings, partialConversionHistory;
+
         private boolean unreadableProfile, descriptions, emailContainer, fallbackIncomplete;
 
         void observePdfa(String field, String value) {
@@ -537,7 +545,10 @@ final class MailNavigation {
                 var record = fields(roots, warnings);
                 if (record.containsKey("Mail_GUID") || record.containsKey("Message-ID")) emails.add(record);
             }
-            return new Metadata(profile, pdfaProfile(), archiveDescription, emails, attachments);
+            var findings = hasFindings ? conversionFindings : legacyProblems;
+            boolean partial = partialConversionHistory || "LIMITATIONS".equals(conversionStatus) && findings.isEmpty();
+            var history = new ConversionHistory(partial ? "PARTIAL" : conversionStatus, findings);
+            return new Metadata(profile, pdfaProfile(), archiveDescription, emails, attachments, history);
         }
     }
 
@@ -592,6 +603,18 @@ final class MailNavigation {
             } else if (is(parser, DC, "description") && rows.archiveDescription.isEmpty()) {
                 var field = copyRecord(parser, dom);
                 if (field != null) rows.observeArchiveDescription(descriptionText(field));
+            } else if (is(parser, ConversionHistory.NAMESPACE, "status")) {
+                var field = copyRecord(parser, dom);
+                String status = field == null ? "" : simpleText(field, false);
+                if (status == null || !ConversionHistory.recognized(status.strip()) || !rows.conversionStatus.isEmpty())
+                    rows.partialConversionHistory = true;
+                else rows.conversionStatus = status.strip();
+            } else if (is(parser, ConversionHistory.NAMESPACE, "findings")) {
+                if (rows.hasFindings) rows.partialConversionHistory = true;
+                rows.hasFindings = true;
+                readConversionRows(parser, dom, rows, false);
+            } else if (is(parser, ConversionHistory.NAMESPACE, "problems")) {
+                readConversionRows(parser, dom, rows, true);
             } else if (is(parser, META, "email")) {
                 rows.emailContainer = true;
                 readRecords(parser, dom, rows.emails, MAX_PARTS, warnings);
@@ -614,6 +637,43 @@ final class MailNavigation {
         if (fallback != null && (fallback.hasAttributes() || fallback.hasChildNodes())) {
             if (rows.roots.size() < MAX_PARTS) rows.roots.add(fallback);
             else rows.fallbackIncomplete = true;
+        }
+    }
+
+    private static void readConversionRows(XMLStreamReader parser, Document dom, MetadataRows rows, boolean legacy)
+            throws XMLStreamException {
+        var output = legacy ? rows.legacyProblems : rows.conversionFindings;
+        while (parser.hasNext()) {
+            int event = next(parser);
+            if (event == XMLStreamConstants.END_ELEMENT) return;
+            if (event != XMLStreamConstants.START_ELEMENT) continue;
+            if (!is(parser, RDF, "Seq")) {
+                skipElement(parser);
+                rows.partialConversionHistory = true;
+                continue;
+            }
+            while (parser.hasNext()) {
+                event = next(parser);
+                if (event == XMLStreamConstants.END_ELEMENT) break;
+                if (event != XMLStreamConstants.START_ELEMENT) continue;
+                if (!is(parser, RDF, "li") || output.size() >= MAX_PARTS) {
+                    skipElement(parser);
+                    rows.partialConversionHistory = true;
+                    continue;
+                }
+                var field = copyRecord(parser, dom);
+                String value = field == null ? null : simpleText(field, false);
+                try {
+                    if (value == null || value.length() > 16_384) throw new IllegalArgumentException();
+                    if (legacy) {
+                        String[] parts = value.split(Pattern.quote(" | "), 3);
+                        if (parts.length != 3) throw new IllegalArgumentException();
+                        output.add(new ConversionHistory.Finding("SOURCE_INCOMPLETE", parts[0], parts[1], parts[2], 0, ""));
+                    } else output.add(ConversionHistory.Finding.parse(value));
+                } catch (RuntimeException unreadable) {
+                    rows.partialConversionHistory = true;
+                }
+            }
         }
     }
 

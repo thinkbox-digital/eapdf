@@ -15,6 +15,7 @@ final class ReportFindings extends AbstractList<ValidatorGui.Finding> implements
     private boolean contradictory;
     private record Key(String level, String code, String message) { }
     private final Map<Key, Positions> grouped = new LinkedHashMap<>();
+    private final Positions conversionRows = new Positions();
     private final class Positions extends AbstractList<ValidatorGui.Finding> {
         private int[] rows = new int[16];
         private int length;
@@ -35,10 +36,12 @@ final class ReportFindings extends AbstractList<ValidatorGui.Finding> implements
         if (count == offsets.length) offsets = Arrays.copyOf(offsets, Math.multiplyExact(count, 2));
         byte[] bytes = item.toString().getBytes(StandardCharsets.UTF_8);
         offsets[count] = data.length(); data.seek(offsets[count]); data.writeInt(bytes.length); data.write(bytes);
+        if (finding.code().startsWith("CONVERSION_")) conversionRows.append(count);
         grouped.computeIfAbsent(new Key(finding.level(), finding.code(), finding.message()), ignored -> new Positions()).append(count++);
         contradictory |= "FAIL".equals(finding.level()) || ("WARN".equals(finding.level()) && "VALIDATION_INCOMPLETE".equals(finding.code()));
     }
     boolean contradictsPass() { return contradictory; }
+    List<ValidatorGui.Finding> conversionFindings() { return Collections.unmodifiableList(conversionRows); }
     List<ValidatorGui.FindingGroup> groups() {
         var result = new ArrayList<ValidatorGui.FindingGroup>();
         grouped.forEach((key, positions) -> result.add(new ValidatorGui.FindingGroup(key.level(), key.code(), key.message(), positions)));

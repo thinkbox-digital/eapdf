@@ -100,6 +100,7 @@ class EmailRecord {
   List<String> inReplyTo = new ArrayList<>();
   List<String> references = new ArrayList<>();
   List<String> conversionWarnings = new ArrayList<>();
+  boolean remoteRenderAssetBlocked;
   final String diagnosticIdentity = UUID.randomUUID().toString();
   Map<String, ConversionDiagnostic.Code> diagnosticCodes = new LinkedHashMap<>();
   List<String> sourceProblems = new ArrayList<>();

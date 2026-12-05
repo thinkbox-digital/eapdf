@@ -511,6 +511,7 @@ public final class JavaValidation {
     JsonObject pdfa;
     JsonObject iso32005;
     String profile = "";
+    String conversionHistory = "UNAVAILABLE";
     private final Path spool;
     private java.io.BufferedWriter spoolWriter;
     private final Map<String, Long> counts = new LinkedHashMap<>();
@@ -580,6 +581,7 @@ public final class JavaValidation {
       summary.addProperty("validation_target", "eapdf");
       summary.addProperty("rulebook_sha256", RULEBOOK_SHA256);
       summary.addProperty("pdfa_status", pdfaStatus);
+      summary.addProperty("conversion_history", conversionHistory);
       summary.addProperty("rule_total", RULES.size());
       summary.addProperty("java_port_complete", PORT_COMPLETE);
       counts.forEach((key, value) -> summary.addProperty("N/A".equals(key) ? "na" : key.toLowerCase(java.util.Locale.ROOT), value));
