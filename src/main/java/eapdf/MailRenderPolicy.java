@@ -42,7 +42,7 @@ static final class BlacklistingHttpStreamFactory implements FSStreamFactory {
   @Override
   public FSStream getUrl(String url) {
     String key = remoteAssetKey(url);
-    if (key != null) Common.recordBlockedRemoteAsset(key);
+    if (key != null) PerFileLog.recordBlockedRemoteAsset(key);
     return new NullFsStream();
   }
 }
@@ -71,7 +71,7 @@ static final class RemoteAssetUriResolver implements FSUriResolver {
     String resolved = delegate.resolveURI(baseUri, uri);
     if (isAllowedRenderResource(resolved)) return orientRenderImage(resolved);
     String key = remoteAssetKey(resolved == null ? uri : resolved);
-    if (key != null) Common.recordBlockedRemoteAsset(key);
+    if (key != null) PerFileLog.recordBlockedRemoteAsset(key);
     return null;
   }
 }

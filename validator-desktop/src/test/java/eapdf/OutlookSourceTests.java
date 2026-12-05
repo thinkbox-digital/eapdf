@@ -2,12 +2,17 @@ package eapdf;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Random;
+import java.util.regex.Pattern;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,6 +28,116 @@ class OutlookSourceTests {
   // Required synthetic fixture: missing resources fail instead of silently skipping coverage.
   static byte[] nativeReplyFixture() throws Exception {
     return Files.readAllBytes(Path.of("../src/test/resources/eapdf/outlook-regression/native-reply.msg"));
+  }
+
+  @Test void storageAtTheDepthLimitRetainsItsEvidence() throws Exception {
+    byte[] withHeaders = nestedStorage(128, true);
+    var evidence = OutlookSource.inspect(withHeaders);
+    assertNotNull(evidence);
+    assertEquals("Subject: Nested storage\r\n\r\n", new String(evidence.headers(), StandardCharsets.UTF_8));
+    assertEquals(List.of(), evidence.attachments());
+
+    byte[] withoutHeaders = nestedStorage(128, false);
+    var core = OutlookSource.nativeCore(withoutHeaders);
+    assertNotNull(core);
+    assertEquals("Nested storage", core.text().get("Subject"));
+    assertEquals(List.of(), core.attachments());
+    assertEquals("", OutlookSource.standaloneContent(withoutHeaders).get("storage/".repeat(128)));
+  }
+
+  @Test void storageAboveTheDepthLimitLeavesSourceEvidenceUnavailable() throws Exception {
+    byte[] withHeaders = nestedStorage(129, true);
+    byte[] withoutHeaders = nestedStorage(129, false);
+    assertNull(OutlookSource.inspect(withHeaders));
+    assertNull(OutlookSource.nativeCore(withoutHeaders));
+    assertEquals("MSG storage nesting exceeds the inspection limit",
+        assertThrows(IOException.class, () -> OutlookSource.standaloneContent(withoutHeaders)).getMessage());
+
+    var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+    var document = factory.newDocumentBuilder().newDocument();
+    var email = document.createElementNS(EaPdfChecks.RDF, "rdf:li");
+    document.appendChild(email);
+    nativeField(email, "Mail_GUID", "uuid:source");
+    nativeField(email, "Sent", "2026-01-01T00:00:00Z");
+    var spec = new COSDictionary();
+    var file = new EaPdfChecks.Embedded("source.msg", spec, null, withoutHeaders,
+        "source.msg", "application/vnd.ms-outlook", "", "Source");
+    try (var report = new JavaValidation.Report("MSG storage depth")) {
+      new MetadataChecks(report, List.of(file), List.of(spec), List.of(email), List.of(), List.of(), "s").emails();
+      var findings = report.items.asList().stream().map(item -> item.getAsJsonObject()).toList();
+      assertTrue(findings.stream().anyMatch(item -> "VALIDATION_INCOMPLETE".equals(item.get("code").getAsString())
+          && "MESSAGE_SOURCE_COVERAGE".equals(item.getAsJsonObject("details").get("rule").getAsString())));
+      assertTrue(findings.stream().noneMatch(item -> "FAIL".equals(item.get("level").getAsString())), findings.toString());
+    }
+  }
+
+  private static byte[] nestedStorage(int depth, boolean transportHeaders) throws IOException {
+    try (var storage = new POIFSFileSystem(); var output = new ByteArrayOutputStream()) {
+      DirectoryNode root = storage.getRoot();
+      root.createDocument("__properties_version1.0", new ByteArrayInputStream(new byte[32]));
+      writeMsgText(root, "001A", "IPM.Note");
+      writeMsgText(root, "0037", "Nested storage");
+      if (transportHeaders) writeMsgText(root, "007D", "Subject: Nested storage\r\n\r\n");
+      DirectoryNode parent = root;
+      for (int level = 0; level < depth; level++) parent = (DirectoryNode) parent.createDirectory("storage");
+      storage.writeFilesystem(output);
+      return output.toByteArray();
+    }
+  }
+
+  private static void writeMsgText(DirectoryNode directory, String tag, String value) throws IOException {
+    directory.createDocument("__substg1.0_" + tag + "001F", new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_16LE)));
+  }
+
+  @Test void inlineReferenceIndexAgreesWithTheOriginalRegex() throws IOException {
+    String[][] cases = {
+        {"cid:two words>", "two words"}, {"cid:'a\"b'", "a\"b"}, {"cid:\"a'b\"", "a'b"},
+        {"cid:'first>", "'first"}, {"cid:\"first>", "\"first"}, {"cid:''first>", "'first"},
+        {"cid:<a>}", "<a>"}, {"cid:a\\b}", "a\\b"}, {"cid:a}b\\", "a}b"}, {"cid:name>", "name>"},
+        {"x-cid:name", "name"}, {"cid:nameLong>", "name"}, {"cid:Name>", "name"}, {"CID:name>", "name"},
+        {"cid:café>", "café"}, {"cid:name\u0085", "name"}, {"cid:name\u0085later", "name"},
+        {"cid:name\u2028", "name"}, {"cid:name\u2029", "name"}, {"cid:name\u00a0", "name"},
+        {"cid:name\r\n", "name"}, {"cid:name\u000b!", "name"}, {"cid:", "a"}, {"cid:'", "a"},
+        {"", "name"}, {"cid:", ""}, {"cid:a cid:b>", "b"}
+    };
+    for (String[] pair : cases) assertInlineAgreement(pair[0], pair[1]);
+
+    var random = new Random(0x434944);
+    String[] prefixes = {"cid:", "cid:'", "cid:\"", "CID:", "x-cid:", ""};
+    String[] endings = {"", "'", "\"", " ", "\r\n", ">", "\\", "}", "x", "\u0085", "\u00a0"};
+    for (int trial = 0; trial < 4000; trial++) {
+      String reference = randomCidText(random);
+      var body = new StringBuilder(randomCidText(random));
+      int occurrences = random.nextInt(8);
+      for (int index = 0; index < occurrences; index++) {
+        body.append(prefixes[random.nextInt(prefixes.length)]);
+        body.append(random.nextBoolean() ? reference : randomCidText(random));
+        body.append(endings[random.nextInt(endings.length)]);
+      }
+      assertInlineAgreement(body.toString(), reference);
+    }
+  }
+
+  @Test void inlineReferenceBudgetIsSharedAcrossLookups() throws IOException {
+    var references = new OutlookSource.InlineReferences("cid:a cid:b", 4);
+    assertTrue(references.contains("a"));
+    assertEquals("MSG inline attachment reference scan exceeds the inspection limit",
+        assertThrows(IOException.class, () -> references.contains("b")).getMessage());
+  }
+
+  private static void assertInlineAgreement(String body, String reference) throws IOException {
+    boolean original = !reference.isEmpty() && reference.codePoints().noneMatch(c -> c > 127)
+        && Pattern.compile("cid:['\"]?" + Pattern.quote(reference) + "(?=['\"\\s>\\\\}]|$)").matcher(body).find();
+    assertEquals(original, new OutlookSource.InlineReferences(body, 4096).contains(reference),
+        () -> "Body [" + body + "], reference [" + reference + "]");
+  }
+
+  private static String randomCidText(Random random) {
+    String alphabet = "aAbB09 :'\"<>\\}\t\r\n\f\u000b\u0085\u00a0ü";
+    int length = random.nextInt(10);
+    var text = new StringBuilder(length);
+    for (int index = 0; index < length; index++) text.append(alphabet.charAt(random.nextInt(alphabet.length())));
+    return text.toString();
   }
 
   @Test void originalStoredHeadersAndBodyTypesAreAvailable() throws Exception {
@@ -50,7 +165,7 @@ class OutlookSourceTests {
   }
 
   @ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(strings = {
-      "test_internal.msg", "sample.eml"})
+      "message.msg", "sample.eml"})
   void unsupportedEvidenceDoesNotBecomeAPass(String name) throws Exception {
     assertNull(OutlookSource.inspect(source(name)));
   }
@@ -103,7 +218,7 @@ class OutlookSourceTests {
     assertFalse(core.addresses().containsKey("From"), "An unresolved represented author must not borrow the delegate mailbox");
     assertNull(OutlookSource.inspect(nativeReplyFixture()));
     assertNull(OutlookSource.nativeCore(source("TxtSampleEmail.msg")));
-    assertEquals(1, OutlookSource.nativeCore(source("test_internal.msg")).attachments().size());
+    assertEquals(1, OutlookSource.nativeCore(source("message.msg")).attachments().size());
   }
 
   @ParameterizedTest @CsvSource({"Subject,Wrong,MESSAGE_METADATA_MATCH_SOURCE", "SizeInBytes,1,MESSAGE_METADATA_MATCH_SOURCE",

@@ -35,7 +35,7 @@ public class GmailDownloadToPdf {
       String fontPath = Common.bundledFontPath();
       String iccPath = Common.bundledIccPath();
       String credentialsPath = Common.resolveCredentialsPath((String)opt.get("credentials"));
-      String tokenDir = (String)opt.getOrDefault("token-dir", Paths.get(System.getProperty("user.home"), ".gmail_token_store").toString());
+      String tokenDir = (String)opt.getOrDefault("token-dir", GmailTokenStore.defaultRoot().toString());
 
       if (credentialsPath.isBlank()) throw Common.fail("missing --credentials /path/to/credentials.json");
 
@@ -287,34 +287,44 @@ public class GmailDownloadToPdf {
     return service;
   }
 
+  private static GoogleClientSecrets loadClientSecrets(Path credentialsPath) throws IOException {
+    try (var reader = Files.newBufferedReader(credentialsPath, StandardCharsets.UTF_8)) {
+      return GoogleClientSecrets.load(JSON_FACTORY, reader);
+    }
+  }
+
+  static boolean needsTokenPasswordConfirmation(Path credentialsPath, Path tokenRoot, String user) throws Exception {
+    String client = loadClientSecrets(credentialsPath).getDetails().getClientId();
+    Path store = GmailTokenStore.directory(tokenRoot, client, user);
+    return Files.notExists(GmailTokenStore.tokenFile(store), LinkOption.NOFOLLOW_LINKS);
+  }
+
   static Credential authorize(NetHttpTransport httpTransport, String credentialsPath, String tokenDir, String user,
                               Path archive) throws Exception {
-    try (InputStream in = Files.newInputStream(Paths.get(credentialsPath))) {
-      GoogleClientSecrets clientSecrets = GoogleClientSecrets.load(JSON_FACTORY, new InputStreamReader(in, StandardCharsets.UTF_8));
-      var builder = new GoogleAuthorizationCodeFlow.Builder(httpTransport, JSON_FACTORY, clientSecrets, SCOPES)
-          .setAccessType("offline");
-      String configured = System.getenv(GmailTokenStore.PASSWORD_ENV);
-      if (configured == null || configured.isBlank()) builder.setDataStoreFactory(new MemoryDataStoreFactory());
-      else {
-        String client = clientSecrets.getDetails().getClientId();
-        Path tokenRoot = Path.of(tokenDir);
-        if (archive != null) {
-          Path tokenStore = GmailTokenStore.directory(tokenRoot, client, user);
-          OutputTransaction.protectInput(archive, tokenStore.resolve("tokens.bin"));
-          OutputTransaction.protectInput(archive, tokenStore.resolve("tokens.lock"));
-        }
-        char[] password = configured.toCharArray();
-        try {
-          builder.setCredentialDataStore(GmailTokenStore.open(tokenRoot, client, user, password));
-        } finally { Arrays.fill(password, '\0'); }
+    GoogleClientSecrets clientSecrets = loadClientSecrets(Path.of(credentialsPath));
+    var builder = new GoogleAuthorizationCodeFlow.Builder(httpTransport, JSON_FACTORY, clientSecrets, SCOPES)
+        .setAccessType("offline");
+    String configured = System.getenv(GmailTokenStore.PASSWORD_ENV);
+    if (configured == null || configured.isBlank()) builder.setDataStoreFactory(new MemoryDataStoreFactory());
+    else {
+      String client = clientSecrets.getDetails().getClientId();
+      Path tokenRoot = Path.of(tokenDir);
+      if (archive != null) {
+        Path tokenStore = GmailTokenStore.directory(tokenRoot, client, user);
+        OutputTransaction.protectInput(archive, GmailTokenStore.tokenFile(tokenStore));
+        OutputTransaction.protectInput(archive, tokenStore.resolve("tokens.lock"));
       }
-      var receiver = new GmailOAuthReceiver();
-      return new AuthorizationCodeInstalledApp(builder.build(), receiver) {
-        @Override protected void onAuthorization(AuthorizationCodeRequestUrl url) throws IOException {
-          super.onAuthorization(url.setState(receiver.state));
-        }
-      }.authorize(GmailTokenStore.KEY);
+      char[] password = configured.toCharArray();
+      try {
+        builder.setCredentialDataStore(GmailTokenStore.open(tokenRoot, client, user, password));
+      } finally { Arrays.fill(password, '\0'); }
     }
+    var receiver = new GmailOAuthReceiver();
+    return new AuthorizationCodeInstalledApp(builder.build(), receiver) {
+      @Override protected void onAuthorization(AuthorizationCodeRequestUrl url) throws IOException {
+        super.onAuthorization(url.setState(receiver.state));
+      }
+    }.authorize(GmailTokenStore.KEY);
   }
 
   static List<com.google.api.services.gmail.model.Message> listMessages(Gmail service, String user, List<String> labelIds, String query, int limit) throws IOException {

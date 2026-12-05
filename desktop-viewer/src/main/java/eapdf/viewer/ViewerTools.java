@@ -253,6 +253,16 @@ final class ViewerTools {
         return "\"" + NEWLINES.matcher(value).replaceAll(" ").replace("\"", "\"\"") + "\"";
     }
 
+    static boolean isSourcePath(Path target, ViewerSession source) throws IOException {
+        for (var session = source; session != null; session = session.parent) {
+            if (target.equals(session.path.toAbsolutePath().normalize())
+                    || (Files.exists(target) && Files.exists(session.path) && Files.isSameFile(target, session.path))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void exportXmp(ViewerSession session, Path target) throws IOException {
         var metadata = session.pdf.document().getDocumentCatalog().getMetadata();
         if (metadata == null) throw new IOException("This PDF has no catalog XMP metadata.");

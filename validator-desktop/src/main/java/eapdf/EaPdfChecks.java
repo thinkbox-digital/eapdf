@@ -561,7 +561,7 @@ final class EaPdfChecks {
       }
     }
     boolean supplements = !sourceSpecs.isEmpty() && files.stream().anyMatch(file -> "Supplement".equals(file.relationship()) && assets.stream().anyMatch(asset ->
-        !field(asset, "Filename").isEmpty() && MetadataChecks.integerEquals(field(asset, "SizeInBytes"), file.size())
+        !field(asset, "Filename").isEmpty() && integerEquals(field(asset, "SizeInBytes"), file.size())
             && file.md5().equalsIgnoreCase(field(asset, "Checksum")) && file.mediaType().equals(field(asset, "ContentType"))));
     if (declarations == 0 && !supplements) report.na("SOURCE_FILE_SET", "No related source file set is declared; omitted undeclared companions cannot be inferred.", null);
     else if (!report.seen.contains("SOURCE_FILE_SET")) report.check("SOURCE_FILE_SET", true, "Declared source supplement members are available.", null);
@@ -1065,6 +1065,9 @@ final class EaPdfChecks {
   static boolean nonnegative(String text) {
     if (text == null || !text.strip().matches("[+-]?[0-9]+")) return false;
     return !text.strip().startsWith("-") || text.strip().substring(1).matches("0+");
+  }
+  static boolean integerEquals(String text, long expected) {
+    return nonnegative(text) && new BigInteger(text.strip()).equals(BigInteger.valueOf(expected));
   }
   static boolean date(String text) {
     var date = java.util.regex.Pattern.compile("([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2})(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2})(?:\\.([0-9]+))?)?(Z|[+-][0-9]{2}:[0-9]{2})?)?)?)?").matcher(text);

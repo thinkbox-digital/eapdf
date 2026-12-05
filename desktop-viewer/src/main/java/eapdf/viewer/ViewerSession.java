@@ -76,6 +76,12 @@ final class ViewerSession implements AutoCloseable {
         }
     }
 
+    static ViewerSession rootOf(ViewerSession session) {
+        if (session == null) return null;
+        while (session.parent != null) session = session.parent;
+        return session;
+    }
+
     String breadcrumb() {
         return parent == null ? name : parent.breadcrumb() + " / " + name;
     }

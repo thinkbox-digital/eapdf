@@ -12,7 +12,10 @@
     <span id="header-filename" title=""></span>
     <div class="global-actions"><button id="portfolio-toggle" hidden>Portfolio view</button><button id="portfolio-show" hidden>Show portfolio</button><button id="open-search" class="secondary" aria-controls="search-panel" aria-expanded="false">Search</button><button id="export-csv" class="secondary" disabled title="Export email metadata, folder paths and attachment lists">Export metadata…</button><button id="restart" class="quiet" hidden disabled title="Close cached documents and reopen the original PDF at the beginning">Reopen PDF</button><button id="close" class="quiet icon-button" disabled aria-label="Close viewer" title="Close viewer">Close viewer</button></div>
   </header>
-  <section id="linked-file" hidden><span id="linked-label"></span><button id="open-linked">Open linked PDF</button></section>
+  <section id="linked-file" hidden>
+    <div><div id="linked-label"></div><div id="linked-warning" hidden></div></div>
+    <button id="open-linked" disabled>Open linked PDF</button>
+  </section>
   <section id="search-panel" class="toolbar search-toolbar" role="dialog" aria-label="Search PDFs" hidden><div class="search-panel-heading"><h2>Search</h2><button id="close-search" class="icon-button" type="button" aria-label="Close search" title="Close search">Close search</button></div>
     <form id="search-form" role="search"><select id="search-scope" aria-label="Search scope"><option value="document">This PDF</option><option value="collection">All files</option></select><input id="search" aria-label="Find in this PDF" placeholder="Find in this PDF…" type="search" maxlength="500" disabled><button id="search-submit" disabled>Search</button><span id="search-status" role="status"></span><button id="find-previous" type="button" disabled>Previous match</button><button id="find" type="button" disabled>Next match</button><button id="cancel-search" type="button" hidden>Cancel search</button></form>
     <section id="collection-results" aria-label="Search results" hidden><div id="collection-search-summary" role="status"></div><ul id="collection-matches"></ul></section>

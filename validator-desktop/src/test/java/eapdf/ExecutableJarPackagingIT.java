@@ -32,6 +32,7 @@ class ExecutableJarPackagingIT {
           "jakarta/mail/internet/MimeMessage.class","org/eclipse/angus/mail/util/MailStreamProvider.class",
           "validator/validator_rule_text.json","validator/config/verapdf/ISO-32005.xml",
           "validator/specification/EA-PDF-v1.pdf","validator/specification/README.md",
+          "META-INF/eapdf/third-party/veraPDF-XMP-Core-BSD-3-Clause.txt",
           "META-INF/services/jakarta.mail.util.StreamProvider"))assertTrue(names.contains(required),"Missing runtime entry: "+required);
       var build = new Properties();
       try (var input = jar.getInputStream(jar.getJarEntry("eapdf-validator-build.properties"))) { build.load(input); }

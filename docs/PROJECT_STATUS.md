@@ -30,10 +30,10 @@ collection child. The gate also runs the packaged Creator and Validator GUIs and
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.7.0-beta.5** includes the Full browser reader **1.19.0** and
-Desktop Viewer **0.12.0**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5) ·
-[Release notes](releases/2.7.0-beta.5.md) · [Code layout](ARCHITECTURE.md)
+Main release **2.7.0-beta.6** includes the Full browser reader **1.20.0** and
+Desktop Viewer **0.13.0**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6) ·
+[Release notes](releases/2.7.0-beta.6.md) · [Code layout](ARCHITECTURE.md)
 
 Local verification passed 555 Creator tests, 228 Java Validator tests, and
 28 Python regression tests. The Creator and Validator suites skipped 8 and 96
@@ -55,6 +55,16 @@ The Lite checkout in `../eapdf-lite` retains the EML-only CLI, standalone Java
 validator and Even More Lite reader.
 
 ## This release
+
+- **Code improvement.** Desktop search and XMP actions now have dedicated
+  components. Creator bookmark generation and per-PDF logging have dedicated
+  classes. The validator separates preserved-message matching from metadata
+  checks.
+- **Bug fixes.** The validator bounds Outlook storage traversal and inline
+  reference lookup. The browser reader confirms HTTP and local linked PDFs.
+  Creator supports encrypted Gmail sign-in from its window.
+
+## Previous release, 4 December 2026
 
 - **Bug fixes.** The creator releases staged records earlier and stops stalled
   MBOX workers. Validation reports malformed stream encodings and respects

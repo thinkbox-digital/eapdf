@@ -38,9 +38,17 @@ final class GmailTokenStore extends AbstractDataStore<StoredCredential> {
   private final String scope;
   private final char[] password;
 
+  static Path defaultRoot() {
+    return Path.of(System.getProperty("user.home"), ".gmail_token_store");
+  }
+
   static Path directory(Path root, String client, String account) throws Exception {
     String scope = Common.sha256Hex((client + "\n" + account.strip().toLowerCase(Locale.ROOT)).getBytes(StandardCharsets.UTF_8));
     return root.resolve("encrypted").resolve(scope);
+  }
+
+  static Path tokenFile(Path directory) {
+    return directory.resolve("tokens.bin");
   }
 
   static DataStore<StoredCredential> open(Path root, String client, String account, char[] password) throws Exception {
@@ -73,7 +81,7 @@ final class GmailTokenStore extends AbstractDataStore<StoredCredential> {
 
   private GmailTokenStore(Factory factory, String id, Path directory, String scope, char[] password) {
     super(factory, id);
-    file = directory.resolve("tokens.bin");
+    file = tokenFile(directory);
     lockFile = directory.resolve("tokens.lock");
     this.scope = scope;
     this.password = password.clone();
@@ -109,7 +117,7 @@ final class GmailTokenStore extends AbstractDataStore<StoredCredential> {
               .setExpirationTimeMilliseconds(token.expires());
         } finally { Arrays.fill(clear, (byte) 0); }
       } catch (GeneralSecurityException | com.google.gson.JsonParseException error) {
-        throw new IOException("Cannot unlock the Gmail token store. Check " + PASSWORD_ENV + ".", error);
+        throw new IOException("Cannot unlock the Gmail token store. The password may be wrong. Check " + PASSWORD_ENV + ".", error);
       }
     });
   }

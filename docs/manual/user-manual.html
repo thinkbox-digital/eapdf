@@ -7,7 +7,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <body>
 <section class="chapter" id="start">
 <h1>EA-PDF</h1>
-<p class="edition" data-edition="2026-12-04">User Manual · Creator and validators 2.7.0-beta.5 · documentation revision 4 December 2026</p>
+<p class="edition" data-edition="2026-12-05">User Manual · Creator and validators 2.7.0-beta.6 · documentation revision 5 December 2026</p>
 <p>EA-PDF converts email into PDF files for preservation and access. It supports saved EML and MSG messages, PST and MBOX mailboxes, and Gmail downloads.</p>
 <p>The creator produces readable email pages with structured metadata and retained source messages and attachments where the selected profile allows them. The Validator checks PDF/A and EA-PDF requirements. The viewer lets people browse messages, collections and embedded files.</p>
 <p>Created by <strong>Thinkbox.DIGITAL</strong>.</p>
@@ -52,7 +52,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>A collection's outer pages are its introduction and index. To read the actual emails, open its embedded message PDFs. A basic PDF reader may show only those outer pages. The project viewer supports browsing these children.</p>
 </section>
 <section class="chapter" id="installation"><h1>2. Get the tools ready</h1>
-<p>Open the <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5">release downloads</a>. Install a desktop version of Java 21 or later, then download the apps you need.</p>
+<p>Open the <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6">release downloads</a>. Install a desktop version of Java 21 or later, then download the apps you need.</p>
 <ul><li><strong>Desktop Viewer:</strong> open a PDF and browse its email and attachments.</li><li><strong>Validator:</strong> check a PDF and save a report.</li><li><strong>Creator:</strong> turn email into PDFs in a desktop window.</li></ul>
 <p>The Creator can run with built-in settings. See the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/config/README.md">configuration guide</a> to customize them.</p>
 <p>Double-click a desktop app’s JAR file to open it. A JAR is the app itself. If a ZIP or archive program opens, use <strong>Open with</strong> in your file manager and select Java.</p>
@@ -125,11 +125,11 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <section class="chapter" id="viewer"><h1>6. Viewer: read messages and attachments</h1>
 
 <h2 id="desktop-viewer">Open a PDF in Desktop Viewer</h2>
-<ol><li><a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.5/eapdf-desktop-viewer-full-0.12.0.jar">Download Desktop Viewer 0.12.0</a> and double-click the JAR.</li><li>Choose <strong>Open PDF…</strong> or drag a PDF into the window.</li><li>Select a message or folder to see its pages. Use the Files pane to preview or save an attachment. In a collection, open a member and use <strong>Parent</strong> to return.</li><li>Use <strong>Search</strong> to find text. Open Portfolio view when you want to browse the files in a PDF Portfolio.</li></ol>
+<ol><li><a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.6/eapdf-desktop-viewer-full-0.13.0.jar">Download Desktop Viewer 0.13.0</a> and double-click the JAR.</li><li>Choose <strong>Open PDF…</strong> or drag a PDF into the window.</li><li>Select a message or folder to see its pages. Use the Files pane to preview or save an attachment. In a collection, open a member and use <strong>Parent</strong> to return.</li><li>Use <strong>Search</strong> to find text. Open Portfolio view when you want to browse the files in a PDF Portfolio.</li></ol>
 <p>When <strong>Opening EA-PDF</strong> appears during a slow open, click <strong>Cancel</strong> or press Esc to stop.</p>
 <p>Desktop Viewer requires a desktop version of Java 21 or later. On Linux, the app uses a graphical session with GTK 3. See the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/desktop-viewer/USER_GUIDE.md">Desktop Viewer guide</a> for more controls.</p>
 <h2>Read in your browser</h2>
-<p>The <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5">Full browser reader</a> is an alternative for Chromium and Firefox.</p>
+<p>The <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6">Full browser reader</a> is an alternative for Chromium and Firefox.</p>
 <h2>Install in Chromium or Chrome</h2>
 <p>Use the Chromium viewer ZIP, extract it, and keep the extracted folder in a stable location. The current package requires Chromium 156 or newer.</p>
 <ol><li>Enter <code>chrome://extensions</code> in the browser's address bar.</li><li>Enable <strong>Developer mode</strong>.</li><li>Click <strong>Load unpacked</strong> and select the extracted extension folder containing <code>manifest.json</code>.</li><li>Open the extensions menu and click <strong>EA-PDF viewer beta</strong>. Pin it if you want easy access.</li></ol>
@@ -168,7 +168,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>In <strong>Original XMP</strong> mode, discover and preview metadata packets, download one original packet or export selected packets as a ZIP with a manifest. Decoded XML bytes are preserved. Shared metadata packets remain whole, so current-message scope can include other messages in the same PDF. Unavailable packets and partial exports are identified explicitly.</p>
 <p>Missing metadata stays blank; stored date formats are retained. Embedded tabs are replaced with spaces to avoid spreadsheet import problems. Values that could be interpreted as spreadsheet formulas receive a protective leading apostrophe. The export is metadata, not a full email-body export. It does not recursively inspect arbitrary PDF attachments outside collections. Cancellation or an unreadable child stops the export without a partial CSV.</p>
 <h2>Linked PDFs, privacy and closing</h2>
-<p>For a web PDF link, the extension's context menu can open a viewer tab. The new tab then asks you to click <strong>Open linked PDF</strong>. Optional access to that site may require browser approval. There is no automatic fetch just because a link banner appears. Fetches omit cookies, reject redirects and have byte/time limits.</p>
+<p>For a web PDF link, the extension's context menu can open a viewer tab. The new tab then asks you to click <strong>Open linked PDF</strong>. For unencrypted HTTP and local-network links, the banner explains the risk and asks you to click <strong>Open anyway</strong> before opening. Optional access to that site may require browser approval. There is no automatic fetch just because a link banner appears. Fetches omit cookies, reject redirects and have byte/time limits.</p>
 <p>Opening local files stays on your device. There is no account, telemetry or document upload in the extension. PDF scripts are not executed, and attachments do not open automatically. Click the <strong>Close viewer</strong> icon to stop work and release the current document session.</p>
 <p>The footer shows the declared EA-PDF profile and viewer version. The profile is a declaration read from the PDF, not proof of compliance. Run a validator for that. For printing, editing, signatures or unsupported reader functions, use an appropriate separate PDF application.</p>
 <h2>Conversations and embedded files</h2>
@@ -222,7 +222,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <section class="chapter" id="maintenance"><h1>10. Updates and help</h1>
 <h2>Edition and verification notes</h2>
 <p>This manual was updated on 25 November 2026.</p>
-<p class="note"><strong>Edition and availability.</strong> This guide covers creator and validator 2.7.0-beta.5, Desktop Viewer 0.12.0, and Full browser reader 1.19.0. The Full reader reports an incomplete inventory when it reaches a file inspection limit. macOS Firefox rendering still needs platform verification. Read the release notes for the exact package you use.</p>
+<p class="note"><strong>Edition and availability.</strong> This guide covers creator and validator 2.7.0-beta.6, Desktop Viewer 0.13.0, and Full browser reader 1.20.0. The Full reader reports an incomplete inventory when it reaches a file inspection limit. macOS Firefox rendering still needs platform verification. Read the release notes for the exact package you use.</p>
 <p>The names, addresses, messages and attachments in the screenshots are fictional. The screenshots come from the actual applications on Linux; window borders and file pickers will look different on other systems. Linux and the listed browser versions are the tested environment.</p>
 <h2>Update carefully</h2>
 <p>Keep a copy of your configuration, originals and completed records. Read the new release notes, download the intended files, and test a small known email before a large job. Replacing a JAR does not update a conversion that is already running. Unpacked viewer installations need an explicit reload and a new viewer tab.</p>

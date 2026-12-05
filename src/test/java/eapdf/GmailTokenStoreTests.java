@@ -24,12 +24,30 @@ class GmailTokenStoreTests {
     assertNull(GmailTokenStore.open(directory, "client-second", "owner@example.test", password).get(GmailTokenStore.KEY));
     assertNull(GmailTokenStore.open(directory, "client-first", "other@example.test", password).get(GmailTokenStore.KEY));
     var wrong = GmailTokenStore.open(directory, "client-first", "owner@example.test", "different password".toCharArray());
-    assertThrows(IOException.class, () -> wrong.get(GmailTokenStore.KEY));
+    var failure = assertThrows(IOException.class, () -> wrong.get(GmailTokenStore.KEY));
+    assertTrue(failure.getMessage().contains("The password may be wrong"));
+    assertFalse(failure.getMessage().contains("different password"));
     try (var paths = Files.walk(directory.resolve("encrypted"))) {
       var token = paths.filter(path -> path.getFileName().toString().equals("tokens.bin")).findFirst().orElseThrow();
       assertFalse(new String(Files.readAllBytes(token), StandardCharsets.ISO_8859_1).contains("sample-refresh-token"));
     }
     assertEquals("old credential cache", Files.readString(legacy));
+  }
+
+  @Test void passwordConfirmationDependsOnTheEncryptedFileForTheExactScope() throws Exception {
+    Path credentials = Files.writeString(directory.resolve("client.json"),
+        "{\"installed\":{\"client_id\":\"client-first\"}}");
+    Path root = directory.resolve("tokens");
+    Path scope = GmailTokenStore.directory(root, "client-first", "owner@example.test");
+    Files.createDirectories(scope);
+    Files.createFile(scope.resolve("tokens.lock"));
+    assertTrue(GmailDownloadToPdf.needsTokenPasswordConfirmation(credentials, root, "owner@example.test"));
+    Files.createFile(GmailTokenStore.tokenFile(scope));
+    assertFalse(GmailDownloadToPdf.needsTokenPasswordConfirmation(credentials, root, "OWNER@example.test"));
+    assertTrue(GmailDownloadToPdf.needsTokenPasswordConfirmation(credentials, root, "me"));
+    assertTrue(GmailDownloadToPdf.needsTokenPasswordConfirmation(credentials, directory, "owner@example.test"));
+    Files.writeString(credentials, "{\"web\":{\"client_id\":\"client-second\"}}");
+    assertTrue(GmailDownloadToPdf.needsTokenPasswordConfirmation(credentials, root, "owner@example.test"));
   }
 
   @Test void callbackUsesASeparateEphemeralLoopbackPort() throws Exception {
