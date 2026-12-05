@@ -1,4 +1,5 @@
 package eapdf;
+import eapdf.findings.ConversionWarningText;
 import jakarta.mail.*;
 import jakarta.mail.internet.InternetHeaders;
 import jakarta.mail.internet.MimeMessage;
@@ -545,7 +546,7 @@ class EmlReader {
     BodyChoice out = new BodyChoice();
     extractBodyChoiceInto(p, out, r, debug, "", false, reads);
     if (reads != null && reads.unreadableBody && out.text.isBlank() && out.html.isBlank()) {
-      out.text = "The MIME message body could not be read. The original email retains its contents.";
+      out.text = "The email body could not be read.";
       out.mime = "text/plain";
       out.unsupported = true;
     }
@@ -620,8 +621,8 @@ class EmlReader {
     }
     if (encrypted) {
       String notice = "Encrypted email body could not be rendered (" + mime + "). No decryption was attempted. Retain the original email to access its contents.";
-      out.text = notice;
-      out.html = Common.plainTextToHtml(notice);
+      out.text = ConversionWarningText.summary("RENDERING_REDUCED", notice);
+      out.html = Common.plainTextToHtml(out.text);
       out.unsupported = true;
       out.mime = p.getContentType();
       out.renderWarnings.add(notice);
@@ -685,8 +686,8 @@ class EmlReader {
     }
     if (safeFileName(p).isBlank() && Common.header1(p, "Content-ID").isBlank()) {
       String notice = "Unsupported email body could not be rendered (" + mime + "). Retain the original email to access its contents.";
-      out.text = notice;
-      out.html = Common.plainTextToHtml(notice);
+      out.text = ConversionWarningText.summary("RENDERING_REDUCED", notice);
+      out.html = Common.plainTextToHtml(out.text);
       out.unsupported = true;
       out.mime = p.getContentType();
       out.renderWarnings.add(notice);

@@ -9,34 +9,60 @@ import java.util.Locale;
 
 class MboxReader {
   static List<EmailRecord> readMbox(String path, String globalId, List<String> archiveEmails, boolean debug) throws Exception {
+    return readMbox(path, globalId, archiveEmails, debug, null);
+  }
+
+  static List<EmailRecord> readMbox(String path, String globalId, List<String> archiveEmails, boolean debug,
+                                    MailboxArchive mailbox) throws Exception {
     List<EmailRecord> out = new ArrayList<>();
-    String sourceName = Paths.get(path).getFileName().toString();
-    String stem = Common.safeFileStem(sourceName.replaceFirst("\\.[^.]+$", ""));
-    int[] sequence = {0};
+    String stem = EmailToPDFA.inputStem(path);
     String format = System.getProperty("eapdf.mboxFormat", System.getenv().getOrDefault("EAPDF_MBOX_FORMAT", "auto"));
+    MboxParser.UnreadableEntryConsumer unreadable = mailbox == null ? null : (ordinal, raw, reason) ->
+        mailbox.unreadableEntry(path, "Message " + ordinal, reason, messageBase(stem, ordinal) + ".bin", raw);
     try (var input = Files.newInputStream(Paths.get(path))) {
-      MboxParser.ReadResult inventory = MboxParser.read(input, format, messageBytes -> {
-      int seq = ++sequence[0];
-      String sourceFilename = stem + "_" + String.format("%06d", seq) + ".eml";
-      EmailRecord r = EmlReader.readRfc822Bytes(messageBytes, path + "#" + seq, sourceFilename, globalId, archiveEmails, debug);
-      r.sourceType = "mbox";
-      for (AssociatedFile file : r.associatedFiles) {
-        if ("Source".equals(file.afRelationship)) file.description = Common.sourceDescription(r);
+      try {
+        MboxParser.ReadResult inventory = MboxParser.readEntries(input, format, (entry, raw, messageBytes) -> {
+          int seq = entry.ordinal();
+          String base = messageBase(stem, seq);
+          EmailRecord record;
+          try {
+            int prefix = UnicodeBom.utf8PrefixLength(messageBytes);
+            if (mailbox != null && !MboxParser.startsWithHeader(messageBytes, prefix)) {
+              throw new jakarta.mail.MessagingException("No recognizable first message header");
+            }
+            record = EmlReader.readRfc822Bytes(messageBytes, path + "#" + seq, base + ".eml", globalId, archiveEmails, debug);
+          } catch (jakarta.mail.MessagingException invalidMessage) {
+            if (unreadable == null) throw invalidMessage;
+            unreadable.accept(seq, raw, invalidMessage.getMessage());
+            return;
+          }
+          record.sourceType = "mbox";
+          for (AssociatedFile file : record.associatedFiles) {
+            if ("Source".equals(file.afRelationship)) file.description = Common.sourceDescription(record);
+          }
+          if (Common.nz(record.folderPath).isBlank()) {
+            boolean utf8 = Boolean.parseBoolean(EmlReader.mimeSession(messageBytes).getProperty("mail.mime.allowutf8"));
+            int prefix = UnicodeBom.utf8PrefixLength(messageBytes);
+            String message = new String(messageBytes, prefix, EmlReader.headerEnd(messageBytes) - prefix,
+                utf8 ? StandardCharsets.UTF_8 : StandardCharsets.ISO_8859_1);
+            record.folderPath = Common.decodeMimeWord(headerValue(message, 0, message.length(), "X-Gmail-Labels"));
+          }
+          if (Common.nz(record.folderPath).isBlank()) record.folderPath = stem;
+          out.add(Common.stageRecord(record));
+        }, unreadable);
+        if (inventory.entries().size() == out.size() && (mailbox == null || !mailbox.hasProblems(path))) {
+          MboxReadInventory.attach(inventory, out);
+        }
+      } catch (MboxParser.FramingException malformed) {
+        if (mailbox == null) throw malformed;
+        mailbox.unreadable(path, "", malformed.getMessage());
       }
-      if (Common.nz(r.folderPath).isBlank()) {
-        boolean utf8 = Boolean.parseBoolean(EmlReader.mimeSession(messageBytes).getProperty("mail.mime.allowutf8"));
-        int start = UnicodeBom.utf8PrefixLength(messageBytes);
-        String message = new String(messageBytes, start, EmlReader.headerEnd(messageBytes) - start,
-            utf8 ? StandardCharsets.UTF_8 : StandardCharsets.ISO_8859_1);
-        String labels = Common.decodeMimeWord(headerValue(message, 0, message.length(), "X-Gmail-Labels"));
-        if (!Common.nz(labels).isBlank()) r.folderPath = labels;
-      }
-      if (Common.nz(r.folderPath).isBlank()) r.folderPath = stem;
-      out.add(Common.stageRecord(r));
-      });
-      MboxReadInventory.attach(inventory, out);
     }
     return out;
+  }
+
+  private static String messageBase(String stem, int ordinal) {
+    return stem + "_" + String.format("%06d", ordinal);
   }
 
   static int lineEnd(String text, int start) {

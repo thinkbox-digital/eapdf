@@ -12,14 +12,21 @@ import static eapdf.viewer.ViewerUi.toggle;
 import com.dlsc.pdfviewfx.PDFBoxDocument;
 import com.dlsc.pdfviewfx.PDFView;
 import com.sun.javafx.stage.WindowHelper;
+import eapdf.findings.FindingSource;
+import eapdf.findings.FindingsReport.Location;
+import eapdf.findings.FindingsReport.Row;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,6 +35,7 @@ import java.util.Properties;
 import java.util.StringJoiner;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -82,6 +90,7 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination;
@@ -94,6 +103,7 @@ public final class ViewerApplication extends Application {
     private static final double DEFAULT_SIDEBAR_FRACTION = .27;
     static final int MAX_CHILD_DEPTH = 8;
     private static final String STYLE = ViewerApplication.class.getResource("viewer.css").toExternalForm();
+    private static final Pattern ISO_DATE_PREFIX = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
     private Stage stage;
     private ViewerSession current;
@@ -175,6 +185,9 @@ public final class ViewerApplication extends Application {
     private final Map<MailNavigation.Message, TreeItem<NavigationRow>> messageRows = new HashMap<>();
     private final java.util.Set<Integer> expandedCollectionFolders = new java.util.HashSet<>();
     private VBox leftPanel;
+    private final Button conversionButton = button("Conversion Findings", "Show conversion findings", this::showConversionFindings);
+    private Stage conversionWindow;
+    private ViewerSession conversionWindowSession;
     private VBox rightPanel;
     private VBox welcome;
     private HBox paneRestorers;
@@ -310,7 +323,7 @@ public final class ViewerApplication extends Application {
         documentLocation.setMinWidth(0);
         documentLocation.getChildren().setAll(fileName, breadcrumbs);
         HBox.setHgrow(documentLocation, Priority.ALWAYS);
-        var global = styled(group(portfolioToggle, searchPane.openButton(), tools, close), "global-actions");
+        var global = styled(group(portfolioToggle, conversionButton, searchPane.openButton(), tools, close), "global-actions");
         var gap = spacer();
         var header = styled(new HBox(12, brand, open, gap, documentLocation, global), "viewer-toolbar");
         header.setAlignment(Pos.CENTER_LEFT);
@@ -424,14 +437,12 @@ public final class ViewerApplication extends Application {
                     label.maxWidthProperty().bind(messageContentWidth);
                 }
                 Node content = label;
-                if (!empty && row.message() != null) {
-                    var sent = row.message().sent().strip();
-                    if (sent.matches("\\d{4}-\\d{2}-\\d{2}.*")) sent = sent.substring(0, 10);
-                    var from = styled(new Label(row.message().from()), "message-detail");
+                if (!empty && (!row.sender().isBlank() || !row.sent().isBlank())) {
+                    var from = styled(new Label(row.sender()), "message-detail");
                     from.setMinWidth(0);
                     from.setMaxWidth(Double.MAX_VALUE);
                     HBox.setHgrow(from, Priority.ALWAYS);
-                    var date = styled(new Label(sent), "message-detail");
+                    var date = styled(new Label(displaySentDate(row.sent())), "message-detail");
                     date.setMinWidth(Region.USE_PREF_SIZE);
                     var detail = new HBox(6, from, date);
                     detail.maxWidthProperty().bind(messageContentWidth);
@@ -469,6 +480,17 @@ public final class ViewerApplication extends Application {
         filter.setPromptText("Filter subject, sender or date");
         filter.setAccessibleText("Filter messages");
         filter.textProperty().addListener((obs, before, value) -> populateTree());
+        var clearFilter = styled(button("", "Clear message filter", () -> {
+            filter.clear();
+            filter.requestFocus();
+        }), "quiet", "filter-clear");
+        iconButton(clearFilter, "close");
+        clearFilter.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        clearFilter.visibleProperty().bind(filter.textProperty().isNotEmpty());
+        clearFilter.managedProperty().bind(clearFilter.visibleProperty());
+        var filterInput = new StackPane(filter, clearFilter);
+        StackPane.setAlignment(clearFilter, Pos.CENTER_RIGHT);
+        StackPane.setMargin(clearFilter, new javafx.geometry.Insets(0, 6, 0, 0));
         navigationMode.addListener((obs, before, value) -> {
             if (!syncing && value != null) {
                 updateReader();
@@ -483,7 +505,7 @@ public final class ViewerApplication extends Application {
         fileCount.getStyleClass().add("badge");
         leftPanel = styled(new VBox(10, sidebarHeader(styled(new Label("Messages"), "sidebar-title"),
                 messageCount, "‹", "Hide messages pane", this::toggleMessages),
-                filter, conversationsToggle, inferThreads, outlines, tree), "viewer-sidebar", "viewer-left");
+                filterInput, conversationsToggle, inferThreads, outlines, tree), "viewer-sidebar", "viewer-left");
 
         files.setCellFactory(ignored -> new ListCell<>() {
             {
@@ -948,6 +970,7 @@ public final class ViewerApplication extends Application {
         toggle(fileName, session == null || session.parent == null);
         updateBreadcrumbs(session);
         updateBookmarks(session);
+        updateConversionHistory(session);
         boolean member = session != null && session.parent != null;
         updateFormat(containerFormat, member ? rootOf(session) : null, "Container ");
         updateFormat(documentFormat, session, member ? "Member " : "");
@@ -1065,6 +1088,9 @@ public final class ViewerApplication extends Application {
         tools.setDisable(current == null);
         searchPane.openButton().setDisable(current == null);
         downloadMessage.setDisable(current == null || selectedMessage() == null);
+        conversionButton.setDisable(busy);
+        toggle(conversionButton, current != null && (!current.mail.profile().isBlank()
+                || !current.mail.conversionHistory().status().isBlank()));
         portfolioToggle.setDisable(busy);
         toggle(portfolioToggle, portfolioDocument(current) != null);
     }
@@ -1073,6 +1099,95 @@ public final class ViewerApplication extends Application {
         saveDividers();
         showMessages = !showMessages;
         updatePanels();
+    }
+
+    private void updateConversionHistory(ViewerSession session) {
+        if (conversionWindow != null && conversionWindowSession != session) conversionWindow.close();
+        var history = session == null ? ConversionHistory.UNAVAILABLE : session.mail.conversionHistory();
+        conversionButton.setText(history.findings().isEmpty() ? "Conversion Findings"
+                : "Conversion Findings (" + history.findings().size() + ")");
+        conversionButton.getStyleClass().remove("conversion-findings-button");
+        if (!history.findings().isEmpty()) conversionButton.getStyleClass().add("conversion-findings-button");
+    }
+
+    private void showConversionFindings() {
+        if (current == null || busy) return;
+        var session = current;
+        if (conversionWindow != null) {
+            if (conversionWindowSession == session) {
+                conversionWindow.toFront();
+                return;
+            }
+            conversionWindow.close();
+        }
+        var history = session.mail.conversionHistory();
+        var pdf = session.pdf.document();
+        int documentPages = pdf.getNumberOfPages();
+        var pages = new HashMap<String, Integer>();
+        if (!session.mail.collection()) for (var message : session.mail.messages()) {
+            if (!message.guid().isBlank() && message.firstPage() >= 0 && message.firstPage() < documentPages)
+                pages.putIfAbsent(message.guid(), message.firstPage() + 1);
+        }
+        var rows = history.findings().stream().map(finding -> {
+            int candidate = pages.getOrDefault(finding.guid(), finding.page());
+            int page = candidate > 0 && candidate <= documentPages ? candidate : 0;
+            String filename = "INPUT_SKIPPED".equals(finding.code()) ? finding.label()
+                    : FindingSource.filename(pdf, finding.guid(), finding.collectionKey(), page);
+            var location = new Location("", finding.guid(), finding.collectionKey(), page, filename, finding.label());
+            return new Row(location, finding.code(), finding.summary(), finding.details());
+        }).toList();
+        String status = rows.isEmpty() || !"LIMITATIONS".equals(history.status()) ? history.description() : "";
+        var content = ViewerConversionFindings.content(session.name, status, rows,
+                location -> conversionDestination(session, location), () -> downloadConversionFindings(session, rows));
+        int height = rows.isEmpty() ? 245 : rows.size() == 1 ? 380 : 630;
+        var popup = showWindow("Conversion Findings", content, 880, height);
+        popup.setMinWidth(Math.min(540, popup.getWidth()));
+        popup.setMinHeight(Math.min(320, popup.getHeight()));
+        conversionWindow = popup;
+        conversionWindowSession = session;
+        popup.setOnHidden(event -> {
+            if (conversionWindow == popup) {
+                conversionWindow = null;
+                conversionWindowSession = null;
+            }
+        });
+    }
+
+    private void downloadConversionFindings(ViewerSession session, List<Row> rows) {
+        Path destination = savePath("Download conversion findings", "conversion-findings.txt");
+        if (destination == null) return;
+        if (!destination.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".txt"))
+            destination = destination.resolveSibling(destination.getFileName() + ".txt");
+        try {
+            ViewerTools.saveConversionFindings(session, destination, rows);
+        } catch (IOException failure) {
+            error("Could not save conversion findings", failure);
+        }
+    }
+
+    private ViewerConversionFindings.Destination conversionDestination(ViewerSession session, Location location) {
+        if (current != session || busy) return null;
+        var children = session.mail.collection() && !location.guid().isBlank()
+                ? session.assets.stream().filter(asset -> asset.isCollectionPdf()
+                        && (location.collectionKey().isBlank() ? asset.owners().contains(location.guid())
+                            : asset.nameTreeKeys().contains(location.collectionKey()))).limit(2).toList()
+                : List.<PdfNavigation.Asset>of();
+        String label;
+        Runnable open;
+        if (children.size() == 1) {
+            label = "Open message";
+            open = () -> openAsset(children.getFirst(), null);
+        } else if (location.page() > 0) {
+            label = location.pageLabel();
+            open = () -> goPage(location.page() - 1);
+        } else {
+            return null;
+        }
+        return new ViewerConversionFindings.Destination(label, () -> {
+            if (current != session || busy) return false;
+            open.run();
+            return true;
+        });
     }
 
     private void toggleFiles() {
@@ -1093,7 +1208,8 @@ public final class ViewerApplication extends Application {
         var panels = new ArrayList<Node>();
         var portfolio = "Portfolio".equals(navigationMode.getValue()) ? portfolioDocument(current) : null;
         boolean left = current != null && portfolio == null && showMessages;
-        boolean right = current != null && portfolio == null && (filesVisibilityChosen ? showFiles : shell.getWidth() >= 1200);
+        boolean right = current != null && portfolio == null
+                && (filesVisibilityChosen ? showFiles : shell.getWidth() >= 1200);
         if (portfolio != null) panels.add(portfolioBrowsers.computeIfAbsent(portfolio, owner ->
                 PortfolioView.build(owner, asset -> openPortfolioMember(owner, asset),
                         asset -> saveAsset(owner, asset), () -> {
@@ -1210,7 +1326,7 @@ public final class ViewerApplication extends Application {
                         if (filter.getText().isBlank()) addCollection(browse, true);
                         else addFilteredArchiveMessages(browse);
                     }
-                    else for (var entry : navigationDocument.mail.messages()) addMessage(browse, entry);
+                    else for (var entry : navigationDocument.messagesByDate) addMessage(browse, entry);
                 }
             }
             messageCount.setText(java.text.NumberFormat.getIntegerInstance().format(
@@ -1254,9 +1370,13 @@ public final class ViewerApplication extends Application {
 
     private void addCollection(TreeItem<NavigationRow> root, boolean emailOnly) {
         var navigation = navigationDocument;
+        var collator = Collator.getInstance();
+        collator.setStrength(Collator.PRIMARY);
+        var orderedFolders = navigation.mail.folders().stream()
+                .sorted(Comparator.comparing(MailNavigation.Folder::name, collator)).toList();
         var folders = new HashMap<Integer, TreeItem<NavigationRow>>();
         folders.put(0, root);
-        for (var folder : navigation.mail.folders()) {
+        for (var folder : orderedFolders) {
             if (folder.id() != 0) {
                 var node = new TreeItem<>(new NavigationRow(folder.name(), "", null, null, -1, folder.id()));
                 node.setExpanded(expandedCollectionFolders.contains(folder.id()));
@@ -1267,18 +1387,18 @@ public final class ViewerApplication extends Application {
                 folders.put(folder.id(), node);
             }
         }
-        for (var folder : navigation.mail.folders()) {
+        for (var folder : orderedFolders) {
             var node = folders.get(folder.id());
             if (node == null || node == root) continue;
             var target = folder.parentId() == null ? root : folders.getOrDefault(folder.parentId(), root);
             if (target != node) target.getChildren().add(node);
         }
-        for (var asset : navigation.assets) {
-            if (emailOnly && !asset.isCollectionPdf()) continue;
+        for (var asset : emailOnly ? navigation.collectionPdfsByDate : navigation.assets) {
             if (!emailOnly && asset.nameTreeKeys().isEmpty()) continue;
             if (!matches(asset.name(), filter.getText())) continue;
             var placements = asset.nameTreeKeys().stream().map(navigation.mail::folderId).distinct().toList();
-            var row = new NavigationRow(asset.name(), asset.category(), null, asset, -1, null);
+            var headers = emailOnly ? navigation.collectionHeaders(asset) : MailNavigation.MessageHeaders.EMPTY;
+            var row = new NavigationRow(asset.name(), asset.category(), asset, headers.from(), headers.sent());
             if (placements.isEmpty()) root.getChildren().add(new TreeItem<>(row));
             for (var id : placements) {
                 var target = id == null ? root : folders.getOrDefault(id, root);
@@ -1291,18 +1411,19 @@ public final class ViewerApplication extends Application {
         addMessage(parent, entry, List.of());
     }
 
-    private void addMessage(TreeItem<NavigationRow> parent, MailNavigation.Message entry, List<String> route) {
-        if (!matches(entry.title() + " " + entry.from() + " " + entry.sent(), filter.getText())) return;
+    private boolean addMessage(TreeItem<NavigationRow> parent, MailNavigation.Message entry, List<String> route) {
+        if (!matches(messageFilterText(entry.title(), entry.from(), entry.sent()), filter.getText())) return false;
         var node = new TreeItem<>(new NavigationRow(entry.title(), (entry.from() + "   " + entry.sent()).strip(),
                 entry, null, entry.firstPage(), null, route));
         node.setExpanded(true);
         parent.getChildren().add(node);
         if (route.isEmpty()) messageRows.put(entry, node);
+        return true;
     }
 
     private void addConversations(TreeItem<NavigationRow> root) {
         if (navigationDocument.mail.collection() && !ensureScannedMessages(root)) return;
-        var routes = new java.util.IdentityHashMap<MailNavigation.Message, List<String>>();
+        var routes = new IdentityHashMap<MailNavigation.Message, List<String>>();
         if (navigationDocument.mail.collection()) {
             for (var located : scannedMessages) routes.put(located.message(), located.route());
         }
@@ -1325,11 +1446,33 @@ public final class ViewerApplication extends Application {
     }
 
     private void addFilteredArchiveMessages(TreeItem<NavigationRow> root) {
-        if (!ensureScannedMessages(root)) {
-            addCollection(root, true);
-            return;
+        var results = new TreeItem<NavigationRow>();
+        var listed = Collections.newSetFromMap(new IdentityHashMap<PdfNavigation.Asset, Boolean>());
+        if (ensureScannedMessages(root)) {
+            for (var located : scannedMessages) {
+                var route = located.route();
+                if (addMessage(results, located.message(), route) && route.size() == 1) {
+                    var asset = ViewerSearch.resolve(navigationDocument.assets, route.getFirst());
+                    if (asset != null) listed.add(asset);
+                }
+            }
         }
-        for (var located : scannedMessages) addMessage(root, located.message(), located.route());
+        // Match every listed member, including those outside the bounded child scan.
+        String query = filter.getText();
+        for (var member : navigationDocument.pdf.collectionMembers()) {
+            var asset = member.asset();
+            if (!asset.isCollectionPdf() || !listed.add(asset)) continue;
+            String subject = member.itemText(COSName.SUBJECT);
+            var headers = navigationDocument.collectionHeaders(asset);
+            if (matches(messageFilterText(asset.name() + " " + subject, headers.from(), headers.sent()), query)) {
+                String title = subject.isBlank() ? asset.name() : subject;
+                results.getChildren().add(new TreeItem<>(new NavigationRow(title, asset.name(), asset,
+                        headers.from(), headers.sent())));
+            }
+        }
+        var ordered = ViewerTools.chronological(results.getChildren(), item -> item.getValue().sent());
+        results.getChildren().clear();
+        root.getChildren().addAll(ordered);
     }
 
     private boolean ensureScannedMessages(TreeItem<NavigationRow> root) {
@@ -1786,7 +1929,7 @@ public final class ViewerApplication extends Application {
         var placements = current.parentAsset.nameTreeKeys().stream().map(parent.mail::folderId).distinct().toList();
         if (placements.size() != 1 || placements.getFirst() == null) return;
         int folder = placements.getFirst();
-        var siblings = parent.assets.stream().filter(PdfNavigation.Asset::isCollectionPdf).filter(asset -> {
+        var siblings = parent.collectionPdfsByDate.stream().filter(asset -> {
             var ids = asset.nameTreeKeys().stream().map(parent.mail::folderId).distinct().toList();
             return ids.size() == 1 && java.util.Objects.equals(ids.getFirst(), folder);
         }).toList();
@@ -2102,6 +2245,15 @@ public final class ViewerApplication extends Application {
         return actual.getLocalizedMessage() == null ? actual.getClass().getSimpleName() : actual.getLocalizedMessage();
     }
 
+    private static String displaySentDate(String sent) {
+        String value = sent.strip();
+        return ISO_DATE_PREFIX.matcher(value).lookingAt() ? value.substring(0, 10) : value;
+    }
+
+    private static String messageFilterText(String title, String sender, String sent) {
+        return title + " " + sender + " " + sent + " " + displaySentDate(sent);
+    }
+
     private static boolean matches(String value, String query) {
         if (query == null || query.isBlank()) return true;
         String haystack = " " + value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ") + " ";
@@ -2132,7 +2284,19 @@ public final class ViewerApplication extends Application {
     }
 
     private record NavigationRow(String title, String detail, MailNavigation.Message message,
-                                 PdfNavigation.Asset asset, int page, Integer folder, List<String> route, boolean overview) {
+                                 PdfNavigation.Asset asset, int page, Integer folder, List<String> route, boolean overview,
+                                 String sender, String sent) {
+        NavigationRow(String title, String detail, MailNavigation.Message message,
+                      PdfNavigation.Asset asset, int page, Integer folder, List<String> route, boolean overview) {
+            this(title, detail, message, asset, page, folder, route, overview,
+                    message == null ? "" : message.from(), message == null ? "" : message.sent());
+        }
+
+        NavigationRow(String title, String detail, PdfNavigation.Asset asset, String sender, String sent) {
+            this(title, String.join("   ", detail, sender, sent).strip(), null, asset, -1, null, List.of(), false,
+                    sender, sent);
+        }
+
         NavigationRow(String title, String detail, MailNavigation.Message message,
                       PdfNavigation.Asset asset, int page, Integer folder) {
             this(title, detail, message, asset, page, folder, List.of(), false);

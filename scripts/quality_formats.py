@@ -48,6 +48,12 @@ def mime_body(mail):
     return normalized(' '.join(part.get_content() for part in mail.walk()
         if part.get_content_type() == 'text/plain' and not part.get_filename()))
 
+def is_native_attachment(document, annotation):
+    if annotation.type[0] != fitz.PDF_ANNOT_FILE_ATTACHMENT:
+        return False
+    return document.xref_get_key(annotation.xref, 'FS/AFRelationship') != ('name', '/Source')
+
+
 def check_attachment_payloads(actual, expected):
     require(Counter(name for name, _ in actual) == Counter(a['filename'] for a in expected), 'Native attachment names/count changed')
     remaining = list(actual)
@@ -147,7 +153,7 @@ def check_pdf(path, case):
                 require(guid in guids and guids[guid] == identifier, 'Page message identity/ownership changed')
                 pages.setdefault(identifier, []).append(number)
             for annotation in page.annots() or ():
-                if annotation.type[0] == fitz.PDF_ANNOT_FILE_ATTACHMENT:
+                if is_native_attachment(doc, annotation):
                     require(identifier in expected, 'Attachment has no message owner')
                     attachments.setdefault(identifier, []).append((annotation.file_info['filename'], annotation.get_file()))
             for block in page.get_text('dict')['blocks']:
@@ -184,6 +190,9 @@ def check_pdf(path, case):
         if case.get('format', 'eml') in ('eml', 'msg'):
             require(sum(digest(data) == case['sha256'] for _, data in embedded) == 1, 'Exact original source missing or duplicated')
         else:
+            if case.get('retain_mailbox_source'):
+                require(sum(digest(data) == case['sha256'] for _, data in embedded) == 1,
+                        'Exact original mailbox missing or duplicated')
             sources = [BytesParser(policy=policy.default).parsebytes(data) for name, data in embedded if name.lower().endswith('.eml')]
             require(Counter(str(m.get('Message-ID', '')).strip() for m in sources) == Counter(expected.keys()), 'Derivative source message set changed')
             for mail in sources:

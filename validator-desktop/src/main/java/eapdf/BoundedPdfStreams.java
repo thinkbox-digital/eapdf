@@ -25,7 +25,7 @@ final class BoundedPdfStreams {
     }
     static long streamLimit() { return setting("VALIDATOR_MAX_STREAM_BYTES", ValidationRuntime.workFileLimit()); }
     static long memoryStreamLimit() { return Math.min(streamLimit(), Math.min(Integer.MAX_VALUE - 8L, Math.max(1, Runtime.getRuntime().maxMemory() / 4))); }
-    static long metadataLimit() { return setting("VALIDATOR_MAX_METADATA_BYTES", Math.min(Integer.MAX_VALUE - 8L, Math.max(1, Runtime.getRuntime().maxMemory() / 16))); }
+    static long metadataLimit() { return XmpStreams.limit(); }
     private static final class Budget {
         long bytes, files;
         String limited;

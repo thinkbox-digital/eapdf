@@ -146,8 +146,7 @@ final class RuleApplicability {
     Map<String, String> tagRules = Map.of("MAIL_MESSAGE_CHILDREN", "Mail_Message", "MAIL_CONTENTSET_CHILDREN", "Mail_ContentSet", "MAIL_CONTENTGROUP_CHILDREN", "Mail_ContentGroup",
         "MAIL_FIELD_CHILDREN", "Mail_Field", "MAIL_FIELDVALUE_WITH_NAME", "Mail_FieldValue");
     if (tagRules.containsKey(code) && !tags.contains(tagRules.get(code))) return "No /" + tagRules.get(code) + " structure element requires inspection.";
-    if (Set.of("MESSAGE_SOURCE_COVERAGE", "XMP_CREATEDATE_SEMANTICS").contains(code) && !inspectable && !unknownSource) return "No inspectable retained source is available.";
-    if ("XMP_CREATEDATE_SEMANTICS".equals(code) && !unknownSource && (metadata == null || !metadata.sourceHasSentTime())) return "No retained source has a normalized sent date.";
+    if ("MESSAGE_SOURCE_COVERAGE".equals(code) && !inspectable && !unknownSource) return "No inspectable retained source is available.";
     if ("MESSAGE_RAW_SENT_REQUIRED_IF_INVALID".equals(code) && !unknownSource && (metadata == null || !metadata.sourceHasDate(false))) return "No inspected source has an invalid Date header requiring Raw-Sent.";
     if ("MESSAGE_RAW_SENT_OMIT_IF_VALID".equals(code) && !unknownSource && (metadata == null || !metadata.sourceHasDate(true))) return "No inspected source has a valid Date header.";
     Map<String, String> raw = Map.of("MESSAGE_RAW_TO_XMP", "Raw-To", "MESSAGE_RAW_FROM_XMP", "Raw-From", "MESSAGE_RAW_CC_XMP", "Raw-Cc", "MESSAGE_RAW_BCC_XMP", "Raw-Bcc");

@@ -88,6 +88,16 @@ class JavaValidationTests {
     // The fully compared ordinary sample can PASS; unavailable required evidence still prevents PASS.
     assertEquals("PASS", report.getAsJsonObject("summary").get("status").getAsString());
     assertTrue(has(report, "VALIDATION_INCOMPLETE", "N/A"));
+    assertTrue(has(report, "XMP_CREATEDATE", "PASS"));
+    assertFalse(report.getAsJsonArray("items").asList().stream().anyMatch(value ->
+        "XMP_CREATEDATE_SEMANTICS".equals(value.getAsJsonObject().get("code").getAsString())));
+    assertTrue(has(report, "XMP_CREATOR", "PASS"));
+    var attribution = report.getAsJsonArray("items").asList().stream().map(value -> value.getAsJsonObject())
+        .filter(value -> "XMP_CREATOR_SEMANTICS".equals(value.get("code").getAsString())).findFirst().orElseThrow();
+    assertEquals("WARN", attribution.get("level").getAsString());
+    assertEquals("unavailable", attribution.getAsJsonObject("details").get("assessment").getAsString());
+    assertTrue(attribution.get("message").getAsString().contains("Thinkbox.DIGITAL"));
+    assertTrue(attribution.get("message").getAsString().contains("passed the required metadata check in Rule 162"));
     for (var expected : java.util.Map.of(
         "EAPDF_VERSION", "XMP integer 1", "EAPDF_REV", "XMP integer 2024",
         "EAPDF_CONFORMANCE_VALUE", "s, si, m, mi, c or ci",
@@ -190,7 +200,9 @@ class JavaValidationTests {
     byte[] rules = Files.readAllBytes(Path.of("..", "validator_rule_text.json"));
     assertArrayEquals(rules, JavaValidation.resource("validator_rule_text.json",
         HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(rules))));
-    assertEquals(229, JavaValidation.RULES.size());
+    assertEquals(228, JavaValidation.RULES.size());
+    int number = 0;
+    for (String code : JavaValidation.RULES.keySet()) assertEquals(++number, JavaValidation.ruleNumber(code), code);
     byte[] profile = JavaValidation.resource("config/verapdf/ISO-32005.xml", "9e49c6f93e2d62c150f6ac1c842e90f1e5bf6a7a336420db0f94eda384c58624");
     assertArrayEquals(Files.readAllBytes(Path.of("..", "config", "verapdf", "ISO-32005.xml")), profile);
   }

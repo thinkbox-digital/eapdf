@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import eapdf.findings.FindingsReport;
+import eapdf.findings.FindingsReport.Location;
+import eapdf.findings.FindingsReport.Row;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -86,6 +89,41 @@ class ValidatorGuiTests {
     assertThrows(UnsupportedOperationException.class, () -> repeated.occurrences().clear());
   }
 
+  @Test void spooledConversionFindingsKeepTheirRecordedOrder() throws Exception {
+    var root = JsonParser.parseString(REPORT).getAsJsonObject();
+    var items = root.getAsJsonArray("items");
+    for (String code : List.of("CONVERSION_REMOTE_ASSET_BLOCKED", "CONVERSION_SOURCE_INCOMPLETE",
+        "CONVERSION_REMOTE_ASSET_BLOCKED")) {
+      var row = new JsonObject();
+      row.addProperty("level", "WARN");
+      row.addProperty("code", code);
+      row.addProperty("message", code.equals("CONVERSION_SOURCE_INCOMPLETE") ? "Missing part" : "Blocked assets");
+      items.add(row);
+    }
+    var result = ValidatorGui.Result.parse(Files.writeString(temporary.resolve("ordered.json"), root.toString()));
+    try {
+      var stored = assertInstanceOf(ReportFindings.class, result.findings());
+      assertEquals(List.of("Blocked assets", "Missing part", "Blocked assets"),
+          stored.conversionFindings().stream().map(ValidatorGui.Finding::message).toList());
+    } finally {
+      result.close();
+    }
+  }
+
+  @Test void oneReportEntryPerMessageKeepsEveryDiagnostic() {
+    var first = new Location("archive.pdf", "one", "", 2, "first.eml", "Same subject");
+    var next = new Location("archive.pdf", "two", "", 3, "second.eml", "Same subject");
+    var other = new Location("other.pdf", "one", "", 2, "first.eml", "Same subject");
+    var firstWarning = new Row(first, "REMOTE_ASSET_BLOCKED", "Some images are missing.", "Images blocked.");
+    var nextWarning = new Row(next, "SOURCE_INCOMPLETE", "An attachment is missing.", "Could not decode MIME part.");
+    var anotherWarning = new Row(first, "TEXT_RECOVERED", "Some text was recovered.", "Charset fallback.");
+    var otherWarning = new Row(other, "TEXT_RECOVERED", "Some text was recovered.", "Charset fallback.");
+    var messages = FindingsReport.messages(List.of(firstWarning, nextWarning, anotherWarning, otherWarning));
+    assertEquals(List.of(first, next, other), messages.stream().map(FindingsReport.Message::location).toList());
+    assertEquals(List.of(firstWarning, anotherWarning), messages.getFirst().findings());
+    assertEquals("PDF page 2", messages.getFirst().location().pageLabel());
+  }
+
   @Test void deduplicatesIdenticalDetailBlocksAndSortsGroupsInSpecificationOrder() {
     var same = new ValidatorGui.Finding("PASS", "EMBEDDED_STREAM", "Stream.", "same details");
     var groups = ValidatorGui.groupFindings(List.of(
@@ -96,7 +134,7 @@ class ValidatorGuiTests {
     assertEquals("ISO32005_UPSTREAM", groups.get(1).code());
     assertEquals("EMBEDDED_STREAM", groups.get(2).code());
     assertEquals(2, groups.get(2).count());
-    assertTrue(groups.get(2).detailText().contains("Details 1 (2 occurrences):"));
+    assertTrue(groups.get(2).detailText().contains("Report details 1 (2 occurrences):"));
     assertEquals(groups.get(2).detailText().indexOf("same details"), groups.get(2).detailText().lastIndexOf("same details"));
   }
   @Test void ruleFilterUsesLiteralCaseInsensitiveKeywordsAndCanonicalNumbers() {
@@ -125,6 +163,34 @@ class ValidatorGuiTests {
     assertEquals(root.toString(), result.json());
     assertTrue(result.findings().getFirst().message().startsWith("<html>"));
     assertTrue(result.findings().getFirst().details().contains("\"pages\": 1"));
+  }
+
+  @Test void displaysValidatorAssessmentAsANoteAndPreservesSavedJson() throws Exception {
+    var root = JsonParser.parseString(REPORT).getAsJsonObject();
+    root.getAsJsonArray("items").add(JsonParser.parseString("""
+        {"level":"WARN","code":"XMP_CREATOR_SEMANTICS","message":"Creator attribution could not be independently verified.",
+         "details":{"assessment":"unavailable"}}
+        """));
+    String json = root.toString();
+    Path original = Files.writeString(temporary.resolve("original.json"), json);
+    var result = ValidatorGui.Result.parse(original);
+    try {
+      String shown = ValidatorGui.groupFindings(result.findings()).stream()
+          .filter(group -> "XMP_CREATOR_SEMANTICS".equals(group.code())).findFirst().orElseThrow().detailText();
+      assertTrue(shown.contains("— WARN\n\nCreator attribution could not be independently verified."));
+      assertTrue(shown.contains("Validator assessment: Could not assess."));
+      assertFalse(shown.contains("{"));
+      Path saved = temporary.resolve("saved.json");
+      result.save(saved);
+      assertEquals(json, Files.readString(saved));
+    } finally { result.close(); }
+    var mixed = ValidatorGui.Result.finding(JsonParser.parseString("""
+        {"level":"WARN","code":"XMP_CREATOR_SEMANTICS","message":"Assessment example.",
+         "details":{"assessment":"unavailable","strength":"SHOULD","observed":"example"}}
+        """).getAsJsonObject());
+    assertTrue(mixed.details().contains("Specification: Recommendation (SHOULD)."));
+    assertTrue(mixed.details().contains("\"observed\": \"example\""));
+    assertFalse(mixed.details().contains("\"assessment\""));
   }
 
   @Test void rejectsPassWithMissingOrUnsuccessfulPdfa() {

@@ -80,7 +80,7 @@ def check_pdf(path, case):
         attachments = Counter()
         for page in doc:
             for annotation in page.annots() or ():
-                if annotation.type[0] == fitz.PDF_ANNOT_FILE_ATTACHMENT:
+                if quality_formats.is_native_attachment(doc, annotation):
                     attachments[(annotation.file_info['filename'], digest(annotation.get_file()))] += 1
             # Inspect displayed text geometry independently of PDFBox's text extraction.
             for block in page.get_text('dict')['blocks']:

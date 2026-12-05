@@ -23,6 +23,7 @@ class UnfixedRegressionTests {
   void successfulPlainTextFallbackIsReportedWithoutDebugAndKeepsSource(String failureType) throws Exception {
     byte[] raw = "Date: Fri, 16 Oct 2026 12:00:00 +0000\r\nSubject: Fallback\r\n\r\nOriginal body".getBytes(StandardCharsets.UTF_8);
     EmailRecord record = EmlReader.readRfc822Bytes(raw, "fallback.eml", "fallback.eml", "", List.of(), false);
+    record.headerTagMarker = "eapdf-test-fallback";
     var attempts = new java.util.concurrent.atomic.AtomicInteger();
     Exception failure = new com.openhtmltopdf.util.XRRuntimeException("primary rendering failed");
     if (failureType.equals("accessibility table")) {
@@ -45,7 +46,10 @@ class UnfixedRegressionTests {
             return PdfMailWriter.renderXhtmlPdf(xhtml, baseUri, fontPath);
           });
       try (PDDocument document = Loader.loadPDF(rendered)) {
-        Assertions.assertTrue(new PDFTextStripper().getText(document).contains("Visible body"));
+        String text = new PDFTextStripper().getText(document);
+        Assertions.assertTrue(text.contains("Visible body"));
+        Assertions.assertTrue(text.contains("Displayed as plain text"));
+        Assertions.assertTrue(text.contains("Images, formatting, and links may be missing."));
       }
       Assertions.assertEquals(2, attempts.get());
       Assertions.assertEquals(1, record.conversionWarnings.size());

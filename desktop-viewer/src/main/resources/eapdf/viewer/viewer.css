@@ -257,6 +257,16 @@
     -fx-background-color: -ea-surface;
 }
 
+.viewer-sidebar .filter-field {
+    -fx-padding: 0 44px 0 12px;
+}
+
+.viewer-sidebar .button.filter-clear {
+    -fx-min-width: 32px;
+    -fx-min-height: 32px;
+    -fx-padding: 0;
+}
+
 .page-count, .search-count {
     -fx-text-fill: -ea-muted;
 }
@@ -716,3 +726,110 @@
     -fx-border-radius: 8px;
 }
 .opening-card .button:focused { -fx-border-color: -ea-accent; -fx-border-width: 2px; }
+
+.button.conversion-findings-button {
+    -fx-background-color: #fff4df;
+    -fx-border-color: #d9be89;
+    -fx-text-fill: #6d4608;
+}
+
+.conversion-findings-window {
+    -fx-background-color: -ea-surface;
+}
+
+.findings-header {
+    -fx-padding: 18px 22px 16px;
+    -fx-border-color: -ea-line;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.findings-title {
+    -fx-font-family: "Serif";
+    -fx-font-size: 30px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ea-ink;
+}
+
+.findings-context {
+    -fx-font-size: 14px;
+    -fx-text-fill: -ea-muted;
+}
+
+.findings-report {
+    -fx-background-color: -ea-surface;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.findings-report .list-cell {
+    -fx-padding: 0;
+    -fx-background-color: -ea-surface;
+}
+
+.findings-report:focused .list-cell:filled:focused {
+    -fx-background-color: -ea-soft;
+}
+
+.findings-message {
+    -fx-padding: 15px 22px 16px;
+    -fx-border-color: -ea-line;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.findings-message-heading {
+    -fx-alignment: baseline-left;
+}
+
+.findings-filename, .findings-subject {
+    -fx-font-size: 15px;
+    -fx-fill: -ea-ink;
+}
+
+.findings-filename {
+    -fx-font-weight: bold;
+}
+
+.findings-location, .findings-destination {
+    -fx-font-size: 13px;
+    -fx-padding: 0;
+}
+
+.findings-location {
+    -fx-text-fill: -ea-muted;
+}
+
+.findings-destination {
+    -fx-text-fill: -ea-accent;
+}
+
+.findings-summary {
+    -fx-font-size: 16px;
+}
+
+.findings-diagnostic {
+    -fx-padding: 0 0 0 10px;
+    -fx-border-color: -ea-line;
+    -fx-border-width: 0 0 0 2px;
+}
+
+.findings-code {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 11px;
+    -fx-text-fill: -ea-muted;
+}
+
+.findings-details {
+    -fx-font-size: 13px;
+    -fx-text-fill: -ea-muted;
+}
+
+.findings-footer {
+    -fx-padding: 11px 22px;
+    -fx-alignment: center-left;
+    -fx-border-color: -ea-line;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.findings-footer .button {
+    -fx-font-size: 15px;
+}

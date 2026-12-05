@@ -51,8 +51,7 @@ final class PstJobBudget {
     else if (Files.isDirectory(path)) {
       try (var files = Files.walk(path)) {
         for (var file : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
-          String name = file.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-          if (name.endsWith(".eml") || name.endsWith(".msg") || name.endsWith(".pst") || name.endsWith(".mbox"))
+          if (EmailToPDFA.inputKind(file) != EmailToPDFA.InputKind.UNSUPPORTED)
             bytes = Math.addExact(bytes, Files.size(file));
         }
       }

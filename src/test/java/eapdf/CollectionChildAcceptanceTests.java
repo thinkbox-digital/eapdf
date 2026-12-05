@@ -136,6 +136,29 @@ class CollectionChildAcceptanceTests {
     }
   }
 
+  @Test void containedDepthBoundaryRejectsBeforeStagingAndCleansAncestors() throws Exception {
+    byte[] seed = collection("c");
+    byte[] nested = seed;
+    for (int depth = 1; depth < ContainedPdfDepth.MAX_CONTAINED_DEPTH; depth++) nested = nest(seed, nested);
+    String previousTemp = System.getProperty("java.io.tmpdir");
+    try {
+      System.setProperty("java.io.tmpdir", directory.toString());
+      try (PDDocument parent = Loader.loadPDF(nested)) {
+        PdfCreationValidator.validate(parent);
+      }
+      try (PDDocument parent = Loader.loadPDF(nest(seed, nested))) {
+        var failure = Assertions.assertThrows(IOException.class, () -> PdfCreationValidator.validate(parent));
+        Assertions.assertTrue(failure.getMessage().contains(ContainedPdfDepth.EXCEEDS_DEPTH));
+      }
+      Assertions.assertThrows(IOException.class, () -> ContainedPdfDepth.check(2000));
+      try (var paths = Files.list(directory)) {
+        Assertions.assertFalse(paths.anyMatch(path -> path.getFileName().toString().startsWith("eapdf-contained-")));
+      }
+    } finally {
+      System.setProperty("java.io.tmpdir", previousTemp);
+    }
+  }
+
   @Test void processedChildrenDoNotConsumeLaterStagingAllowances() throws Exception {
     byte[] seed = collection("c");
     byte[] nested = nest(seed, seed);

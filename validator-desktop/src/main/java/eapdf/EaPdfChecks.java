@@ -1,5 +1,6 @@
 package eapdf;
 
+import eapdf.findings.FindingSource;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -37,6 +38,7 @@ final class EaPdfChecks {
   static final String PDFA = "http://www.aiim.org/pdfa/ns/id/";
   static final String ID = "http://www.pdfa.org/eapdf/ns/id/";
   static final String MAIL = "http://www.pdfa.org/eapdf/ns/meta/";
+  private static final String CONVERSION = "https://thinkbox.digital/ns/eapdf/conversion/1.0/";
   static final String DECLARATIONS = "http://pdfa.org/declarations/";
   static final String FOAF = "http://xmlns.com/foaf/0.1/";
   static final Set<String> PROFILES = Set.of("s", "si", "m", "mi", "c", "ci");
@@ -209,6 +211,76 @@ final class EaPdfChecks {
     }
   }
 
+  private void conversionFindings() {
+    var states = xml.getElementsByTagNameNS(CONVERSION, "status");
+    if (states.getLength() == 0) return;
+    String status = states.getLength() == 1 ? states.item(0).getTextContent().strip() : "";
+    if (!Set.of("RECORDED", "LIMITATIONS", "INCOMPLETE").contains(status)) {
+      report.conversionHistory = "PARTIAL";
+      report.add("WARN", "CONVERSION_HISTORY_UNREADABLE", "The embedded conversion history is unreadable.", null);
+      return;
+    }
+    report.conversionHistory = status;
+    if ("INCOMPLETE".equals(status)) report.unavailable("VALIDATION_INCOMPLETE",
+        "The Creator recorded missing input or source information. See the conversion findings in the PDF.");
+    var lists = xml.getElementsByTagNameNS(CONVERSION, "findings");
+    if (lists.getLength() == 0 && "INCOMPLETE".equals(status)) {
+      var legacy = xml.getElementsByTagNameNS(CONVERSION, "problems");
+      if (legacy.getLength() == 1) {
+        var rows = ((Element) legacy.item(0)).getElementsByTagNameNS(RDF, "li");
+        for (int i = 0; i < rows.getLength(); i++) {
+          String[] fields = rows.item(i).getTextContent().split(java.util.regex.Pattern.quote(" | "), 3);
+          if (fields.length == 3) report.add("WARN", "CONVERSION_SOURCE_INCOMPLETE", fields[2],
+              Map.of("label", fields[1], "mail_guid", fields[0]));
+        }
+      }
+      return;
+    }
+    boolean unreadable = lists.getLength() > 1 || lists.getLength() == 0 && "LIMITATIONS".equals(status);
+    if (lists.getLength() == 1) {
+      var rows = ((Element) lists.item(0)).getElementsByTagNameNS(RDF, "li");
+      int pageCount = document.getNumberOfPages();
+      for (int i = 0; i < rows.getLength(); i++) {
+        if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+        String code;
+        String message;
+        Map<String, Object> details = new LinkedHashMap<>();
+        try {
+          String value = rows.item(i).getTextContent();
+          if (value.length() > 16_384) throw new IllegalArgumentException("Oversized conversion finding");
+          var finding = com.google.gson.JsonParser.parseString(value).getAsJsonObject();
+          code = JavaValidation.text(finding, "code");
+          message = JavaValidation.text(finding, "details");
+          if (!code.matches("[A-Z][A-Z0-9_]{0,63}") || message.isBlank())
+            throw new IllegalArgumentException("Invalid conversion finding");
+          for (String key : List.of("label", "mail_guid", "summary", "effect", "action", "collection_key")) {
+            var text = finding.get(key);
+            if (text != null && text.isJsonPrimitive() && text.getAsJsonPrimitive().isString())
+              details.put(key, text.getAsString());
+          }
+          var page = finding.get("page");
+          int pageNumber = 0;
+          if (page != null && page.isJsonPrimitive() && page.getAsJsonPrimitive().isNumber()
+              && page.toString().matches("[1-9][0-9]{0,8}") && page.getAsInt() <= pageCount) {
+            pageNumber = page.getAsInt();
+            details.put("page", pageNumber);
+          }
+          String filename = FindingSource.filename(document, JavaValidation.text(finding, "mail_guid"),
+              JavaValidation.text(finding, "collection_key"), pageNumber);
+          if (!filename.isBlank()) details.put("filename", filename);
+        } catch (RuntimeException malformed) {
+          unreadable = true;
+          continue;
+        }
+        report.add("WARN", "CONVERSION_" + code, message, details);
+      }
+    }
+    if (unreadable) {
+      report.conversionHistory = "PARTIAL";
+      report.add("WARN", "CONVERSION_HISTORY_UNREADABLE", "Part of the embedded conversion history is unreadable.", null);
+    }
+  }
+
   private void metadata() throws Exception {
     try {
       var metadata = document.getDocumentCatalog().getMetadata();
@@ -223,13 +295,7 @@ final class EaPdfChecks {
       report.unavailable("XMP_KEYWORDS_UNCHECKED", "XMP keywords could not be inspected.");
       return;
     }
-    var conversionStates = xml.getElementsByTagNameNS("https://thinkbox.digital/ns/eapdf/conversion/1.0/", "status");
-    for (int i = 0; i < conversionStates.getLength(); i++) {
-      if ("INCOMPLETE".equals(conversionStates.item(i).getTextContent().trim())) {
-        report.unavailable("VALIDATION_INCOMPLETE", "The creator recorded missing source information. See the conversion warnings in the PDF.");
-        break;
-      }
-    }
+    conversionFindings();
     report.check("EAPDF_XMP_UNCHECKED", true, "EA-PDF metadata is readable.", null);
     report.check("PDFA_XMP_UNCHECKED", true, "PDF/A identification is readable.", null);
     report.check("XMP_KEYWORDS_UNCHECKED", true, "XMP keyword checks were applied.", null);
@@ -276,21 +342,29 @@ final class EaPdfChecks {
     });
     report.check("XMP_CREATOR", creatorValid, "dc:creator must be an ordered sequence naming the responsible person, organization or service, with a populated first item. Software belongs in xmp:CreatorTool and pdf:Producer; this check establishes structure, not attribution.", null);
     report.recommend("XMP_TITLE", defaultLanguagePresent(DC, "title"), "A unique x-default title is recommended.", null);
-    boolean creator = false;
+    Map<String, String> unavailable = Map.of("assessment", "unavailable");
     if (!creators.isEmpty()) {
       var containers = children(valueElement(creators.getFirst()));
       if (containers.size() == 1 && List.of("Seq", "Bag", "Alt").contains(containers.getFirst().getLocalName())) {
         var members = children(containers.getFirst());
-        if (!members.isEmpty()) creator = semanticTruthy(members.getFirst());
+        if (!members.isEmpty() && semanticTruthy(members.getFirst())) {
+          String message = "Creator attribution could not be independently verified.";
+          String name = simple(members.getFirst()) ? textValue(members.getFirst()) : "";
+          if (!name.isBlank()) {
+            int end = name.offsetByCodePoints(0, Math.min(160, name.codePointCount(0, name.length())));
+            String quoted = new com.google.gson.JsonPrimitive(name.substring(0, end)).toString();
+            message += end == name.length() ? " The PDF lists " + quoted + " as its creator in dc:creator."
+                : " The first dc:creator entry begins with " + quoted + ".";
+          }
+          message += (creatorValid ? " The creator field passed the required metadata check in Rule "
+              : " See the required creator metadata finding in Rule ") + JavaValidation.ruleNumber("XMP_CREATOR") + ".";
+          report.add("WARN", "XMP_CREATOR_SEMANTICS", message, unavailable);
+        }
       }
     }
-    Map<String, Boolean> provenance = Map.of("XMP_CREATOR_SEMANTICS", creator,
-        "XMP_PRODUCER_SEMANTICS", !properties(PDF, "Producer").isEmpty() && semanticTruthy(properties(PDF, "Producer").getFirst()),
-        "XMP_CREATEDATE_SEMANTICS", !properties(XMP, "CreateDate").isEmpty() && semanticTruthy(properties(XMP, "CreateDate").getFirst()));
-    for (var entry : provenance.entrySet()) if (entry.getValue())
-      report.add("WARN", entry.getKey(), entry.getKey().equals("XMP_CREATOR_SEMANTICS")
-          ? "dc:creator identifies the entity responsible for creating the EA-PDF, not merely the generating software. Software identity belongs in xmp:CreatorTool and pdf:Producer. Attribution requires independent provenance."
-          : "Creation attribution requires independent provenance; XMP alone cannot establish it.", Map.of("assessment", "unavailable"));
+    var producers = properties(PDF, "Producer");
+    if (!producers.isEmpty() && semanticTruthy(producers.getFirst()))
+      report.add("WARN", "XMP_PRODUCER_SEMANTICS", "The validator could not independently verify which software produced the PDF. The pdf:Producer field records the declared software.", unavailable);
     report.check("XMP_KEYWORDS", value(PDF, "Keywords").contains("EA-PDF"), "XMP keywords must include EA-PDF.", Map.of("value", value(PDF, "Keywords")));
     readRecords("email", emails, "EMAIL_XMP_CONTAINER");
     readRecords("assets", assets, "ASSET_XMP");
@@ -757,9 +831,15 @@ final class EaPdfChecks {
     Set<COSStream> seen = identitySet(); Set<COSDictionary> sourceIdentities = identitySet(); sourceIdentities.addAll(sourceSpecs);
     for (Embedded file : files) {
       if (!nameTreeSpecs.contains(file.spec()) || sourceIdentities.contains(file.spec()) || "RF".equals(file.relationship()) || "Supplement".equals(file.relationship()) || !seen.add(file.stream())) continue;
+      if (children.exceedsDepth(depth + 1)) {
+        report.check("COLLECTION_CHILD_VALIDATION", false, ContainedPdfDepth.EXCEEDS_DEPTH, null);
+        countEvidenceComplete = false;
+        limited = true;
+        break;
+      }
       // Check measured decoded size before allocating or opening an embedded PDF.
       if (!children.accepts(file.size(), depth)) {
-        report.unavailable("COLLECTION_CHILD_VALIDATION", "Collection child depth, count, or decoded bytes exceed the job budget.");
+        report.unavailable("COLLECTION_CHILD_VALIDATION", "Collection child count or decoded bytes exceed the job budget.");
         report.unavailable("COLLECTION_CONTENT_TYPES", "Some collection members could not be inspected within the child budget.");
         limited = true; break;
       }
@@ -783,10 +863,11 @@ final class EaPdfChecks {
         if (eligible && !recursive) {
           activeAdded = children.active.add(hash);
           try {
-            checked = children.cache.get(hash);
+            var key = new JavaValidation.ChildKey(hash, depth + 1);
+            checked = children.cache.get(key);
             if (checked == null) {
               checked = JavaValidation.validateChild(temporary, children, depth + 1, BoundedPdfStreams.metadataLimit());
-              children.cache.put(hash, checked);
+              children.cache.put(key, checked);
             }
           } catch (Exception error) {
             validationError = error;
@@ -837,7 +918,7 @@ final class EaPdfChecks {
       boolean eligible = get(file.spec(), "CI") != null || pdf, recursive = children.active.contains(hash);
       java.util.concurrent.Future<CollectionValidationPool.Result> future = null;
       if (eligible && !recursive) {
-        var cached = children.cache.get(hash);
+        var cached = children.cache.get(new JavaValidation.ChildKey(hash, depth + 1));
         if (cached != null) future = java.util.concurrent.CompletableFuture.completedFuture(new CollectionValidationPool.Result(cached, 0, 0));
         else {
           Set<String> lineage = new LinkedHashSet<>(children.active); lineage.add(hash);
@@ -866,7 +947,7 @@ final class EaPdfChecks {
         while (!limited && next < members.size() && pending.size() < CollectionValidationPool.WINDOW) {
           Embedded file = members.get(next++);
           if (!children.accepts(file.size(), depth)) {
-            report.unavailable("COLLECTION_CHILD_VALIDATION", "Collection child depth, count, or decoded bytes exceed the job budget.");
+            report.unavailable("COLLECTION_CHILD_VALIDATION", "Collection child count or decoded bytes exceed the job budget.");
             report.unavailable("COLLECTION_CONTENT_TYPES", "Some collection members could not be inspected within the child budget.");
             limited = true; break;
           }
@@ -894,7 +975,8 @@ final class EaPdfChecks {
           }
           if (validationError != null) throw validationError;
           children.count = Math.addExact(children.count, checked.descendants()); children.bytes = Math.addExact(children.bytes, checked.bytes());
-          var result = checked.report(); children.cache.put(work.hash(), checked.member());
+          var result = checked.report();
+          children.cache.put(new JavaValidation.ChildKey(work.hash(), depth + 1), checked.member());
           String status = JavaValidation.text(result.getAsJsonObject("summary"), "status");
           if (metadataChecks != null) metadataChecks.childCounts(result);
           if ("INCOMPLETE".equals(status)) report.unavailable("COLLECTION_CHILD_VALIDATION", "Contained email validation is incomplete: " + work.file().name());

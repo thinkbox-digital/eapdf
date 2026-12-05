@@ -2,13 +2,16 @@ import type {BrowserDocument} from './browser-session.js';
 import type {AssociatedFile,CollectionNode,EmbeddedStream,MailMessage} from './domain/inspection.js';
 import type {IndexedMessage} from './message-index.js';
 import {fileLabel} from './navigation.js';
+import {alphabeticalFolders,chronological,displaySentDate} from './message-order.js';
 import {treeIcon} from './viewer-icons.js';
 import {VirtualList} from './virtual-list.js';
 import {text,button,visiblePaneControls} from './viewer-elements.js';
 import {isPdf} from './attachment-types.js';
 
 type PdfLink={file:AssociatedFile;stream:EmbeddedStream};
-export type PdfPlacement={row?:HTMLLIElement;list?:VirtualList<PdfLink>;index:number};
+type PdfMember=PdfLink & {placement:PdfPlacement};
+type PdfGroup={container:HTMLElement;members:PdfMember[];list?:VirtualList<PdfMember>};
+export type PdfPlacement={row?:HTMLLIElement;list?:VirtualList<PdfMember>;index:number};
 const pdfKey=(file:AssociatedFile,stream:EmbeddedStream)=>JSON.stringify([file.id,stream.locator.path]);
 
 export function collectionFolderMessageCounts(collection:CollectionNode,messages:readonly IndexedMessage[]):Map<string,number> {
@@ -49,13 +52,14 @@ interface TreeActions {
 export function messageLabel(node:HTMLButtonElement,label:string,details?:Record<string,string>):void {
   const content=text('span',''),subject=text('span',label);content.className='message-text';subject.className='message-subject';subject.title=label;content.append(subject);
   const secondary=[details?.From||details?.['Raw-From'],details?.Sent].filter(Boolean).join(' · ');
-  if(secondary){const meta=text('span',''),sender=text('span',details?.From||details?.['Raw-From']||''),date=text('span',details?.Sent?.match(/^\d{4}-\d{2}-\d{2}/)?.[0]||details?.Sent||'');meta.className='message-meta';meta.title=secondary;sender.className='message-sender';date.className='message-date';meta.append(sender);if(date.textContent)meta.append(text('span','·'),date);content.append(meta);}
+  if(secondary){const meta=text('span',''),sender=text('span',details?.From||details?.['Raw-From']||''),date=text('span',displaySentDate(details?.Sent));meta.className='message-meta';meta.title=secondary;sender.className='message-sender';date.className='message-date';meta.append(sender);if(date.textContent)meta.append(text('span','·'),date);content.append(meta);}
   for(const child of [...node.childNodes])if(child.nodeType===Node.TEXT_NODE)child.remove();node.append(content);
 }
 /** Tree presentation and alias/list lifetime; navigation uses the viewer's operation owner. */
 export class MessageTree {
   private readonly nodes=new Map<BrowserDocument,HTMLLIElement>();
   private readonly pdfPlacements=new WeakMap<BrowserDocument,Map<string,PdfPlacement[]>>();
+  private readonly pdfGroups=new WeakMap<BrowserDocument,PdfGroup[]>();
   private readonly documentPlacements=new WeakMap<BrowserDocument,PdfPlacement>();
   private readonly lazyMessages=new WeakMap<BrowserDocument,{list:VirtualList<MailMessage>;indices:Map<string,number>}>();
   private readonly virtualLists=new Set<{close:()=>void}>();
@@ -109,7 +113,7 @@ export class MessageTree {
   evict(doc:BrowserDocument):void {
     const row=this.nodes.get(doc);this.nodes.delete(doc);
     for(const list of this.documentLists.get(doc)??[]){list.close();this.virtualLists.delete(list);}this.documentLists.delete(doc);
-    this.pdfPlacements.delete(doc);this.lazyMessages.delete(doc);this.browseSubjects.delete(doc);this.browseDisplay.delete(doc);
+    this.pdfPlacements.delete(doc);this.pdfGroups.delete(doc);this.lazyMessages.delete(doc);this.browseSubjects.delete(doc);this.browseDisplay.delete(doc);
     const parent=doc.parent,file=parent?.inspection.files.find(f=>f.id===doc.parentFileId),stream=file?.streams.find(s=>s.locator.path===doc.parentStreamPath);
     const placement=this.documentPlacements.get(doc);this.documentPlacements.delete(doc);
     if(parent&&file&&stream&&placement)this.replacePdfPlacement(placement,this.pdfTreeRow(parent,{file,stream},placement));else row?.remove();
@@ -128,9 +132,29 @@ export class MessageTree {
     for(const node of this.nodes.get(doc)?.querySelectorAll<HTMLButtonElement>('[data-embedded-file-id]')??[]){
       const key=JSON.stringify([node.dataset.embeddedFileId,node.dataset.embeddedStream]);if(!changed.has(key))continue;
       const label=subjects.get(key);
-      node.querySelector('.message-text')?.remove();messageLabel(node,label||node.title,display.get(JSON.stringify([node.dataset.embeddedFileId,node.dataset.embeddedStream])));if(label){node.querySelector('.tree-icon')?.replaceWith(treeIcon('message'));}
+      node.querySelector('.message-text')?.remove();messageLabel(node,label||node.title,this.memberDetails(doc,node.dataset.embeddedFileId!,key));if(label){node.querySelector('.tree-icon')?.replaceWith(treeIcon('message'));}
     }
   };
+  }
+  private memberDetails(doc:BrowserDocument,fileId:string,key:string):Record<string,string>|undefined {
+    const recorded=doc.collectionHeaders.get(fileId),scanned=this.browseDisplay.get(doc)?.get(key);
+    if(!recorded||!scanned)return recorded??scanned;
+    return {From:recorded.From||scanned.From||'',Sent:recorded.Sent||scanned.Sent||''};
+  }
+  memberIndex(doc:BrowserDocument,file:AssociatedFile):number {
+    const stream=file.streams.find(stream=>isPdf(file,stream));
+    return stream?this.pdfPlacements.get(doc)?.get(pdfKey(file,stream))?.[0]?.index??Infinity:Infinity;
+  }
+  sortCollectionMessages(doc:BrowserDocument):void {
+    const focused=document.activeElement;
+    for(const group of this.pdfGroups.get(doc)??[]){
+      const ordered=chronological(group.members,item=>this.memberDetails(doc,item.file.id,pdfKey(item.file,item.stream))?.Sent);
+      if(ordered.every((item,index)=>item.placement.index===index))continue;
+      ordered.forEach((item,index)=>{item.placement.index=index;});
+      if(group.list)group.list.reorder(ordered,item=>item.placement.index);
+      else group.container.append(...ordered.map(item=>item.placement.row!));
+    }
+    if(focused instanceof HTMLElement&&focused.isConnected&&document.activeElement!==focused)focused.focus({preventScroll:true});
   }
   updateFolderCounts(doc:BrowserDocument,messages:readonly IndexedMessage[]):void {
     const collection=doc.inspection.collection.value;
@@ -162,7 +186,7 @@ private pdfTreeRow(doc:BrowserDocument,{file,stream}:PdfLink,placement:PdfPlacem
     for(const [child,existing] of this.nodes)if(child.parent===doc&&child.parentFileId===file.id&&child.parentStreamPath===stream.locator.path&&this.documentPlacements.get(child)===placement)return existing;
     const subject=this.browseSubjects.get(doc)?.get(pdfKey(file,stream));
     const item=text('li',''),openFile=button(subject||fileLabel(file),()=>this.actions.openEmbedded(doc,file,stream,placement));
-    openFile.disabled=this.actions.busy();openFile.dataset.embeddedFileId=file.id;openFile.dataset.embeddedStream=stream.locator.path;openFile.title=fileLabel(file);openFile.prepend(treeIcon(subject?'message':'document'));messageLabel(openFile,subject||fileLabel(file),this.browseDisplay.get(doc)?.get(pdfKey(file,stream)));item.append(openFile);return item;
+    openFile.disabled=this.actions.busy();openFile.dataset.embeddedFileId=file.id;openFile.dataset.embeddedStream=stream.locator.path;openFile.title=fileLabel(file);openFile.prepend(treeIcon(subject?'message':'document'));messageLabel(openFile,subject||fileLabel(file),this.memberDetails(doc,file.id,pdfKey(file,stream)));item.append(openFile);return item;
 }
 
 build(doc:BrowserDocument):HTMLLIElement {
@@ -171,19 +195,21 @@ build(doc:BrowserDocument):HTMLLIElement {
   const list=text('ul','');row.append(list);const collection=doc.inspection.collection.value;
   // Collection metadata describes the member emails, not body pages in the cover PDF.
   if(!collection&&!single){
-    const makeMessage=(message:MailMessage,index:number)=>{
-      const item=text('li',''),label=doc.details.get(message.metadataRecordId)?.Subject??`Message ${index+1}`;
+    const original=new Map(doc.inspection.messages.map((message,index)=>[message.id,index+1]));
+    const messages=chronological(doc.inspection.messages,message=>doc.details.get(message.metadataRecordId)?.Sent);
+    const makeMessage=(message:MailMessage)=>{
+      const item=text('li',''),label=doc.details.get(message.metadataRecordId)?.Subject??`Message ${original.get(message.id)}`;
       const choose=button(label,()=>this.actions.openDocument(doc,message,choose,false));choose.disabled=this.actions.busy();choose.dataset.messageId=message.id;choose.prepend(treeIcon('message'));messageLabel(choose,label,doc.details.get(message.metadataRecordId));item.append(choose);return item;
     };
-    if(doc.inspection.messages.length>256){
-      const virtual=new VirtualList(list,this.tree.closest('aside')!,doc.inspection.messages,makeMessage,40);
-      this.lazyMessages.set(doc,{list:virtual,indices:new Map(doc.inspection.messages.map((m,i)=>[m.id,i]))});this.rememberList(doc,virtual);
-    }else doc.inspection.messages.forEach((message,index)=>list.append(makeMessage(message,index)));
+    if(messages.length>256){
+      const virtual=new VirtualList(list,this.tree.closest('aside')!,messages,makeMessage,40);
+      this.lazyMessages.set(doc,{list:virtual,indices:new Map(messages.map((m,i)=>[m.id,i]))});this.rememberList(doc,virtual);
+    }else messages.forEach(message=>list.append(makeMessage(message)));
   }
 
   const folders=new Map<string,HTMLUListElement>(),folderRows:HTMLDetailsElement[]=[];
   if(collection){
-    const orderedFolders=[...collection.folders].sort((a,b)=>(a.name.value??'').localeCompare(b.name.value??'',undefined,{numeric:true,sensitivity:'base'}));
+    const orderedFolders=alphabeticalFolders(collection.folders);
     for(const folder of orderedFolders)folders.set(folder.id,text('ul',''));
     for(const folder of orderedFolders){
       const item=text('li',''),details=text('details',''),label=text('summary',''),name=text('span',folder.name.value??'Folder');name.className='folder-name';label.append(name);label.dataset.folderId=folder.id;const chevron=treeIcon('right');chevron.classList.add('disclosure-icon');label.prepend(chevron,treeIcon('folder'));details.open=false;details.append(label,folders.get(folder.id)!);folderRows.push(details);item.append(details);
@@ -205,16 +231,24 @@ build(doc:BrowserDocument):HTMLLIElement {
       ?new Set([...ids].map(id=>folders.get(id)??attachments)):new Set([attachments]);
     for(const target of targets){const group=groups.get(target)??[];group.push({file,stream});groups.set(target,group);}
   }
-  const positions=new Map<string,PdfPlacement[]>();this.pdfPlacements.set(doc,positions);
+  const positions=new Map<string,PdfPlacement[]>(),pdfGroups:PdfGroup[]=[];
+  this.pdfPlacements.set(doc,positions);this.pdfGroups.set(doc,pdfGroups);
   for(const [target,items] of groups){
-    const placements=items.map((item,index)=>{const placement:PdfPlacement={index},key=pdfKey(item.file,item.stream),aliases=positions.get(key)??[];aliases.push(placement);positions.set(key,aliases);return placement;});
-    const makePdf=(item:PdfLink,index:number)=>{const placement=placements[index]!,row=this.pdfTreeRow(doc,item,placement);placement.row=row;return row;};
-    if(items.length>256){
+    const members=items.map(item=>{
+      const placement:PdfPlacement={index:0},key=pdfKey(item.file,item.stream),aliases=positions.get(key)??[];
+      aliases.push(placement);positions.set(key,aliases);return {...item,placement};
+    });
+    const ordered=chronological(members,item=>this.memberDetails(doc,item.file.id,pdfKey(item.file,item.stream))?.Sent);
+    ordered.forEach((item,index)=>{item.placement.index=index;});
+    const makePdf=(item:PdfMember)=>{const row=this.pdfTreeRow(doc,item,item.placement);item.placement.row=row;return row;};
+    const group:PdfGroup={container:target,members};pdfGroups.push(group);
+    if(ordered.length>256){
       let memberList=target;
       if(target.children.length){const item=text('li',''),nested=text('ul','');item.append(nested);target.append(item);memberList=nested;}
-      const virtual=new VirtualList(memberList,this.tree.closest('aside')!,items,makePdf,40);this.rememberList(doc,virtual);
-      for(const placement of placements)placement.list=virtual;
-    }else items.forEach((item,index)=>target.append(makePdf(item,index)));
+      const virtual=new VirtualList(memberList,this.tree.closest('aside')!,ordered,makePdf,40);this.rememberList(doc,virtual);
+      group.list=virtual;
+      for(const item of ordered)item.placement.list=virtual;
+    }else ordered.forEach(item=>target.append(makePdf(item)));
   }
   // Empty folders have no disclosure control; populated folders start collapsed.
   for(const details of folderRows)if(!details.querySelector(':scope > ul')!.children.length){const label=text('div','');label.className='folder-label';label.append(...details.querySelector('summary')!.childNodes);label.querySelector('.disclosure-icon')?.remove();details.replaceWith(label);}

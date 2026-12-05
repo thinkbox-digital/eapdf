@@ -1,5 +1,7 @@
 package eapdf.viewer;
 
+import eapdf.findings.FindingsReport;
+import eapdf.findings.FindingsReport.Row;
 import eapdf.viewer.MailNavigation.Message;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -9,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -24,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -123,11 +127,23 @@ final class ViewerTools {
     }
 
     private static Instant date(String value) {
+        if (value.isBlank()) return null;
+        value = value.strip();
         try { return OffsetDateTime.parse(value).toInstant(); }
         catch (DateTimeParseException missingOffset) {
             try { return LocalDateTime.parse(value).toInstant(ZoneOffset.UTC); }
-            catch (DateTimeParseException unavailable) { return null; }
+            catch (DateTimeParseException missingTime) {
+                try { return LocalDate.parse(value).atStartOfDay().toInstant(ZoneOffset.UTC); }
+                catch (DateTimeParseException unavailable) { return null; }
+            }
         }
+    }
+
+    static <T> List<T> chronological(List<T> items, Function<T, String> sent) {
+        record Dated<T>(T item, Instant date) {}
+        return items.stream().map(item -> new Dated<>(item, date(sent.apply(item))))
+                .sorted(Comparator.comparing(Dated::date, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(Dated::item).toList();
     }
 
     static void exportCsv(ViewerSession session, Path target) throws IOException {
@@ -269,6 +285,16 @@ final class ViewerTools {
         withOutput(session, target, staging -> {
             try (var input = PdfMetadataStreams.open(metadata.getCOSObject(), ViewerXmp.MAX_PACKET)) {
                 Files.copy(input, staging, StandardCopyOption.REPLACE_EXISTING);
+            }
+        });
+    }
+
+    static void saveConversionFindings(ViewerSession session, Path target, List<Row> rows) throws IOException {
+        var history = session.mail.conversionHistory();
+        withOutput(session, target, staging -> {
+            try (var writer = Files.newBufferedWriter(staging)) {
+                writer.write("Conversion Findings\n" + session.name + "\n" + history.description() + "\n\n");
+                for (Row row : rows) FindingsReport.writeRow(writer, row);
             }
         });
     }

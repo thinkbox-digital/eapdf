@@ -47,8 +47,31 @@ public final class JavaValidation {
   static final JsonObject RULES = loadRules();
   private static boolean initialised;
 
+  static final String CLI_USAGE = """
+      Check an EA-PDF and save a JSON validation report.
+
+      Desktop: java -jar eapdf-validator-<version>.jar
+      Usage:   java -cp eapdf-validator-<version>.jar eapdf.JavaValidation <input.pdf> <report.json>
+      Help:    java -jar eapdf-validator-<version>.jar --help
+
+      Exit 0 means PASS. Exit 2 means FAIL or INCOMPLETE. Check summary.status in the report.
+      An unreadable input or a command error exits with code 1.
+      """;
+
+  static boolean helpRequested(String[] args) {
+    return args.length == 1 && ("--help".equals(args[0]) || "-h".equals(args[0]));
+  }
+
   public static void main(String[] args) throws Exception {
-    if (args.length != 2) throw new IllegalArgumentException("Validation worker requires an input and report path");
+    if (helpRequested(args)) {
+      System.out.print(CLI_USAGE);
+      return;
+    }
+    if (args.length != 2) {
+      System.err.print(CLI_USAGE);
+      System.exit(1);
+      return;
+    }
     Path input = Path.of(args[0]), output = Path.of(args[1]);
     if (!Boolean.getBoolean("eapdf.validator.worker")) {
       System.exit(ValidationWorker.run(input, output));
@@ -112,7 +135,7 @@ public final class JavaValidation {
     return bytes;
   }
 
-  static final String RULEBOOK_SHA256 = "5753d02350f1ff8262090c272bde6e760dfed20c5a5c97031871f8cbeebb1d21";
+  static final String RULEBOOK_SHA256 = "3c67c97189fd627ff617498286c5b1cb36a0bf458e9c4c8f9c84645867ba7202";
 
   static boolean recommendation(String code) {
     JsonObject rule = RULES.has(code) ? RULES.getAsJsonObject(code) : null;
@@ -136,8 +159,11 @@ public final class JavaValidation {
     return validate(path, new Children(), 0);
   }
 
+  record ChildKey(String hash, int depth) {}
+
   static final class Children {
-    private final long maxDepth = Math.min(32, ValidationRuntime.setting("VALIDATOR_MAX_CHILD_DEPTH", 8));
+    private final long maxDepth = Math.min(ContainedPdfDepth.MAX_CONTAINED_DEPTH,
+        ValidationRuntime.setting("VALIDATOR_MAX_CHILD_DEPTH", ContainedPdfDepth.MAX_CONTAINED_DEPTH));
     private final long maxCount = ValidationRuntime.setting("VALIDATOR_MAX_CHILDREN", 10000);
     private final long maxBytes = byteLimit();
     Path sharedBudget;
@@ -146,8 +172,10 @@ public final class JavaValidation {
 
     static long byteLimit() { return ValidationRuntime.setting("VALIDATOR_MAX_CHILD_BYTES", ValidationRuntime.scratchLimit()); }
 
-    boolean accepts(long size, int depth) throws IOException {
-      if (size < 0 || depth < 0 || depth >= maxDepth) return false;
+    boolean exceedsDepth(int depth) { return depth < 0 || depth > maxDepth; }
+
+    boolean accepts(long size, int parentDepth) throws IOException {
+      if (size < 0 || parentDepth < 0 || parentDepth >= maxDepth) return false;
       if (sharedBudget == null) return charge(size, count, bytes);
       try (var channel = java.nio.channels.FileChannel.open(sharedBudget, StandardOpenOption.READ, StandardOpenOption.WRITE);
            var lock = channel.lock()) {
@@ -174,8 +202,8 @@ public final class JavaValidation {
       return true;
     }
     final Set<String> active = new LinkedHashSet<>();
-    final Map<String, ChildReport> cache = new LinkedHashMap<>(32, 0.75f, true) {
-      @Override protected boolean removeEldestEntry(Map.Entry<String, ChildReport> eldest) { return size() > 32; }
+    final Map<ChildKey, ChildReport> cache = new LinkedHashMap<>(32, 0.75f, true) {
+      @Override protected boolean removeEldestEntry(Map.Entry<ChildKey, ChildReport> eldest) { return size() > 32; }
     };
   }
 
@@ -192,9 +220,25 @@ public final class JavaValidation {
 
   static ChildReport validateChild(Path path, Children children, int depth, long identificationLimit) throws Exception {
     initialise();
-    MemberProbe member = inspectMember(path, identificationLimit);
-    try (Report report = inspect(path, children, depth, false, member.isoApplicable())) {
-      return new ChildReport(report.result(), member.identified());
+    if (children.exceedsDepth(depth)) return childDepthFailure(path, false);
+    boolean identified = false;
+    try {
+      MemberProbe member = inspectMember(path, identificationLimit);
+      identified = member.identified();
+      try (Report report = inspect(path, children, depth, false, member.isoApplicable())) {
+        return new ChildReport(report.result(), identified);
+      }
+    } catch (StackOverflowError error) {
+      return childDepthFailure(path, identified);
+    }
+  }
+
+  private static ChildReport childDepthFailure(Path path, boolean identified) throws IOException {
+    try (Report report = new Report(path.toAbsolutePath().toString(), false)) {
+      report.pdfa = upstreamResult(path);
+      report.check("COLLECTION_CHILD_VALIDATION", false, ContainedPdfDepth.EXCEEDS_DEPTH, null);
+      report.finishCoverage();
+      return new ChildReport(report.result(), identified);
     }
   }
 
@@ -217,7 +261,17 @@ public final class JavaValidation {
     boolean complete = false;
     try {
     ValidationSession.stage("Checking PDF/A", path);
-    boolean checkIso = memberIsoApplicable != null ? memberIsoApplicable : isoApplicable(path);
+    boolean checkIso;
+    try {
+      checkIso = memberIsoApplicable != null ? memberIsoApplicable : isoApplicableAfterXmpCheck(path);
+    } catch (XmpStreams.Limit limit) {
+      report.pdfa = upstreamResult(path);
+      report.pdfa.addProperty("message", limit.getMessage());
+      report.unavailable("EAPDF_XMP_UNCHECKED", limit.getMessage());
+      report.finishCoverage();
+      complete = true;
+      return report;
+    }
     UpstreamPass upstreamPass = checkIso ? checkWithSharedTraversal(path) : new UpstreamPass(pdfa(path, null), null);
     JsonObject pdfa = upstreamPass.primary();
     report.pdfa = pdfa;
@@ -263,9 +317,17 @@ public final class JavaValidation {
         && EaPdfChecks.dict(probe.getDocumentCatalog().getCOSObject(), "StructTreeRoot") != null;
   }
 
-  private static boolean isoApplicable(Path path) {
+  private static boolean isoApplicableAfterXmpCheck(Path path) throws XmpStreams.Limit {
     try (PDDocument probe = openForInspection(path)) {
+      var metadata = probe.getDocumentCatalog().getMetadata();
+      if (metadata != null) {
+        try (var input = XmpStreams.open(metadata.getCOSObject())) {
+          input.transferTo(java.io.OutputStream.nullOutputStream());
+        }
+      }
       return isoApplicable(probe);
+    } catch (XmpStreams.Limit limit) {
+      throw limit;
     } catch (IOException ignored) {
       return false;
     }
@@ -488,6 +550,7 @@ public final class JavaValidation {
     JsonObject pdfa;
     JsonObject iso32005;
     String profile = "";
+    String conversionHistory = "UNAVAILABLE";
     private final Path spool;
     private java.io.BufferedWriter spoolWriter;
     private final Map<String, Long> counts = new LinkedHashMap<>();
@@ -557,6 +620,7 @@ public final class JavaValidation {
       summary.addProperty("validation_target", "eapdf");
       summary.addProperty("rulebook_sha256", RULEBOOK_SHA256);
       summary.addProperty("pdfa_status", pdfaStatus);
+      summary.addProperty("conversion_history", conversionHistory);
       summary.addProperty("rule_total", RULES.size());
       summary.addProperty("java_port_complete", PORT_COMPLETE);
       counts.forEach((key, value) -> summary.addProperty("N/A".equals(key) ? "na" : key.toLowerCase(java.util.Locale.ROOT), value));

@@ -9,7 +9,7 @@
   <name>EA-PDF Desktop Viewer</name>
 
   <properties>
-    <revision>0.13.0</revision>
+    <revision>0.14.0</revision>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>21</maven.compiler.release>
     <eapdf.build.directory>${project.basedir}/target</eapdf.build.directory>
@@ -91,6 +91,19 @@
       </resource>
     </resources>
     <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.8.0</version>
+        <executions>
+          <execution>
+            <id>shared-findings</id>
+            <phase>generate-sources</phase>
+            <goals><goal>add-source</goal></goals>
+            <configuration><sources><source>${project.basedir}/../shared/src/main/java</source></sources></configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>

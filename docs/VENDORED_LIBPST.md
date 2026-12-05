@@ -1,6 +1,6 @@
 # Vendored java-libpst
 
-## Phase 1 baseline
+## Current patch set
 
 The upstream baseline is `com.pff:java-libpst:0.9.3`. The downloaded source JAR has
 SHA-256 `16566cfe4415948d6ccb2cdc2b695e402b6ab627d7abea63d50f5e6b51329490`,
@@ -15,10 +15,30 @@ library internals. `EaPdfPstFile` and `EaPdfPstProperties` are EA-PDF additions
 with access to library internals. The source JAR has no file with either EA-PDF
 class name, so their unified diffs use `/dev/null` as the old file.
 
-The linked diffs record the tracked sources at `17cfa21`. A working-tree note
-below records the existing additions to `EaPdfPstFile` and their separate test
-status. Hunk locations use upstream line numbers for the replacement class and
-EA-PDF line numbers for the two additions.
+| Patch | Why it remains |
+| --- | --- |
+| [0001](../third_party/java-libpst/patches/0001-bound-pst-node-decoding.patch) | Bounds and cancellation checks run inside the bundled decoder before it reads, allocates or inflates blocks. |
+| [0002](../third_party/java-libpst/patches/0002-fix-table-row-block-offsets.patch) | Library code constructs the package-private row parser directly. Keep the block-capacity and row-offset fixes and the truncated-row check at that point. [Related upstream multi-block fix](https://github.com/rjohnsondev/java-libpst/commit/0dc152b6192b87747d596f22cfce52bd9a3bf063) · [Related upstream row-end check](https://github.com/rjohnsondev/java-libpst/pull/17) |
+| [0003](../third_party/java-libpst/patches/0003-handle-subnode-index-blocks.patch) | The SIBLOCK fix overrides package-private parser methods. The subclass's existing factory keeps ownership of the file handle during construction. |
+| [0004](../third_party/java-libpst/patches/0004-access-native-message-properties.patch) | Native References, attachment payload presence and the encoded RTF property require access to protected members on objects returned by the parser. |
+
+Patch 0001 is applied by the [bundled JAR build recipe](../scripts/build_patched_libpst.py).
+Patches 0002–0004 are the creator source overlay. Apply them from the root of the
+extracted upstream source JAR. The resulting files belong under
+`src/main/java/com/pff/` in the creator. Patch 0004 calls the creator's
+[`CompressedRtf`](../src/main/java/eapdf/CompressedRtf.java) helper, which now owns
+the header check shared by PST and MSG. `EaPdfPstProperties.checkRtfHeader`
+delegates to the helper for callers of the existing entry point.
+
+Phase 2 restored the upstream field initializers and comment and removed the
+unused padding calculation from the patched row loop. Existing uncommitted
+header and block checks in `EaPdfPstFile` apply cleanly on top of this overlay.
+
+On machines without a usable display, run the Java 21 suite under `xvfb-run -a`
+with loopback available for the OAuth callback test. During sample regeneration,
+set `-Djava.io.tmpdir` through `JAVA_TOOL_OPTIONS` to a dedicated temporary
+directory when tests or other conversions run concurrently. The conversion
+supervisor inspects that directory for abandoned workspaces.
 
 ## License and notices
 
@@ -33,7 +53,12 @@ provenance in its license inventory. [Upstream licensing statement](https://gith
 [Third-party notices](../THIRD_PARTY_NOTICES.md) ·
 [License inventory](THIRD_PARTY_LICENSES.md#renderer-and-patched-dependencies)
 
-## Classified differences and coverage
+## Phase 1 classified differences and coverage
+
+The diffs below record the tracked sources at `17cfa21` before Phase 2.
+Hunk locations use upstream line numbers for the replacement class and EA-PDF
+line numbers for the two additions. The working-tree note records the changes
+to `EaPdfPstFile` that were uncommitted during the review.
 
 Categories are **(a)** security or resource hardening, **(b)** bug fix,
 **(c)** EA-PDF-specific feature, and **(d)** cosmetic or formatting.
@@ -81,32 +106,33 @@ repair subnode parsing and includes the following supporting changes.
 
 The override and leaf lookup use package-private methods. The opening
 convenience uses public file-content APIs and can be assessed separately.
-Upstream's development branch has a related SIBLOCK parser. Its presence
-does not establish equivalence to the local bounds and duplicate checks.
-[Upstream development PSTFile](https://github.com/rjohnsondev/java-libpst/blob/develop/src/main/java/com/pff/PSTFile.java)
+Upstream added a related SIBLOCK parser. Verify its bounds and duplicate
+handling before replacing the local implementation.
+[Upstream SIBLOCK commit](https://github.com/rjohnsondev/java-libpst/commit/ebb3563f8416d8f670a81480a358364f1414f527)
 
 ### EaPdfPstProperties
 
 [Unified addition diff](vendored-libpst/EaPdfPstProperties.java.diff) ·
 [PstHeaderExportTests](../src/test/java/eapdf/PstHeaderExportTests.java) ·
 [RealWorldInputTests](../src/test/java/eapdf/RealWorldInputTests.java) ·
-[RtfExpansionLimitTests](../src/test/java/eapdf/RtfExpansionLimitTests.java)
+[RtfExpansionLimitTests](../src/test/java/eapdf/RtfExpansionLimitTests.java) ·
+[PstRtfLimitTests](../src/test/java/com/pff/PstRtfLimitTests.java)
 
-The `+1,39` addition hunk is primarily **(c)**. It bridges the converter
-to native properties and includes the following bug fix and resource checks.
+The `+1,39` addition hunk includes category **(a)** RTF security hardening,
+a native-property bridge, and a missing-attachment bug fix.
 
 | Added region | Category | Change and reason | Test coverage |
 | --- | --- | --- | --- |
 | `internetReferences` | (c) | Preserve the native References property when the transport header supplies none. Use the library's string decoding, including code-page and external-value handling. | `PstHeaderExportTests.suppliedPstReplyExportsItsNativeReferencesWhenTheTransportHeaderIsAbsent` checks reconstruction from `attached-message.pst`. |
 | `hasAttachmentPayload` | (b) | Check for the attachment data property before opening the stream. In 0.9.3, the public stream and size methods dereference the missing property. EA-PDF reports the missing attachment and can retain the rest of the message. | `RealWorldInputTests.missingRealPstAttachmentIsReportedWithoutNullDereference` checks the diagnostic. `realPstAttachmentExportsRetainCountAndPayload` checks native payload preservation. |
-| `checkRtfHeader` | (a) | Check the header length, declared decoded size and actual uncompressed payload length before decoding. The helper also serves MSG preflight. | `RtfExpansionLimitTests.compressedRtfSizeIsCheckedBeforeLibraryAllocation` checks decoded-size and uncompressed payload limits. **Gap** for a short RTF header passed directly to the helper. |
-| `boundedRtf` | (a) | Cap encoded bytes before reading external data or passing an inline body to the decoder. Validate the header before `LZFu.decode`. | `RealWorldInputTests.realPstEmptyRtfBodyRetainsTheNativeRtf` checks valid RTF preservation. **Gap** for PST rejection paths, including inline and external encoded sizes and decoded size through the PST call path. |
+| `checkRtfHeader` | (a) | Check the header length, declared decoded size and actual uncompressed payload length before decoding. The helper also serves MSG preflight. | `RtfExpansionLimitTests.compressedRtfSizeIsCheckedBeforeLibraryAllocation` checks decoded-size and uncompressed payload limits. `PstRtfLimitTests.shortRtfHeaderIsRejectedBeforeDecoding` checks truncated headers. |
+| `boundedRtf` | (a) | Cap encoded bytes before reading external data or passing an inline body to the decoder. Validate the header before `LZFu.decode`. | `RealWorldInputTests.realPstEmptyRtfBodyRetainsTheNativeRtf` checks valid RTF preservation. `PstRtfLimitTests` checks inline and external encoded and decoded limits, rejection before reading external data, and decoding a body at both limits. |
 
 The 0.9.3 APIs expose the RTF body after decoding and give no public
 equivalent to these native-property lookups on existing PST objects.
-`checkRtfHeader` depends only on byte-array and size inputs. It is a candidate
-to move independently while retaining the entry point used by the existing
-test.
+Keep `checkRtfHeader` and `boundedRtf` in place as category (a) security
+hardening. Prepare upstream changes for RTF header validation and bounded
+PST RTF retrieval.
 
 ### Existing working-tree hardening
 

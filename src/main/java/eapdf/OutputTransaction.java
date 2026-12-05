@@ -30,6 +30,7 @@ final class OutputTransaction implements AutoCloseable {
   private final Set<Path> replacements = new java.util.HashSet<>();
   private final Map<Path, Entry> completed = new LinkedHashMap<>();
   private final Path ready;
+  private long outputSequence;
   private long readySequence;
   private static final String LOCK_FILENAME = ".eapdf-publication.lock";
   private static final String PUBLICATION_DIRECTORY = ".eapdf-publication";
@@ -68,7 +69,7 @@ final class OutputTransaction implements AutoCloseable {
     Path output = destination.toAbsolutePath().normalize();
     if (output.startsWith(directory) || workspace != null && output.startsWith(workspace)) return output;
     Entry entry = entries.computeIfAbsent(output, key -> new Entry(key.toString(),
-        directory.resolve(String.format("%06d", entries.size()) + ".asset").toString(), 0, "", !replacements.contains(key)));
+        directory.resolve(String.format("%06d", outputSequence++) + ".asset").toString(), 0, "", !replacements.contains(key)));
     return Path.of(entry.staged());
   }
 
@@ -135,6 +136,19 @@ final class OutputTransaction implements AutoCloseable {
     });
   }
 
+  static void discardFailedWrite(Path destination) throws IOException {
+    OutputTransaction transaction = active;
+    if (transaction == null) return;
+    synchronized (transaction) {
+      Path target = destination.toAbsolutePath().normalize();
+      Entry entry = transaction.entries.get(target);
+      if (entry == null) return;
+      if (transaction.completed.containsKey(target) || !Files.notExists(Path.of(entry.staged()), LinkOption.NOFOLLOW_LINKS))
+        throw new IOException("Cannot discard a completed or existing staged output: " + target);
+      transaction.entries.remove(target);
+    }
+  }
+
   boolean incremental() {
     return ready != null;
   }
@@ -170,7 +184,7 @@ final class OutputTransaction implements AutoCloseable {
         Path staged = stage(destination);
         if (staged.equals(destination)) throw new IOException("Child destination is inside working storage");
         Files.move(source, staged);
-        queue(destination, new Entry(entry.destination(), staged.toString(), entry.size(), entry.sha256(), entry.createOnly()));
+        queue(destination, new Entry(entry.destination(), staged.toString(), entry.size(), entry.sha256(), true));
         Files.delete(receipt);
       }
     }
@@ -567,18 +581,19 @@ final class OutputTransaction implements AutoCloseable {
       Path prepared = Path.of(file.prepared());
       Path backup = file.backup() == null ? null : Path.of(file.backup());
       if (!committed) {
+        String preparedIdentity = file.preparedIdentity();
         boolean exists = Files.exists(destination, LinkOption.NOFOLLOW_LINKS);
         boolean linked = backup == null && Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)
             && Files.isRegularFile(prepared, LinkOption.NOFOLLOW_LINKS) && Files.isSameFile(destination, prepared);
-        if (linked && (file.preparedIdentity() == null || file.preparedIdentity().equals(fileIdentity(destination)))) {
+        if (linked && (preparedIdentity == null || preparedIdentity.equals(fileIdentity(destination)))) {
           Files.delete(destination);
-        } else if (file.preparedIdentity() == null) {
+        } else if (preparedIdentity == null) {
           if (exists && !Files.exists(prepared, LinkOption.NOFOLLOW_LINKS))
             throw new IOException("Publication recovery cannot prove ownership of " + destination);
           if (!exists && backup != null && Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) replaceOutput(backup, destination);
-        } else if (file.preparedIdentity() != null && !file.preparedIdentity().isEmpty()
+        } else if (!preparedIdentity.isEmpty()
             && !Files.exists(prepared, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)
-            && file.preparedIdentity().equals(fileIdentity(destination))) {
+            && preparedIdentity.equals(fileIdentity(destination))) {
           if (backup == null) Files.delete(destination);
           else replaceOutput(backup, destination);
         }

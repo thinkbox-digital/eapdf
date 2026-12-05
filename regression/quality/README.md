@@ -20,7 +20,7 @@ normal conversion defaults remain disabled. No visual threshold was relaxed.
 
 - EML: Python email parsing checks headers, original bytes, attachment hashes and body text.
 - MSG: independent olefile parsing checks transport/native fields and attachment bytes.
-- MBOX: Python mailbox/email parsing checks the two Enron messages and their derivatives.
+- MBOX: Python mailbox and email parsing checks both Enron messages, their RFC822 copies, and the retained original mailbox bytes.
 - Java validation must establish both EA-PDF and PDF/A PASS; source hashes and publication receipts must agree.
 - Existing raster baselines use the pinned PyMuPDF version. A difference requires review.
 
@@ -45,3 +45,10 @@ with 2.144% to 7.085% of pixels differing. The two attachment pages had no
 changes at the comparison threshold. All source and attachment fidelity,
 page-count, and standalone Java validation checks passed. The four reviewed
 reference images use the existing rasterizer and comparison threshold.
+
+For EA-PDF Main 2.7.0-beta.7, PyMuPDF 2.2 rendered the public six-page suite.
+The compact conversion notice changed 7.766% of the first MSG page. The
+second page and the EML and MBOX pages matched the existing images at the
+gate’s per-pixel threshold. The reviewed MSG first page is the updated
+baseline. The page counts and original email, mailbox, and attachment bytes
+passed their separate checks.

@@ -16,7 +16,7 @@ Start with the [user guide](manual/user-manual.html) or [PDF manual](EA-PDF_User
 | Privacy | [Privacy policy](site/privacy.md) |
 | Security and licensing | [Security](security/HARDENING.md), [licenses](THIRD_PARTY_LICENSES.md) |
 | Developer libraries | [Packages](PACKAGES.md), [renderer patches](RENDERER.md) |
-| Changes and checks | [Main 2.7.0-beta.6 release notes](releases/2.7.0-beta.6.md), [release package acceptance](../TECHNICAL_GUIDE.md#release-package-acceptance), [history](CHANGELOG.md) |
+| Changes and checks | [Main 2.7.0-beta.7 release notes](releases/2.7.0-beta.7.md), [release package acceptance](../TECHNICAL_GUIDE.md#release-package-acceptance), [history](CHANGELOG.md) |
 
 Edit the relevant guide when behaviour changes. The website is built from the
 HTML manual and selected Markdown pages; the PDF manual needs a separate rebuild.

@@ -260,7 +260,7 @@ class MsgReader {
               && !"__nameid_version1.0".equalsIgnoreCase(item.getName())) {
             ProcessingLimits.checkMessage(document.getSize(), "compressed MSG RTF");
             try (var input = new org.apache.poi.poifs.filesystem.DocumentInputStream(document)) {
-              com.pff.EaPdfPstProperties.checkRtfHeader(input.readNBytes(16), document.getSize(), ProcessingLimits.bodyCharacters());
+              CompressedRtf.checkHeader(input.readNBytes(16), document.getSize(), ProcessingLimits.bodyCharacters());
             }
           }
         }

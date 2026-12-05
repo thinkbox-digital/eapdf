@@ -257,7 +257,7 @@ class MimeTraversalTests {
 
     EmailRecord record = EmlReader.readRfc822Bytes(raw, "body.eml", "body.eml", "", List.of(), false);
 
-    assertTrue(record.textBody.contains("MIME message body could not be read"));
+    assertTrue(record.textBody.contains("The email body could not be read."));
     assertTrue(record.diagnosticCodes.containsValue(ConversionDiagnostic.Code.SOURCE_INCOMPLETE));
     assertOriginalSource(raw, record);
   }
@@ -276,7 +276,9 @@ class MimeTraversalTests {
     var attachment=new Leaf("application/octet-stream",new byte[]{1,2,3});attachment.setHeader("Content-Disposition","attachment; filename=sample.bin");
     var ignored=new Leaf("application/octet-stream",new byte[]{4,5});
     var message=message(body,attachment,ignored);var reads=new EmlReader.MimeReads(message);var record=new EmailRecord();
-    assertTrue(EmlReader.extractBodyChoice(message,record,false,reads).text.startsWith("Body\nUnsupported email body"));
+    var choice = EmlReader.extractBodyChoice(message, record, false, reads);
+    assertTrue(choice.text.startsWith("Body\nThe email body uses a format the Creator cannot display."));
+    assertTrue(choice.renderWarnings.stream().anyMatch(warning -> warning.contains("application/octet-stream")));
     EmlReader.collectRfc822AssociatedFiles(message,record.associatedFiles,record,false,new int[]{0},reads);reads.finish(record);
     assertEquals(1,body.opens);assertEquals(1,attachment.opens);assertEquals(1,ignored.opens);assertEquals(9,reads.decoded);
     reads.finish(record);assertEquals(1,ignored.opens);

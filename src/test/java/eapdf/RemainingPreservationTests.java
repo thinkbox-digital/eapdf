@@ -186,31 +186,31 @@ class RemainingPreservationTests {
               + EmailContentRegressionTests.section("encrypted", "application/octet-stream", "", "Unreadable encrypted payload") + "--encrypted--\r\n"
           : "Unreadable encrypted payload";
       EmailRecord record = EmailContentRegressionTests.parse(type, payload);
-      Assertions.assertTrue(record.textBody.contains("Encrypted email body could not be rendered"));
+      Assertions.assertTrue(record.textBody.contains("The email body is encrypted and could not be displayed."));
       Assertions.assertEquals(1, record.conversionWarnings.size());
       Assertions.assertTrue(new String(record.sourceBytes, StandardCharsets.UTF_8).contains("Unreadable encrypted payload"));
     }
     EmailRecord record = EmailContentRegressionTests.parse("application/pkcs7-mime; smime-type=enveloped-data", "encrypted payload");
     byte[] pdf = PdfMailWriter.buildSingleMessagePdf(tempDir.resolve("encrypted.pdf"), record, TestSupport.fontPath(), TestSupport.iccPath(), false, tempDir, 1, "s").pdfBytes;
     try (PDDocument document = Loader.loadPDF(pdf)) {
-      Assertions.assertTrue(new PDFTextStripper().getText(document).contains("Encrypted email body could not be rendered"));
+      Assertions.assertTrue(new PDFTextStripper().getText(document).contains("The email body is encrypted and could not be displayed."));
       Assertions.assertArrayEquals(record.sourceBytes, AttachmentProfilePolicyTests.bytes(AttachmentProfilePolicyTests.files(document).values().iterator().next()));
     }
     EmailRecord empty = EmailContentRegressionTests.parse("text/plain", "");
     Assertions.assertTrue(empty.conversionWarnings.isEmpty());
     EmailRecord unsupported = EmailContentRegressionTests.parse("application/unknown-body", "Unreadable body");
-    Assertions.assertTrue(unsupported.textBody.contains("Unsupported email body could not be rendered"));
+    Assertions.assertTrue(unsupported.textBody.contains("The email body uses a format the Creator cannot display."));
     Assertions.assertEquals(1, unsupported.conversionWarnings.size());
     EmailRecord alternative = EmailContentRegressionTests.parse("multipart/alternative; boundary=choices",
         EmailContentRegressionTests.section("choices", "text/plain", "", "Supported readable alternative")
             + EmailContentRegressionTests.section("choices", "application/unknown-body", "", "Unreadable alternative") + "--choices--\r\n");
     Assertions.assertTrue(alternative.textBody.contains("Supported readable alternative"));
-    Assertions.assertFalse(alternative.textBody.contains("could not be rendered"));
+    Assertions.assertFalse(alternative.textBody.contains("The email body uses a format the Creator cannot display."));
     Assertions.assertTrue(alternative.conversionWarnings.isEmpty(), "A discarded alternative is not the rendered email body");
     EmailRecord mixed = EmailContentRegressionTests.parse("multipart/mixed; boundary=sections",
         EmailContentRegressionTests.section("sections", "text/plain", "", "Readable section")
             + EmailContentRegressionTests.section("sections", "application/unknown-body", "", "Unreadable section") + "--sections--\r\n");
-    Assertions.assertTrue(mixed.textBody.contains("could not be rendered"));
+    Assertions.assertTrue(mixed.textBody.contains("The email body uses a format the Creator cannot display."));
     Assertions.assertEquals(1, mixed.conversionWarnings.size(), "An unsupported section actually selected for rendering still needs a warning");
   }
 

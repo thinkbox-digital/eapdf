@@ -1,5 +1,6 @@
 import {element,text,button} from './viewer-elements.js';
 import {messageLabel} from './message-tree.js';
+import {chronological} from './message-order.js';
 import {treeIcon} from './viewer-icons.js';
 import {resolveStep,invalidateFullTextIndex,fullTextPageOwners} from './fulltext-index.js';
 import {metadataSearchText} from './metadata-search.js';
@@ -208,7 +209,7 @@ async filterMessages():Promise<void>{
   element('filter-status').textContent='Finding emails…';
   try{
     const result=await this.metadataIndex;checkIndex();if(revision!==this.filterRevision||query!==this.filter.value.trim().toLowerCase())return;
-    const matches=result.messages.filter(m=>textMatches(m.searchText,query).length>0);
+    const matches=chronological(result.messages.filter(m=>textMatches(m.searchText,query).length>0),item=>item.sent);
     this.filtered={root,matches,index:-1};
     const matchIndices=new Map(matches.map((item,index)=>[item,index]));
     const create=(item:IndexedMessage)=>{const row=text('li',''),name=item.document.split(' / ').at(-1)!;

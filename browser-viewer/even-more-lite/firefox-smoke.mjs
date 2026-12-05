@@ -47,8 +47,8 @@ try{
  if(process.env.EAPDF_CORPUS)for(const profile of ['1s','1si','1m','1mi','1c','1ci']){
   await open(join(process.env.EAPDF_CORPUS,`eml_sample_${profile}.pdf`));
   if(['1c','1ci'].includes(profile)){
-   assert.ok(await evaluate("return [...document.querySelectorAll('#tree button')].some(button=>/\\.pdf$/i.test(button.textContent))"));
-   await evaluate("[...document.querySelectorAll('#tree button')].find(button=>/\\.pdf$/i.test(button.textContent)).click()");await idle();
+   assert.ok(await evaluate("return Boolean(document.querySelector('#tree button[data-file-id]'))"));
+   await evaluate("document.querySelector('#tree button[data-file-id]').click()");await idle();
    assert.equal(await evaluate("return document.querySelector('#back').disabled"),false);
    await evaluate("document.querySelector('#back').click()");await idle();
   }else{await evaluate("document.querySelector('#tree button').click()");await idle();}

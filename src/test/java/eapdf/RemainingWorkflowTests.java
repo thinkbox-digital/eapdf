@@ -66,11 +66,36 @@ class RemainingWorkflowTests {
     } finally {
       System.setOut(previous);
     }
-    Assertions.assertTrue(messages.toString(StandardCharsets.UTF_8).contains("unsupported extension"));
+    Assertions.assertTrue(messages.toString(StandardCharsets.UTF_8).contains("unrecognized email format"));
     Assertions.assertTrue(messages.toString(StandardCharsets.UTF_8).contains("not an Outlook MSG or RFC 822 email"));
     Path email = tempDir.resolve("valid.eml");
     Files.writeString(email, "Date: Fri, 16 Oct 2026 12:00:00 +0000\r\nSubject: Valid\r\n\r\nBody");
     Assertions.assertEquals(List.of(email.toString()), EmailToPDFA.collectInputs(tempDir.toString()));
+  }
+
+  @Test
+  void detectsThunderbirdMailboxesByTheirFirstSeparator() throws Exception {
+    String message = "\uFEFFFrom - Fri Oct 23 12:00:00 2026\r\nX-Mozilla-Status: 0001\r\n"
+        + "X-Mozilla-Status2: 00000000\r\nContent-Length: 9999\r\n"
+        + "From: sender@example.org\r\nDate: Fri, 23 Oct 2026 12:00:00 +0000\r\nSubject: Saved mail\r\n\r\nBody\r\n"
+        + "From - Fri Oct 23 12:05:00 2026\r\n"
+        + "From: sender@example.org\r\nDate: Fri, 23 Oct 2026 12:05:00 +0000\r\nSubject: Another message\r\n\r\nBody\r\n";
+    Path inbox = Files.writeString(tempDir.resolve("Inbox"), message);
+    Path dottedName = Files.writeString(tempDir.resolve("Projects.2026"), message);
+    Path index = Files.writeString(tempDir.resolve("Inbox.msf"), "// <!-- <mdb:mork:z v=\"1.4\"/> -->");
+    Path note = Files.writeString(tempDir.resolve("notes"), "From an ordinary note\n");
+
+    Assertions.assertEquals(List.of(inbox.toString(), dottedName.toString()), EmailToPDFA.collectInputs(tempDir.toString()));
+    Assertions.assertEquals(Files.size(inbox) + Files.size(dottedName), PstJobBudget.inputBytes(tempDir));
+    Assertions.assertThrows(Common.UserFacingException.class, () -> EmailToPDFA.readAny(index.toString(), "", List.of(), false));
+    Assertions.assertThrows(Common.UserFacingException.class, () -> EmailToPDFA.readAny(note.toString(), "", List.of(), false));
+    for (Path mailbox : List.of(inbox, dottedName)) {
+      var records = EmailToPDFA.readAny(mailbox.toString(), "", List.of(), false);
+      Assertions.assertEquals(2, records.size());
+      Assertions.assertEquals("mbox", records.get(0).sourceType);
+      Assertions.assertEquals(mailbox.getFileName().toString(), records.get(0).folderPath);
+      Assertions.assertEquals("Saved mail", records.get(0).subject);
+    }
   }
 
   @Test
@@ -218,9 +243,9 @@ class RemainingWorkflowTests {
 
   @Test
   void collectionSummaryCountsMessagesOnceAcrossFolderAliases() throws Exception {
-    var first = AttachmentProfilePolicyTests.record("First subject must not appear on cover");
+    var first = AttachmentProfilePolicyTests.record("Message without a finding");
     first.folderMemberships.addAll(List.of("Collection/Inbox", "Collection/Sent"));
-    var second = AttachmentProfilePolicyTests.record("Second subject must not appear on cover");
+    var second = AttachmentProfilePolicyTests.record("Message with a finding");
     second.folderMemberships.add("Collection/Sent");
     second.sourceProblems.add("Missing original data");
     try (var cover = new PayloadStore(); var document = PdfCollectionSupport.buildCollectionStartPage(
@@ -229,10 +254,10 @@ class RemainingWorkflowTests {
       Assertions.assertTrue(text.contains("Messages 2"), text);
       Assertions.assertTrue(text.contains("Folders 2"), text);
       Assertions.assertTrue(text.contains("Attachments 2"), text);
-      Assertions.assertTrue(text.contains("INCOMPLETE SOURCE"), text);
-      Assertions.assertTrue(text.contains("1 message(s) have source-data warnings"), text);
+      Assertions.assertTrue(text.contains("Archive incomplete"), text);
+      Assertions.assertTrue(text.contains("1 archived message has a conversion notice"), text);
       Assertions.assertFalse(text.contains(first.subject));
-      Assertions.assertFalse(text.contains(second.subject));
+      Assertions.assertTrue(text.contains(second.subject), text);
       Assertions.assertEquals(1, document.getNumberOfPages());
     }
   }

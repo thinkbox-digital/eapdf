@@ -287,7 +287,7 @@ class CreatorAccuracyTests {
         Assertions.assertTrue(text.contains("WARNING — Validation requires review"), text);
         Assertions.assertTrue(text.contains("Review <initial> and final reports."));
         Assertions.assertTrue(text.contains("Original body"));
-        Assertions.assertFalse(text.contains("INCOMPLETE SOURCE"));
+        Assertions.assertFalse(text.contains("Conversion notice"));
         Assertions.assertFalse(TestSupport.metadataXml(document).contains("<conversion:status>INCOMPLETE</conversion:status>"));
       }
       Assertions.assertTrue(record.sourceProblems.isEmpty());
@@ -326,7 +326,7 @@ class CreatorAccuracyTests {
         }
         Assertions.assertTrue(embeddedBold, "The warning page must use real embedded bold text");
         String text = new PDFTextStripper().getText(document);
-        Assertions.assertTrue(text.contains("INCOMPLETE SOURCE"));
+        Assertions.assertTrue(text.contains("Conversion notice"));
         Assertions.assertTrue(text.contains("Original body"));
         String xml = TestSupport.metadataXml(document);
         Assertions.assertFalse(xml.contains("<pdfmailmeta:Sent>"));
@@ -349,8 +349,10 @@ class CreatorAccuracyTests {
     var record = EmlReader.readRfc822Bytes(original, "control.eml", "control.eml", "", List.of(), false);
     try (PDDocument document = Loader.loadPDF(create(record, "s"))) {
       String text = new PDFTextStripper().getText(document).replaceAll("\\s+", " ");
-      Assertions.assertTrue(text.contains("INCOMPLETE SOURCE"));
-      Assertions.assertTrue(text.contains("unsupported header characters"));
+      Assertions.assertTrue(text.contains("Conversion notice"));
+      Assertions.assertTrue(text.contains("Some characters were removed from the message headers."));
+      Assertions.assertFalse(text.contains("unsupported header characters"));
+      Assertions.assertTrue(TestSupport.metadataXml(document).contains("unsupported header characters"));
       Assertions.assertTrue(TestSupport.metadataXml(document).contains("<conversion:status>INCOMPLETE</conversion:status>"));
       boolean preserved = false;
       for (var spec : document.getDocumentCatalog().getNames().getEmbeddedFiles().getNames().values()) {
@@ -379,7 +381,46 @@ class CreatorAccuracyTests {
       try (PDDocument document = Loader.loadPDF(output.toFile())) {
         String xml = TestSupport.metadataXml(document);
         Assertions.assertTrue(xml.contains("<conversion:status>INCOMPLETE</conversion:status>"));
-        Assertions.assertTrue(new PDFTextStripper().getText(document).contains("INCOMPLETE"));
+        Assertions.assertTrue(new PDFTextStripper().getText(document).contains("Archive incomplete"));
+        Assertions.assertTrue(xml.contains("<conversion:findings>"), "The PDF must carry a structured conversion finding");
+        Assertions.assertTrue(xml.contains("SOURCE_INCOMPLETE"));
+        if (profile.startsWith("m")) {
+          try (var text = new java.io.StringWriter()) {
+            var stripper = new PDFTextStripper();
+            stripper.setEndPage(1);
+            stripper.writeText(document, text);
+            Assertions.assertTrue(text.toString().contains("Archive incomplete"));
+          }
+          if (profile.equals("m")) {
+            var sourceLink = document.getPage(0).getAnnotations().stream()
+                .filter(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment.class::isInstance)
+                .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment.class::cast)
+                .map(annotation -> {
+                  try {
+                    return annotation.getFile();
+                  } catch (java.io.IOException error) {
+                    throw new java.io.UncheckedIOException(error);
+                  }
+                })
+                .filter(org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification.class::isInstance)
+                .map(org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification.class::cast)
+                .filter(file -> file.getFilename().contains("missing"))
+                .findFirst().orElseThrow();
+            byte[] source = sourceLink.getEmbeddedFile().toByteArray();
+            Assertions.assertTrue(new String(source, StandardCharsets.UTF_8).contains("Missing-date body"),
+                "The cover file link must open the original for the affected message");
+          } else {
+            var jump = document.getPage(0).getAnnotations().stream()
+                .filter(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::isInstance)
+                .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::cast)
+                .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink::getAction)
+                .filter(org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo.class::isInstance)
+                .map(org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo.class::cast)
+                .findFirst().orElseThrow();
+            var target = (org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination) jump.getDestination();
+            Assertions.assertEquals(1, target.retrievePageNumber(), "The archive summary must link to the affected message");
+          }
+        }
         Assertions.assertTrue(xml.contains("<pdfmailmeta:Sent>" + complete.sentXmp + "</pdfmailmeta:Sent>"));
         xml = xml.replace("<conversion:status>INCOMPLETE</conversion:status>", "");
         document.getDocumentCatalog().getMetadata().importXMPMetadata(xml.getBytes(StandardCharsets.UTF_8));

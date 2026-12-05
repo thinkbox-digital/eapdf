@@ -9,6 +9,7 @@ import {isPdf,canView} from './attachment-types.js';
 import {AttachmentViewer} from './attachment-viewer.js';
 import {treeIcon} from './viewer-icons.js';
 import {messageLabel} from './message-label.js';
+import {alphabeticalFolders,chronological} from './message-order.js';
 import type {AssociatedFile,EmbeddedStream} from './domain/inspection.js';
 
 const element=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -128,33 +129,48 @@ pages.onAttachment=(page,annotation)=>void perform(async check=>{
   await followAsset(doc,file,stream,check);
 });
 function messageRows(doc:BrowserDocument,container:HTMLElement):void {
-  for(const [index,message] of doc.inspection.messages.entries()){
-    const record=doc.details.get(message.metadataRecordId),label=record?.Subject||record?.subject||`Message ${index+1}`;
+  const messages=doc.inspection.messages.map((message,index)=>({message,index,record:doc.details.get(message.metadataRecordId)}));
+  for(const {message,index,record} of chronological(messages,item=>item.record?.Sent)){
+    const label=record?.Subject||record?.subject||`Message ${index+1}`;
     const body=messagePages(doc.inspection,message);
     if(!body.length&&doc.inspection.collection.value)continue;
     const button=row(label,async()=>{doc.selectedMessage=message.id;showAssets();if(body.length){doc.page=body[0]!;await render();status(notice(doc));}else status('Email metadata is available, but its body page is not identified in this PDF.');},container,'message',record);
     button.dataset.documentId=doc.inspection.documentId;button.dataset.messageId=message.id;
   }
 }
+function memberDetails(doc:BrowserDocument,file:AssociatedFile):Record<string,string>|undefined {
+  const recorded=doc.collectionHeaders.get(file.id),opened=doc.childLabels?.get(file.id);
+  return recorded&&opened?{...opened,From:recorded.From||opened.From||'',Sent:recorded.Sent||opened.Sent||''}:recorded??opened;
+}
 function navigation(active:BrowserDocument):void {
   const doc=active.parent?.inspection.collection.value?active.parent:active;tree.replaceChildren();
   if(doc.inspection.collection.value){const note=document.createElement('p');note.className='collection-note';note.textContent='Open an embedded PDF below to read its message and files.';tree.append(note);}
   messageRows(doc,tree);
-  const collection=doc.inspection.collection.value,folders=new Map<string,HTMLElement>();
-  // Resolve parent folders iteratively; malformed cycles fall back to the root.
-  const pending=[...(collection?.folders??[])];
-  for(let pass=0;pending.length&&pass<=32;pass++)for(let index=pending.length-1;index>=0;index--){
-    const folder=pending[index]!;if(folder.parentId&&!folders.has(folder.parentId))continue;
+  const collection=doc.inspection.collection.value;
+  const ordered=alphabeticalFolders(collection?.folders??[]),byId=new Map(ordered.map(folder=>[folder.id,folder]));
+  const folders=new Map<string,{details:HTMLDetailsElement;contents:HTMLElement}>();
+  for(const folder of ordered){
+    const seen=new Set([folder.id]);let parent=folder.parentId,valid=true;
+    while(parent){
+      if(seen.has(parent)||!byId.has(parent)){valid=false;break;}
+      seen.add(parent);parent=byId.get(parent)!.parentId;
+    }
+    if(!valid)continue;
     const details=document.createElement('details'),summary=document.createElement('summary'),contents=document.createElement('div');
     summary.textContent=folder.name.value??'Folder';summary.prepend(treeIcon('folder'));details.open=true;details.append(summary,contents);
-    (folders.get(folder.parentId??'')??tree).append(details);folders.set(folder.id,contents);pending.splice(index,1);
+    folders.set(folder.id,{details,contents});
   }
-  for(const file of doc.inspection.files){
+  for(const folder of ordered){
+    const item=folders.get(folder.id);
+    if(item)(folders.get(folder.parentId??'')?.contents??tree).append(item.details);
+  }
+  const files=collection?chronological(doc.inspection.files,file=>memberDetails(doc,file)?.Sent):doc.inspection.files;
+  for(const file of files){
     const folderIds=collection?.entries.find(entry=>entry.fileId===file.id)?.folderIds.value;
-    const container=folderIds?.length===1?folders.get(folderIds[0]!)??tree:tree;
+    const container=folderIds?.length===1?folders.get(folderIds[0]!)?.contents??tree:tree;
     const stream=file.streams.find(stream=>stream.efKeys.includes('/UF'))??file.streams[0];
     if(stream&&isPdf(file,stream)){
-      const label=doc.childLabels?.get(file.id),button=row(label?.Subject??fileLabel(file),check=>followAsset(doc,file,stream,check),container,'document',label);button.dataset.fileId=file.id;
+      const label=memberDetails(doc,file),button=row(label?.Subject??fileLabel(file),check=>followAsset(doc,file,stream,check),container,'document',label);button.dataset.fileId=file.id;
       if(active.parentFileId===file.id&&active.inspection.messages.length>1)messageRows(active,container);
     }
   }
@@ -166,7 +182,8 @@ viewport.addEventListener('wheel',event=>{
   const doc=current,parent=doc?.parent,direction=event.deltaY>0?1:-1;
   if(wheelConsumed||busy||!doc||!parent||doc.inspection.collection.value||!doc.inspection.messages.length)return;
   if(direction===1?viewport.scrollTop+viewport.clientHeight<viewport.scrollHeight-2:viewport.scrollTop>2)return;
-  const siblings=folderFiles(parent.inspection,doc.parentFileId??''),index=siblings.findIndex(file=>file.id===doc.parentFileId);if(index<0||siblings[index]!.streams.filter(stream=>isPdf(siblings[index]!,stream)).length!==1)return;
+  const siblings=chronological(folderFiles(parent.inspection,doc.parentFileId??''),file=>memberDetails(parent,file)?.Sent);
+  const index=siblings.findIndex(file=>file.id===doc.parentFileId);if(index<0||siblings[index]!.streams.filter(stream=>isPdf(siblings[index]!,stream)).length!==1)return;
   wheelConsumed=true;event.preventDefault();void perform(async check=>{
     for(let next=index+direction;next>=0&&next<siblings.length;next+=direction){
       const file=siblings[next]!,streams=file.streams.filter(stream=>isPdf(file,stream));if(!streams.length)continue;

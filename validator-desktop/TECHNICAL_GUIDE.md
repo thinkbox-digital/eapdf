@@ -42,7 +42,7 @@ From the repository root, using Java 21 and Maven:
 mvn -f validator-desktop/pom.xml verify
 ```
 
-On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.7.0-beta.6.jar`.
+On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.7.0-beta.7.jar`.
 Override the build directory with `-Deapdf.build.directory=/tmp/your-build`.
 No build files are written to the creator's `target/` directory.
 `verify` checks the final shaded JAR's manifest, ZIP CRCs, bundled runtime classes,
@@ -53,16 +53,16 @@ To build, verify and atomically replace the distributable:
 
 ```sh
 python3 scripts/package_validator.py
-sha256sum dist/eapdf-validator-2.7.0-beta.6.jar
+sha256sum dist/eapdf-validator-2.7.0-beta.7.jar
 ```
 
-Publish the shaded executable `eapdf-validator-2.7.0-beta.6.jar`.
+Publish the shaded executable `eapdf-validator-2.7.0-beta.7.jar`.
 The packaging command verifies the build before replacing the distributable.
 
 ## Run
 
 ```sh
-java -jar /path/to/eapdf-validator-2.7.0-beta.6.jar
+java -jar /path/to/eapdf-validator-2.7.0-beta.7.jar
 ```
 
 The JAR includes its runtime libraries, rules and specification references; only
@@ -142,6 +142,10 @@ sample, stop a second run and check temporary-file cleanup on a graphical deskto
 ```sh
 mvn -f validator-desktop/pom.xml -Deapdf.validator.uiTest=true test
 ```
+
+On Linux, run the desktop smoke test in a virtual display with
+`xvfb-run -a -s '-screen 0 2200x1300x24 -nolisten tcp'` before the Maven command.
+The test runner needs access to the local X11 socket.
 
 The app bundles veraPDF core 1.31.59, pdf-model 1.31.14, parser 1.31.76 and
 validation-model 1.31.245.
