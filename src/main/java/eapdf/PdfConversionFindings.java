@@ -1,0 +1,174 @@
+package eapdf;
+
+import com.google.gson.JsonObject;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
+import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitDestination;
+
+/** Conversion history that travels with the PDF. Page numbers are one-based physical indices. */
+final class PdfConversionFindings {
+  static final String NAMESPACE = "https://thinkbox.digital/ns/eapdf/conversion/1.0/";
+  private static final String LINK_BASE = "https://eapdf.invalid/conversion-page/";
+  private static final int MAX_DETAILS = 1600;
+
+  record Finding(String code, String messageGuid, String label, String details,
+                 String effect, String action, int page, String collectionKey) {
+    Finding(String code, String messageGuid, String label, String details, String effect, String action, int page) {
+      this(code, messageGuid, label, details, effect, action, page, "");
+    }
+
+    Finding atCollectionKey(Map<String, String> keys) {
+      return new Finding(code, messageGuid, label, details, effect, action, page, keys.getOrDefault(messageGuid, ""));
+    }
+
+    String metadata() {
+      JsonObject value = new JsonObject();
+      value.addProperty("code", code);
+      value.addProperty("mail_guid", messageGuid);
+      value.addProperty("label", label);
+      value.addProperty("details", details);
+      value.addProperty("effect", effect);
+      value.addProperty("action", action);
+      if (page > 0) value.addProperty("page", page);
+      if (!collectionKey.isBlank()) value.addProperty("collection_key", collectionKey);
+      return value.toString();
+    }
+  }
+
+  private PdfConversionFindings() {}
+
+  static List<Finding> message(EmailRecord record, int page) {
+    List<Finding> findings = new ArrayList<>();
+    var sourceWarnings = new java.util.HashSet<String>();
+    for (String warning : record.conversionWarnings) {
+      var code = record.diagnosticCodes.getOrDefault(warning, ConversionDiagnostic.Code.REVIEW_REQUIRED);
+      if (code == ConversionDiagnostic.Code.SEARCH_INDEX_UNAVAILABLE) continue;
+      if (code == ConversionDiagnostic.Code.SOURCE_INCOMPLETE) sourceWarnings.add(warning);
+      String details = code == ConversionDiagnostic.Code.BODY_FALLBACK && warning.startsWith("Reduced rendering: HTML failed (")
+          ? "The HTML body could not be rendered. The plain-text version may omit images, formatting, and links."
+          : ConversionDiagnostics.redactInfrastructure(record, warning);
+      findings.add(new Finding(code.name(), clean(record.mailGuid), label(record),
+          clean(details), code.effect, code.action, page));
+    }
+    for (String problem : record.sourceProblems) {
+      String warning = "INCOMPLETE SOURCE: " + problem;
+      if (sourceWarnings.contains(warning)) continue;
+      var code = ConversionDiagnostic.Code.SOURCE_INCOMPLETE;
+      findings.add(new Finding(code.name(), clean(record.mailGuid), label(record),
+          clean(ConversionDiagnostics.redactInfrastructure(record, warning)), code.effect, code.action, page));
+    }
+    return findings;
+  }
+
+  static List<Finding> collect(List<EmailRecord> records, Map<String, Integer> pages, boolean archive) {
+    List<Finding> findings = new ArrayList<>();
+    if (archive) for (var skipped : skippedInputs().entrySet()) {
+      String basename = java.nio.file.Path.of(skipped.getKey()).getFileName().toString();
+      findings.add(new Finding("INPUT_SKIPPED", "", clean(basename), skipped.getValue(),
+          "The input produced no messages in this archive.", "Review the source and convert it separately if needed.", 1));
+    }
+    for (EmailRecord record : records) findings.addAll(message(record, pages.getOrDefault(record.mailGuid, archive ? 0 : 1)));
+    return findings;
+  }
+
+  static void reportPublished(java.nio.file.Path output, int messages, List<Finding> findings) {
+    if (findings.isEmpty()) return;
+    System.out.println("PDF conversion findings: " + output.getFileName() + " — " + messages
+        + (messages == 1 ? " archived message, " : " archived messages, ")
+        + findings.size() + (findings.size() == 1 ? " finding." : " findings."));
+    for (Finding finding : findings.stream().limit(20).toList()) {
+      String line = finding.label + " — " + finding.details;
+      String location = finding.page > 0 ? " (page " + finding.page + ")" : "";
+      System.out.println("  PDF finding: " + singleLine(line) + location);
+    }
+    if (findings.size() > 20) System.out.println("  PDF finding: See the PDF for all findings.");
+  }
+
+  private static String singleLine(String text) {
+    return text.replaceAll("\\s+", " ").strip();
+  }
+
+  static Map<String, String> skippedInputs() {
+    Common.JobReport report = Common.ACTIVE_JOB.get();
+    return report == null ? Map.of() : new TreeMap<>(report.skippedArchiveInputs);
+  }
+
+  static String messageNotice(EmailRecord record) {
+    List<Finding> findings = message(record, 1);
+    if (findings.isEmpty()) return "";
+    boolean onlySource = findings.stream().allMatch(finding -> finding.code.equals("SOURCE_INCOMPLETE"));
+    if (onlySource) return ""; // The existing incomplete-source notice already presents these findings.
+    StringBuilder html = new StringBuilder("<div class='conversion-warning' data-eapdf-findings='true'><p class='warning-title'>"
+        + "<strong>Conversion limitations</strong></p><ul>");
+    for (Finding finding : findings) if (!finding.code.equals("SOURCE_INCOMPLETE"))
+      html.append("<li>").append(Common.escapeHtml(finding.details)).append("</li>");
+    html.append("</ul><p>").append(sourceAvailability(record)).append("</p></div>");
+    return html.toString();
+  }
+
+  static String sourceAvailability(EmailRecord record) {
+    return record.embedSourceMessage ? "See the embedded source message for the available original content."
+        : "This isolated copy omits the source message and native attachment contents.";
+  }
+
+  static String archiveSummary(List<EmailRecord> records, List<Finding> findings,
+                               Map<String, Integer> messagePages, boolean collection) {
+    if (findings.isEmpty()) return "";
+    long affected = records.stream().filter(record -> !message(record, 1).isEmpty()).count();
+    long skipped = findings.stream().filter(finding -> finding.code.equals("INPUT_SKIPPED")).count();
+    boolean incomplete = skipped > 0 || findings.stream().anyMatch(finding -> finding.code.equals("SOURCE_INCOMPLETE"));
+    StringBuilder html = new StringBuilder("<div class='conversion-warning'><p class='warning-title'><strong>")
+        .append(incomplete ? "Archive incomplete" : "Created with limitations")
+        .append("</strong></p><p>").append(records.size()).append(" messages archived. ")
+        .append(affected).append(affected == 1 ? " archived message has a conversion notice."
+            : " archived messages have conversion notices.");
+    if (skipped > 0) html.append(" ").append(skipped).append(skipped == 1 ? " input was skipped." : " inputs were skipped.");
+    if (collection && affected > 0) html.append(" Review the notices in the embedded messages.");
+    html.append("</p></div>");
+    if (collection && skipped == 0) return html.toString();
+    html.append(collection ? "<h2>Skipped inputs</h2><ul>" : "<h2>Conversion findings</h2><ul>");
+    for (Finding finding : findings) {
+      if (collection && !finding.code.equals("INPUT_SKIPPED")) continue;
+      html.append("<li><strong>").append(Common.escapeHtml(finding.label)).append("</strong> ")
+          .append(Common.escapeHtml(finding.details));
+      Integer messagePage = messagePages.get(finding.messageGuid);
+      if (messagePage != null) html.append(" <a href='").append(LINK_BASE).append(messagePage)
+          .append("'>Open message</a>");
+      html.append("</li>");
+    }
+    return html.append("</ul>").toString();
+  }
+
+  static void linkArchiveSummary(PDDocument document, int frontPages) throws java.io.IOException {
+    if (frontPages == 0) return;
+    for (int i = 0; i < frontPages; i++) {
+      for (var annotation : document.getPage(i).getAnnotations()) {
+        if (!(annotation instanceof PDAnnotationLink link) || !(link.getAction() instanceof PDActionURI action)
+            || action.getURI() == null || !action.getURI().startsWith(LINK_BASE)) continue;
+        int index = Integer.parseInt(action.getURI().substring(LINK_BASE.length())) - 1 + frontPages;
+        var destination = new PDPageFitDestination();
+        destination.setPage(document.getPage(index));
+        var jump = new PDActionGoTo();
+        jump.setDestination(destination);
+        link.setAction(jump);
+      }
+    }
+  }
+
+  static String label(EmailRecord record) {
+    String subject = clean(record.subject);
+    return subject.isBlank() ? "Email without a subject" : subject;
+  }
+
+  private static String clean(String value) {
+    String text = singleLine(Common.stripInvalidXml(Common.nz(value)));
+    if (text.codePointCount(0, text.length()) <= MAX_DETAILS) return text;
+    return text.substring(0, text.offsetByCodePoints(0, MAX_DETAILS)) + "…";
+  }
+}

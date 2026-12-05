@@ -175,6 +175,12 @@ public final class ViewerApplication extends Application {
     private final Map<MailNavigation.Message, TreeItem<NavigationRow>> messageRows = new HashMap<>();
     private final java.util.Set<Integer> expandedCollectionFolders = new java.util.HashSet<>();
     private VBox leftPanel;
+    private final Button conversionButton = button("Conversion history", "Show conversion findings", this::showConversionFindings);
+    private final Label conversionStatus = styled(new Label(), "sidebar-subtitle");
+    private final ListView<ConversionHistory.Finding> conversionFindings = styled(new ListView<>(), "sidebar-list");
+    private VBox filePane;
+    private VBox conversionPane;
+    private boolean showingConversion;
     private VBox rightPanel;
     private VBox welcome;
     private HBox paneRestorers;
@@ -310,7 +316,7 @@ public final class ViewerApplication extends Application {
         documentLocation.setMinWidth(0);
         documentLocation.getChildren().setAll(fileName, breadcrumbs);
         HBox.setHgrow(documentLocation, Priority.ALWAYS);
-        var global = styled(group(portfolioToggle, searchPane.openButton(), tools, close), "global-actions");
+        var global = styled(group(portfolioToggle, conversionButton, searchPane.openButton(), tools, close), "global-actions");
         var gap = spacer();
         var header = styled(new HBox(12, brand, open, gap, documentLocation, global), "viewer-toolbar");
         header.setAlignment(Pos.CENTER_LEFT);
@@ -503,8 +509,24 @@ public final class ViewerApplication extends Application {
             }
         });
         VBox.setVgrow(files, Priority.ALWAYS);
-        rightPanel = styled(new VBox(10, sidebarHeader(filesTitle, fileCount, "›", "Hide files pane", this::toggleFiles),
-                fileScope, files), "viewer-sidebar", "viewer-right");
+        filePane = new VBox(10, sidebarHeader(filesTitle, fileCount, "›", "Hide files pane", this::toggleFiles),
+                fileScope, files);
+        Label conversionTitle = styled(new Label("Conversion findings"), "sidebar-title");
+        conversionStatus.setWrapText(true);
+        conversionFindings.setPlaceholder(new Label("No findings to show."));
+        conversionFindings.setCellFactory(list -> new ListCell<>() {
+            @Override protected void updateItem(ConversionHistory.Finding finding, boolean empty) {
+                super.updateItem(finding, empty);
+                setText(null);
+                setGraphic(empty || finding == null ? null : conversionRow(finding));
+            }
+        });
+        VBox.setVgrow(conversionFindings, Priority.ALWAYS);
+        conversionPane = new VBox(10, sidebarHeader(conversionTitle, new Label(), "›", "Hide findings pane", this::toggleFiles),
+                conversionStatus, conversionFindings, button("Show files", "Return to the files pane", this::showFilePane));
+        VBox.setVgrow(filePane, Priority.ALWAYS);
+        VBox.setVgrow(conversionPane, Priority.ALWAYS);
+        rightPanel = styled(new VBox(filePane), "viewer-sidebar", "viewer-right");
         workspace.setSkin(new SplitPaneSkin(workspace) {
             private double previousWidth;
 
@@ -948,6 +970,7 @@ public final class ViewerApplication extends Application {
         toggle(fileName, session == null || session.parent == null);
         updateBreadcrumbs(session);
         updateBookmarks(session);
+        updateConversionHistory(session);
         boolean member = session != null && session.parent != null;
         updateFormat(containerFormat, member ? rootOf(session) : null, "Container ");
         updateFormat(documentFormat, session, member ? "Member " : "");
@@ -1065,6 +1088,9 @@ public final class ViewerApplication extends Application {
         tools.setDisable(current == null);
         searchPane.openButton().setDisable(current == null);
         downloadMessage.setDisable(current == null || selectedMessage() == null);
+        conversionButton.setDisable(busy);
+        toggle(conversionButton, current != null && (!current.mail.profile().isBlank()
+                || !current.mail.conversionHistory().status().isBlank()));
         portfolioToggle.setDisable(busy);
         toggle(portfolioToggle, portfolioDocument(current) != null);
     }
@@ -1075,8 +1101,64 @@ public final class ViewerApplication extends Application {
         updatePanels();
     }
 
+    private void updateConversionHistory(ViewerSession session) {
+        var history = session == null ? ConversionHistory.UNAVAILABLE : session.mail.conversionHistory();
+        conversionStatus.setText(history.description());
+        conversionFindings.getItems().setAll(history.findings());
+        conversionButton.setText(history.findings().isEmpty() ? "Conversion history"
+                : "Conversion findings (" + history.findings().size() + ")");
+        conversionButton.getStyleClass().remove("conversion-findings-button");
+        if (!history.findings().isEmpty()) conversionButton.getStyleClass().add("conversion-findings-button");
+        if (session == null) showingConversion = false;
+        rightPanel.getChildren().setAll(showingConversion ? conversionPane : filePane);
+    }
+
+    private void showConversionFindings() {
+        if (current == null || busy) return;
+        saveDividers();
+        showingConversion = true;
+        rightPanel.getChildren().setAll(conversionPane);
+        if ("Portfolio".equals(navigationMode.getValue())) navigationMode.set("Messages");
+        updatePanels();
+    }
+
+    private void showFilePane() {
+        showingConversion = false;
+        showFiles = true;
+        filesVisibilityChosen = true;
+        rightPanel.getChildren().setAll(filePane);
+        updatePanels();
+    }
+
+    private Node conversionRow(ConversionHistory.Finding finding) {
+        Label label = styled(new Label(finding.label().isBlank() ? "Conversion finding" : finding.label()), "asset-name");
+        label.setWrapText(true);
+        Label description = styled(new Label(finding.details()), "asset-meta");
+        description.setWrapText(true);
+        var row = new VBox(5, label, description);
+        row.maxWidthProperty().bind(conversionFindings.widthProperty().subtract(30));
+        if (current != null) {
+            var message = current.mail.messages().stream()
+                    .filter(item -> !finding.guid().isBlank() && item.guid().equals(finding.guid()))
+                    .findFirst().orElse(null);
+            int page = message != null && message.firstPage() >= 0 ? message.firstPage() + 1 : finding.page();
+            var children = current.mail.collection() && !finding.guid().isBlank()
+                    ? current.assets.stream().filter(asset -> asset.isCollectionPdf()
+                            && (finding.collectionKey().isBlank() ? asset.owners().contains(finding.guid())
+                                : asset.nameTreeKeys().contains(finding.collectionKey()))).limit(2).toList()
+                    : List.<PdfNavigation.Asset>of();
+            if (children.size() == 1) row.getChildren().add(button("Open message", "Open this embedded message",
+                    () -> openAsset(children.getFirst(), null)));
+            if (children.size() != 1 && page > 0 && page <= pageCount())
+                row.getChildren().add(button("Page " + page, "Go to the page with this finding", () -> goPage(page - 1)));
+        }
+        return row;
+    }
+
     private void toggleFiles() {
         saveDividers();
+        showingConversion = false;
+        rightPanel.getChildren().setAll(filePane);
         showFiles = !workspace.getItems().contains(rightPanel);
         filesVisibilityChosen = true;
         updatePanels();
@@ -1093,7 +1175,8 @@ public final class ViewerApplication extends Application {
         var panels = new ArrayList<Node>();
         var portfolio = "Portfolio".equals(navigationMode.getValue()) ? portfolioDocument(current) : null;
         boolean left = current != null && portfolio == null && showMessages;
-        boolean right = current != null && portfolio == null && (filesVisibilityChosen ? showFiles : shell.getWidth() >= 1200);
+        boolean right = current != null && portfolio == null
+                && (showingConversion || (filesVisibilityChosen ? showFiles : shell.getWidth() >= 1200));
         if (portfolio != null) panels.add(portfolioBrowsers.computeIfAbsent(portfolio, owner ->
                 PortfolioView.build(owner, asset -> openPortfolioMember(owner, asset),
                         asset -> saveAsset(owner, asset), () -> {

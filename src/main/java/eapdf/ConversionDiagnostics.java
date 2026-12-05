@@ -31,6 +31,13 @@ final class ConversionDiagnostics {
     return redacted;
   }
 
+  static String redactInfrastructure(EmailRecord record, String message) {
+    String redacted = PerFileLog.redactUris(message);
+    if (record != null && record.sourcePath != null && !record.sourcePath.isBlank())
+      redacted = redacted.replace(record.sourcePath, "[source]");
+    return redacted;
+  }
+
   static void recordWarnings(EmailRecord record) {
     Common.JobReport report = Common.ACTIVE_JOB.get();
     if (report == null || record == null) return;

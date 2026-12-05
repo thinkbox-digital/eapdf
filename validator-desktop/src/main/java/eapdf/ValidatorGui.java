@@ -128,6 +128,39 @@ public final class ValidatorGui {
     }
   }
 
+  private final JTabbedPane resultTabs = new JTabbedPane();
+  private final JLabel conversionStatus = new JLabel("Run validation to read the conversion history.");
+  private final DefaultTableModel conversionRows = new DefaultTableModel(
+      new String[]{"Finding", "Affected input or message", "Impact", "Page"}, 0) {
+    @Override public boolean isCellEditable(int row, int column) { return false; }
+  };
+
+  private void showConversionFindings(List<FindingGroup> conversionGroups) {
+    int total = conversionGroups.stream().mapToInt(FindingGroup::count).sum();
+    int limit = 2000;
+    for (FindingGroup group : conversionGroups) {
+      for (Finding finding : group.occurrences()) {
+        if (conversionRows.getRowCount() == limit) break;
+        var fields = finding.details().isBlank() ? new JsonObject()
+            : com.google.gson.JsonParser.parseString(finding.details()).getAsJsonObject();
+        String impact = JavaValidation.text(fields, "effect");
+        String page = JavaValidation.text(fields, "page");
+        conversionRows.addRow(new Object[]{finding.message(), JavaValidation.text(fields, "label"), impact, page});
+      }
+      if (conversionRows.getRowCount() == limit) break;
+    }
+    String text = switch (result.conversionHistory()) {
+      case "RECORDED" -> "The Creator recorded no conversion limitations.";
+      case "INCOMPLETE" -> "The Creator recorded missing input or source information.";
+      case "LIMITATIONS" -> "The Creator recorded conversion limitations.";
+      case "PARTIAL" -> "Part of the conversion history could not be read.";
+      default -> "Conversion history unavailable.";
+    };
+    if (total > limit) text += " Showing the first " + limit + " findings. Save the report for the full list.";
+    conversionStatus.setText(text);
+    resultTabs.setTitleAt(1, total == 0 ? "Conversion findings" : "Conversion findings (" + total + ")");
+  }
+
   private void showOutcome() {
     String state = result.status();
     status.setText("Result: " + state + "    PDF/A: " + result.pdfaStatus()
@@ -214,7 +247,11 @@ public final class ValidatorGui {
   }
 
   record Result(String status, String pdfaStatus, String profile, String scope,
-                List<Finding> findings, String json) {
+                List<Finding> findings, String json, String conversionHistory) {
+    Result(String status, String pdfaStatus, String profile, String scope, List<Finding> findings, String json) {
+      this(status, pdfaStatus, profile, scope, findings, json, "UNAVAILABLE");
+    }
+
     Result {
       if (!(findings instanceof ReportFindings)) findings = List.copyOf(findings);
     }
@@ -368,7 +405,19 @@ public final class ValidatorGui {
     JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, findings, information);
     split.setResizeWeight(0.55);
     split.setContinuousLayout(true); split.setDividerSize(9);
-    content.add(split, BorderLayout.CENTER);
+    var conversionTable = new JTable(conversionRows);
+    conversionTable.setFillsViewportHeight(true);
+    conversionTable.getColumnModel().getColumn(0).setPreferredWidth(450);
+    conversionTable.getColumnModel().getColumn(1).setPreferredWidth(230);
+    conversionTable.getColumnModel().getColumn(2).setPreferredWidth(280);
+    conversionTable.getColumnModel().getColumn(3).setMaxWidth(65);
+    JPanel conversionPanel = new JPanel(new BorderLayout(8, 8));
+    conversionPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    conversionPanel.add(conversionStatus, BorderLayout.NORTH);
+    conversionPanel.add(new JScrollPane(conversionTable), BorderLayout.CENTER);
+    resultTabs.addTab("Validation checks", split);
+    resultTabs.addTab("Conversion findings", conversionPanel);
+    content.add(resultTabs, BorderLayout.CENTER);
     JPanel footer = new JPanel(new BorderLayout(8, 8));
     footer.add(new JLabel("Version " + projectVersion()), BorderLayout.WEST);
     progress.setPreferredSize(new Dimension(0, 8));
@@ -481,6 +530,9 @@ public final class ValidatorGui {
     status.setOpaque(false);
     status.setForeground(UIManager.getColor("Label.foreground"));
     rows.setRowCount(0);
+    conversionRows.setRowCount(0);
+    conversionStatus.setText("Run validation to read the conversion history.");
+    if (resultTabs.getTabCount() > 1) resultTabs.setTitleAt(1, "Conversion findings");
     filterRules();
     detail.setText("");
     save.setEnabled(false);
@@ -513,7 +565,9 @@ public final class ValidatorGui {
           {
             result = checked;
             checkedInput = input;
-            groups = groupFindings(result.findings());
+            List<FindingGroup> allGroups = groupFindings(result.findings());
+            groups = allGroups.stream().filter(group -> !group.code().startsWith("CONVERSION_")).toList();
+            showConversionFindings(allGroups.stream().filter(group -> group.code().startsWith("CONVERSION_")).toList());
             for (FindingGroup finding : groups) rows.addRow(new Object[]{finding.level(), finding.ruleNumber(), finding.code(), finding.message()});
             filterRules();
             detail.setText(result.scope());

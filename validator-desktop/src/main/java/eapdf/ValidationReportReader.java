@@ -123,7 +123,7 @@ final class ValidationReportReader {
           throw new IllegalArgumentException("The PASS result contradicts the report");
         }
         return new Result(status, pdfaStatus, optional(summary, "verification_spec"),
-            required(summary, "validation_scope"), findings, json);
+            required(summary, "validation_scope"), findings, json, optional(summary, "conversion_history"));
     }
 
     private static String required(JsonObject object, String key) {

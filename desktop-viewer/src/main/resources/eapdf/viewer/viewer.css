@@ -716,3 +716,9 @@
     -fx-border-radius: 8px;
 }
 .opening-card .button:focused { -fx-border-color: -ea-accent; -fx-border-width: 2px; }
+
+.button.conversion-findings-button {
+    -fx-background-color: #fff4df;
+    -fx-border-color: #d9be89;
+    -fx-text-fill: #6d4608;
+}

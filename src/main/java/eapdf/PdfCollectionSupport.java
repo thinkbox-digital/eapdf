@@ -55,9 +55,14 @@ final class PdfCollectionSupport {
   // Collection wrapper pages describe the whole archive, not an individual email (§7.6).
   static PDDocument buildCollectionStartPage(List<EmailRecord> records, String profile,
       String fontPath, boolean debug, Path rendered) throws Exception {
+    return buildCollectionStartPage(records, profile, fontPath, debug, rendered,
+        PdfConversionFindings.collect(records, Map.of(), true));
+  }
+
+  static PDDocument buildCollectionStartPage(List<EmailRecord> records, String profile,
+      String fontPath, boolean debug, Path rendered, List<PdfConversionFindings.Finding> findings) throws Exception {
     long attachments = records.stream().mapToLong(r -> Math.max(r.attachmentCount, 0)).sum();
     int folders = buildFolderSections(records).size();
-    long incomplete = records.stream().filter(r -> !r.sourceProblems.isEmpty()).count();
     StringBuilder html = new StringBuilder("<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>");
     html.append("<style>@page { size: letter; margin: 0.7in; }")
         .append("html, body, body * { font-family: ArchiveFont !important; }")
@@ -88,14 +93,17 @@ final class PdfCollectionSupport {
           .append("<p class=\"warning-title\"><strong>WARNING — Validation requires review</strong></p><p>")
           .append(Common.escapeHtml(warning)).append("</p></div>");
     }
-    if (incomplete > 0) html.append("<div class=\"conversion-warning\">")
-        .append("<p class=\"warning-title\"><strong>INCOMPLETE SOURCE — conversion warnings</strong></p><p>")
+    long incomplete = records.stream().filter(record -> !record.sourceProblems.isEmpty()).count();
+    if (incomplete > 0) html.append("<div class='conversion-warning'>")
+        .append("<p class='warning-title'><strong>INCOMPLETE SOURCE — conversion warnings</strong></p><p>")
         .append(incomplete).append(" message(s) have source-data warnings. Review the warnings in the embedded messages.</p></div>");
+    if (findings.stream().anyMatch(finding -> !"SOURCE_INCOMPLETE".equals(finding.code())))
+      html.append(PdfConversionFindings.archiveSummary(records, findings, Map.of(), true));
     html.append("</body></html>");
     return renderCollectionCover(html.toString(), fontPath, debug, rendered);
   }
 
-  private static PDDocument renderCollectionCover(String html, String fontPath, boolean debug, Path rendered) throws Exception {
+  static PDDocument renderCollectionCover(String html, String fontPath, boolean debug, Path rendered) throws Exception {
     PdfMailWriter.HTML.renderHtmlPdfTo(html, PdfMailWriter.ROOT_URI(), fontPath, new EmailRecord(), debug, rendered);
     return Loader.loadPDF(rendered.toFile(), org.apache.pdfbox.io.IOUtils.createTempFileOnlyStreamCache());
   }
@@ -373,7 +381,25 @@ final class PdfCollectionSupport {
     doc.getDocumentCatalog().getCOSObject().setItem(COSName.STRUCT_TREE_ROOT, PdfDocumentParts.indirect(doc, tree));
   }
 
-  static void embedCollectionFiles(PDDocument doc, List<EmailRecord> records, List<PdfCollectionSupport.CollectionMember> members, boolean debug, boolean topLevelFolders) throws Exception {
+  record CollectionFileBindings(Map<EmailRecord, PDComplexFileSpecification> filesByMessage,
+                                Map<String, PDComplexFileSpecification> filesByName) {
+    Map<String, String> keysByMessage() {
+      Map<PDComplexFileSpecification, String> namesByFile = new IdentityHashMap<>();
+      filesByName.forEach((key, file) -> namesByFile.putIfAbsent(file, key));
+      Map<String, String> keysByMessage = new LinkedHashMap<>();
+      filesByMessage.forEach((record, file) -> {
+        String key = namesByFile.get(file);
+        if (key != null) keysByMessage.put(record.mailGuid, key);
+      });
+      return keysByMessage;
+    }
+
+    void embedIndex(PDDocument document, List<CollectionMember> members) throws Exception {
+      MetadataSearchIndex.embed(document, members, filesByMessage, filesByName);
+    }
+  }
+
+  static CollectionFileBindings embedCollectionFiles(PDDocument doc, List<EmailRecord> records, List<PdfCollectionSupport.CollectionMember> members, boolean debug, boolean topLevelFolders) throws Exception {
     PDDocumentCatalog cat = doc.getDocumentCatalog();
     COSDictionary catd = cat.getCOSObject();
 
@@ -428,7 +454,7 @@ final class PdfCollectionSupport {
     efs.setNames(nameMap);
     names.setEmbeddedFiles(efs);
     cat.setNames(names);
-    MetadataSearchIndex.embed(doc, members, childFiles, nameMap);
+    return new CollectionFileBindings(childFiles, nameMap);
   }
 
   static void repairSavedTopLevelCollection(Path pdfPath, List<PdfCollectionSupport.CollectionFolder> folders, List<PdfCollectionSupport.CollectionMember> members, boolean debug) throws Exception {
@@ -465,8 +491,12 @@ final class PdfCollectionSupport {
       addCollectionDPartStructure(doc, records, collectionProfile);
       PdfMailWriter.drawPageContext(doc, fontPath);
       addCollectionLogicalStructure(doc);
-      PdfMailWriter.setPdfA3Metadata(doc, iccPath, records, collectionProfile);
-      embedCollectionFiles(doc, records, members, debug, false);
+      var bindings = embedCollectionFiles(doc, records, members, debug, false);
+      Map<String, String> childKeys = bindings.keysByMessage();
+      var findings = PdfConversionFindings.collect(records, Map.of(), true).stream()
+          .map(finding -> finding.atCollectionKey(childKeys)).toList();
+      PdfMailWriter.setPdfA3Metadata(doc, iccPath, records, collectionProfile, findings);
+      bindings.embedIndex(doc, members);
       addMessageCollectionDictionary(doc);
       Files.createDirectories(out.getParent() == null ? Paths.get(".") : out.getParent());
       SemanticStructure.balanceParentTree(doc);
@@ -837,8 +867,8 @@ static class FolderSection {
 }
 static class MessageSegment {
   final EmailRecord record;
-  final int startPage;
-  final int endPage;
+  int startPage;
+  int endPage;
   COSDictionary semanticTree;
   MessageSegment(EmailRecord record, int startPage, int endPage) {
     this.record = record;

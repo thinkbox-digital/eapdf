@@ -10,6 +10,7 @@ record ConversionDiagnostic(Code code, String source, String subject, String mes
     SOURCE_INCOMPLETE("Some source content could not be recovered.", "Keep the original and review the missing content before accepting the PDF."),
     TEXT_RECOVERED("Displayed text was recovered using a fallback; characters may differ.", "Compare the affected text with the original message."),
     DATE_PRECISION_REDUCED("The reconstructed date retains whole seconds; native fractional seconds are lost.", "Keep the original container if subsecond timing matters."),
+    REMOTE_ASSET_BLOCKED("An external resource was omitted from the displayed email.", "Use the retained source to inspect the original references if needed."),
     BODY_FALLBACK("An available body or plain-text alternative was used; appearance may differ.", "Compare the PDF body with the original message."),
     SIGNATURE_UNVERIFIED("The email signature was not verified.", "Verify the original email signature separately if authenticity is required."),
     ATTACHMENT_REFERENCE_UNRESOLVED("An attachment reference could not be resolved reliably; inline display may be incomplete.", "Check the affected attachment and its position in the original email."),

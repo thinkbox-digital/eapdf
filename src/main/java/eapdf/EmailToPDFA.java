@@ -139,7 +139,7 @@ public class EmailToPDFA {
           continue;
         }
         if (!shouldCollectInput(Path.of(candidate))) {
-          Common.inputState(candidate, "skipped");
+          Common.skippedArchiveInput(candidate, "The file is not a readable Outlook MSG or RFC 822 email.");
           System.out.println("skipped input: " + candidate + " (not an Outlook MSG or RFC 822 email)");
           continue;
         }
@@ -237,14 +237,15 @@ public class EmailToPDFA {
       PdfMailWriter.writeEaPdfArchive(out, all, fontPath, iccPath, debug, debugBase, archiveProfile);
     }
     System.out.println("wrote archive: " + out);
-    for (String input : inputs) Common.inputState(input, "completed");
+    var skipped = PdfConversionFindings.skippedInputs();
+    for (String input : inputs) if (!skipped.containsKey(input)) Common.inputState(input, "completed");
   }
 
   static List<List<EmailRecord>> readManyForArchive(List<String> inputs, String globalId, List<String> archiveEmails,
                                                     boolean debug) throws Exception {
     if (inputs.size() <= 1) {
       List<List<EmailRecord>> out = new ArrayList<>();
-      for (String input : inputs) out.add(readAny(input, globalId, archiveEmails, debug));
+      for (String input : inputs) out.add(readArchiveInput(input, globalId, archiveEmails, debug));
       return out;
     }
 
@@ -255,13 +256,20 @@ public class EmailToPDFA {
       List<List<EmailRecord>> out = new ArrayList<>();
       for (String input : inputs) {
         if (futures.size() >= workers) out.add(awaitRecords(futures.removeFirst()));
-        futures.addLast(pool.submit(() -> readAny(input, globalId, archiveEmails, debug)));
+        futures.addLast(pool.submit(() -> readArchiveInput(input, globalId, archiveEmails, debug)));
       }
       while (!futures.isEmpty()) out.add(awaitRecords(futures.removeFirst()));
       return out;
     } finally {
       Common.stopWorkers(pool);
     }
+  }
+
+  private static List<EmailRecord> readArchiveInput(String input, String globalId, List<String> archiveEmails,
+                                                    boolean debug) throws Exception {
+    List<EmailRecord> records = readAny(input, globalId, archiveEmails, debug);
+    if (records.isEmpty()) Common.skippedArchiveInput(input, "No messages could be extracted from the input.");
+    return records;
   }
 
   static List<EmailRecord> awaitRecords(Future<List<EmailRecord>> records) throws Exception {

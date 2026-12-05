@@ -123,6 +123,12 @@ class Common {
     if (report != null) report.inputs.put(input, state);
   }
 
+  static void skippedArchiveInput(String input, String reason) {
+    inputState(input, "skipped");
+    JobReport report = ACTIVE_JOB.get();
+    if (report != null) report.skippedArchiveInputs.put(input, reason);
+  }
+
   static void sourceProblem(EmailRecord record, String message) {
     if (!record.sourceProblems.contains(message)) record.sourceProblems.add(message);
     warn(record, ConversionDiagnostic.Code.SOURCE_INCOMPLETE, "INCOMPLETE SOURCE: " + message);
@@ -143,6 +149,7 @@ class Common {
   static final class JobReport implements AutoCloseable {
     final JobReport previous = ACTIVE_JOB.get();
     final java.util.concurrent.ConcurrentMap<String, String> inputs = new java.util.concurrent.ConcurrentHashMap<>();
+    final java.util.concurrent.ConcurrentMap<String, String> skippedArchiveInputs = new java.util.concurrent.ConcurrentHashMap<>();
     final java.util.concurrent.ConcurrentMap<String, String> warnings = new java.util.concurrent.ConcurrentHashMap<>();
     final java.util.concurrent.ConcurrentMap<String, ConversionDiagnostic> diagnostics = new java.util.concurrent.ConcurrentHashMap<>();
     PayloadStore payloads;
@@ -213,6 +220,11 @@ class Common {
       System.out.println("input summary: accepted: " + (inputs.size() - skipped) + " skipped: " + skipped
           + " completed: " + completed + " failed: " + failed + " not processed: " + pending);
       System.out.println("conversion warnings: " + warnings.size());
+      if (!skippedArchiveInputs.isEmpty()) {
+        System.out.println("Skipped email inputs: " + skippedArchiveInputs.size());
+        new java.util.TreeMap<>(skippedArchiveInputs).forEach((path, reason) ->
+            System.out.println("Skipped email: " + Path.of(path).getFileName() + " — " + reason));
+      }
       long sourceProblems = warnings.values().stream().filter(w -> w.startsWith("INCOMPLETE SOURCE:")).count();
       if (sourceProblems > 0) System.out.println("INCOMPLETE SOURCE: " + sourceProblems
           + " reported problems. Created PDFs retain available content; this is not a complete-conformance result.");

@@ -112,19 +112,32 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
   try {
     try {
       T rendered = renderer.render(finalXhtml, baseUri, fontPath);
+      if (r.remoteRenderAssetBlocked && !Common.nz(r.headerTagMarker).isBlank()
+          && !r.diagnosticCodes.containsValue(ConversionDiagnostic.Code.REMOTE_ASSET_BLOCKED)) {
+        Common.warn(r, ConversionDiagnostic.Code.REMOTE_ASSET_BLOCKED,
+            "External resources were blocked. Images or styling may be missing.");
+        // Replace the prior notice when an additional finding was detected during layout.
+        var prior = d.body().children().stream().filter(element -> element.hasAttr("data-eapdf-findings")).findFirst();
+        if (prior.isPresent()) prior.get().after(PdfConversionFindings.messageNotice(r)).remove();
+        else d.body().prepend(PdfConversionFindings.messageNotice(r));
+        RENDERED_IMAGES.set(new RenderedImages());
+        rendered = renderer.render(d.outerHtml(), baseUri, fontPath);
+      }
       if (debug) Common.dbg(r, "OpenHTMLtoPDF run complete");
       return rendered;
     } catch (Exception ex) {
       if (!allowsPlainTextFallback(ex)) throw ex;
-      String fallbackXhtml = buildPlainTextFallbackXhtml(html);
+      String fallbackXhtml = buildPlainTextFallbackXhtml(html,
+          !Common.nz(r.headerTagMarker).isBlank() ? r : null);
       if (debug) {
         Common.dbg(r, "OpenHTMLtoPDF primary render failed: " + ex.getClass().getSimpleName() + ": " + Common.nz(ex.getMessage()));
         Common.dbg(r, "retrying render with plain-text fallback xhtml");
       }
       try {
         T rendered = renderer.render(fallbackXhtml, baseUri, fontPath);
-        Common.warn(r, "Reduced rendering: HTML failed (" + ex.getClass().getSimpleName() + ": "
-            + Common.nz(ex.getMessage()) + "); used plain text. Images, formatting, and links may be missing.");
+        Common.warn(r, ConversionDiagnostic.Code.BODY_FALLBACK,
+            "Reduced rendering: HTML failed (" + ex.getClass().getSimpleName() + ": "
+                + Common.nz(ex.getMessage()) + "); used plain text. Images, formatting, and links may be missing.");
         if (debug) Common.dbg(r, "OpenHTMLtoPDF fallback render complete");
         return rendered;
       } catch (Exception fallbackEx) {
@@ -268,6 +281,10 @@ private void renderXhtmlPdf(String xhtml, String baseUri, String fontPath, boole
 }
 
 String buildPlainTextFallbackXhtml(String html) throws Exception {
+  return buildPlainTextFallbackXhtml(html, null);
+}
+
+private String buildPlainTextFallbackXhtml(String html, EmailRecord record) throws Exception {
   String text = Common.stripHtml(Common.nz(html));
   if (text.isBlank()) text = "(message content could not be rendered as HTML)";
   StringBuilder s = new StringBuilder();
@@ -276,8 +293,13 @@ String buildPlainTextFallbackXhtml(String html) throws Exception {
   s.append(messagePageStyle(ACTIVE_RENDER_RECORD.get()));
   s.append("body { margin: 8px 8px 0; font-family: ArchiveFont; font-size: 11pt; color: #222; line-height: 1.35; }");
   s.append("pre { white-space: pre-wrap; word-wrap: break-word; margin: 0; }");
-  s.append("</style></head><body><pre>");
-  s.append(Common.escapeHtml(text));
+  s.append(WARNING_STYLES).append("</style></head><body>");
+  if (record != null) {
+    s.append("<div class='conversion-warning'><p class='warning-title'><strong>Displayed as plain text</strong></p>")
+        .append("<p>The HTML body could not be rendered. Images, formatting, and links may be missing.</p><p>")
+        .append(PdfConversionFindings.sourceAvailability(record)).append("</p></div>");
+  }
+  s.append("<pre>").append(Common.escapeHtml(text));
   s.append("</pre></body></html>");
   return s.toString();
 }
@@ -412,8 +434,9 @@ String buildRenderHtml(EmailRecord r, boolean debug, Path assetDir, String profi
     s.append("<div class='conversion-warning'>")
         .append("<p class='warning-title'><strong>INCOMPLETE SOURCE — conversion warnings</strong></p><ul>");
     for (String problem : r.sourceProblems) s.append("<li>").append(Common.escapeHtml(problem)).append("</li>");
-    s.append("</ul></div>");
+    s.append("</ul><p>").append(PdfConversionFindings.sourceAvailability(r)).append("</p></div>");
   }
+  s.append(PdfConversionFindings.messageNotice(r));
 
   s.append("<div class=\"hdr\"><table class=\"hdr-table\" data-eapdf-header=\"").append(r.headerTagMarker).append("\">");
   appendHeaderRow(s, "From", Common.displayAddressHeader(r.from, r.fromAgents));

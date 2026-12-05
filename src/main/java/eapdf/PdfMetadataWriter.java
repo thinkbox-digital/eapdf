@@ -40,13 +40,20 @@ final class PdfMetadataWriter {
 
   String buildXmpMetadata(EmailRecord record) throws Exception { return buildXmpMetadata(record, null); }
   String buildXmpMetadata(EmailRecord record, String override) throws Exception {
-    return buildMetadata(List.of(record), chooseEaPdfConformance(record, override), false);
+    return buildMetadata(List.of(record), chooseEaPdfConformance(record, override), false,
+        PdfConversionFindings.message(record, 1));
   }
   String buildXmpMetadata(List<EmailRecord> records, String profile) throws Exception {
-    return buildMetadata(records, profile, true);
+    return buildXmpMetadata(records, profile, PdfConversionFindings.collect(records, java.util.Map.of(), true));
   }
 
-  private String buildMetadata(List<EmailRecord> records, String profile, boolean archive) throws Exception {
+  String buildXmpMetadata(List<EmailRecord> records, String profile,
+                          List<PdfConversionFindings.Finding> findings) throws Exception {
+    return buildMetadata(records, profile, true, findings);
+  }
+
+  private String buildMetadata(List<EmailRecord> records, String profile, boolean archive,
+                               List<PdfConversionFindings.Finding> findings) throws Exception {
     if (records.isEmpty()) throw Common.fail("Cannot create EA-PDF metadata without email records");
     for (EmailRecord record : records) {
       Common.finalizeRecordMetadata(record);
@@ -55,7 +62,7 @@ final class PdfMetadataWriter {
     EmailRecord first = records.getFirst();
     String title = archive ? buildArchiveTitle(records) : Common.nz(first.subject).isBlank() ? "Email" : first.subject;
     String description = archive ? buildArchiveDescription(records, profile) : buildDescription(first);
-    XMPMetadata metadata = standardMetadata(records, profile, title, description);
+    XMPMetadata metadata = standardMetadata(records, profile, title, description, findings);
     XMPSchema mail = metadata.createAndAddDefaultSchema("pdfmailmeta", MAIL);
     if (archive) {
       ArrayProperty guids = array(mail, "Mail_GUID", Cardinality.Seq);
@@ -142,7 +149,8 @@ final class PdfMetadataWriter {
     return output.toString(StandardCharsets.UTF_8);
   }
 
-  private XMPMetadata standardMetadata(List<EmailRecord> records, String profile, String title, String description) {
+  private XMPMetadata standardMetadata(List<EmailRecord> records, String profile, String title, String description,
+                                       List<PdfConversionFindings.Finding> findings) {
     XMPMetadata metadata = XMPMetadata.createXMPMetadata();
     metadata.setEndXPacket("w");
     var dc = metadata.createAndAddDublinCoreSchema();
@@ -164,12 +172,18 @@ final class PdfMetadataWriter {
     XMPSchema identification = metadata.createAndAddDefaultSchema("pdfmailid", "http://www.pdfa.org/eapdf/ns/id/");
     identification.addNamespace("http://www.pdfa.org/eapdf/", "pdfmail");
     text(identification, "version", "1"); text(identification, "rev", "2024"); text(identification, "conformance", profile);
-    if (records.stream().anyMatch(record -> !record.sourceProblems.isEmpty())) {
-      XMPSchema conversion = metadata.createAndAddDefaultSchema("conversion", "https://thinkbox.digital/ns/eapdf/conversion/1.0/");
-      text(conversion, "status", "INCOMPLETE");
+    boolean sourceIncomplete = records.stream().anyMatch(record -> !record.sourceProblems.isEmpty());
+    boolean inputSkipped = findings.stream().anyMatch(finding -> "INPUT_SKIPPED".equals(finding.code()));
+    XMPSchema conversion = metadata.createAndAddDefaultSchema("conversion", PdfConversionFindings.NAMESPACE);
+    text(conversion, "status", sourceIncomplete || inputSkipped ? "INCOMPLETE" : findings.isEmpty() ? "RECORDED" : "LIMITATIONS");
+    if (sourceIncomplete) {
       ArrayProperty problems = array(conversion, "problems", Cardinality.Seq);
       for (EmailRecord record : records) for (String problem : record.sourceProblems)
         item(problems, record.mailGuid + " | " + record.subject + " | " + problem);
+    }
+    if (!findings.isEmpty()) {
+      ArrayProperty entries = array(conversion, "findings", Cardinality.Seq);
+      for (var finding : findings) item(entries, finding.metadata());
     }
     if (pdfUaFeaturesEnabled()) {
       XMPSchema ua = metadata.createAndAddDefaultSchema("pdfuaid", "http://www.aiim.org/pdfua/ns/id/");

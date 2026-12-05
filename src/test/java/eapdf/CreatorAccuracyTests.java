@@ -380,6 +380,25 @@ class CreatorAccuracyTests {
         String xml = TestSupport.metadataXml(document);
         Assertions.assertTrue(xml.contains("<conversion:status>INCOMPLETE</conversion:status>"));
         Assertions.assertTrue(new PDFTextStripper().getText(document).contains("INCOMPLETE"));
+        Assertions.assertTrue(xml.contains("<conversion:findings>"), "The PDF must carry a structured conversion finding");
+        Assertions.assertTrue(xml.contains("SOURCE_INCOMPLETE"));
+        if (profile.startsWith("m")) {
+          try (var text = new java.io.StringWriter()) {
+            var stripper = new PDFTextStripper();
+            stripper.setEndPage(1);
+            stripper.writeText(document, text);
+            Assertions.assertTrue(text.toString().contains("Archive incomplete"));
+          }
+          var jump = document.getPage(0).getAnnotations().stream()
+              .filter(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::isInstance)
+              .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::cast)
+              .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink::getAction)
+              .filter(org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo.class::isInstance)
+              .map(org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo.class::cast)
+              .findFirst().orElseThrow();
+          var target = (org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination) jump.getDestination();
+          Assertions.assertEquals(1, target.retrievePageNumber(), "The archive summary must link to the affected message");
+        }
         Assertions.assertTrue(xml.contains("<pdfmailmeta:Sent>" + complete.sentXmp + "</pdfmailmeta:Sent>"));
         xml = xml.replace("<conversion:status>INCOMPLETE</conversion:status>", "");
         document.getDocumentCatalog().getMetadata().importXMPMetadata(xml.getBytes(StandardCharsets.UTF_8));

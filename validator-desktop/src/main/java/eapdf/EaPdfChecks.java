@@ -37,6 +37,7 @@ final class EaPdfChecks {
   static final String PDFA = "http://www.aiim.org/pdfa/ns/id/";
   static final String ID = "http://www.pdfa.org/eapdf/ns/id/";
   static final String MAIL = "http://www.pdfa.org/eapdf/ns/meta/";
+  private static final String CONVERSION = "https://thinkbox.digital/ns/eapdf/conversion/1.0/";
   static final String DECLARATIONS = "http://pdfa.org/declarations/";
   static final String FOAF = "http://xmlns.com/foaf/0.1/";
   static final Set<String> PROFILES = Set.of("s", "si", "m", "mi", "c", "ci");
@@ -209,6 +210,70 @@ final class EaPdfChecks {
     }
   }
 
+  private void conversionFindings() {
+    var states = xml.getElementsByTagNameNS(CONVERSION, "status");
+    if (states.getLength() == 0) return;
+    String status = states.getLength() == 1 ? states.item(0).getTextContent().strip() : "";
+    if (!Set.of("RECORDED", "LIMITATIONS", "INCOMPLETE").contains(status)) {
+      report.conversionHistory = "PARTIAL";
+      report.add("WARN", "CONVERSION_HISTORY_UNREADABLE", "The embedded conversion history is unreadable.", null);
+      return;
+    }
+    report.conversionHistory = status;
+    if ("INCOMPLETE".equals(status)) report.unavailable("VALIDATION_INCOMPLETE",
+        "The Creator recorded missing input or source information. See the conversion findings in the PDF.");
+    var lists = xml.getElementsByTagNameNS(CONVERSION, "findings");
+    if (lists.getLength() == 0 && "INCOMPLETE".equals(status)) {
+      var legacy = xml.getElementsByTagNameNS(CONVERSION, "problems");
+      if (legacy.getLength() == 1) {
+        var rows = ((Element) legacy.item(0)).getElementsByTagNameNS(RDF, "li");
+        for (int i = 0; i < rows.getLength(); i++) {
+          String[] fields = rows.item(i).getTextContent().split(java.util.regex.Pattern.quote(" | "), 3);
+          if (fields.length == 3) report.add("WARN", "CONVERSION_SOURCE_INCOMPLETE", fields[2],
+              Map.of("label", fields[1], "mail_guid", fields[0]));
+        }
+      }
+      return;
+    }
+    boolean unreadable = lists.getLength() > 1 || lists.getLength() == 0 && "LIMITATIONS".equals(status);
+    if (lists.getLength() == 1) {
+      var rows = ((Element) lists.item(0)).getElementsByTagNameNS(RDF, "li");
+      int pageCount = document.getNumberOfPages();
+      for (int i = 0; i < rows.getLength(); i++) {
+        if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+        String code;
+        String message;
+        Map<String, Object> details = new LinkedHashMap<>();
+        try {
+          String value = rows.item(i).getTextContent();
+          if (value.length() > 16_384) throw new IllegalArgumentException("Oversized conversion finding");
+          var finding = com.google.gson.JsonParser.parseString(value).getAsJsonObject();
+          code = JavaValidation.text(finding, "code");
+          message = JavaValidation.text(finding, "details");
+          if (!code.matches("[A-Z][A-Z0-9_]{0,63}") || message.isBlank())
+            throw new IllegalArgumentException("Invalid conversion finding");
+          for (String key : List.of("label", "mail_guid", "effect", "action", "collection_key")) {
+            var text = finding.get(key);
+            if (text != null && text.isJsonPrimitive() && text.getAsJsonPrimitive().isString())
+              details.put(key, text.getAsString());
+          }
+          var page = finding.get("page");
+          if (page != null && page.isJsonPrimitive() && page.getAsJsonPrimitive().isNumber()
+              && page.toString().matches("[1-9][0-9]{0,8}") && page.getAsInt() <= pageCount)
+            details.put("page", page.getAsInt());
+        } catch (RuntimeException malformed) {
+          unreadable = true;
+          continue;
+        }
+        report.add("WARN", "CONVERSION_" + code, message, details);
+      }
+    }
+    if (unreadable) {
+      report.conversionHistory = "PARTIAL";
+      report.add("WARN", "CONVERSION_HISTORY_UNREADABLE", "Part of the embedded conversion history is unreadable.", null);
+    }
+  }
+
   private void metadata() throws Exception {
     try {
       var metadata = document.getDocumentCatalog().getMetadata();
@@ -223,13 +288,7 @@ final class EaPdfChecks {
       report.unavailable("XMP_KEYWORDS_UNCHECKED", "XMP keywords could not be inspected.");
       return;
     }
-    var conversionStates = xml.getElementsByTagNameNS("https://thinkbox.digital/ns/eapdf/conversion/1.0/", "status");
-    for (int i = 0; i < conversionStates.getLength(); i++) {
-      if ("INCOMPLETE".equals(conversionStates.item(i).getTextContent().trim())) {
-        report.unavailable("VALIDATION_INCOMPLETE", "The creator recorded missing source information. See the conversion warnings in the PDF.");
-        break;
-      }
-    }
+    conversionFindings();
     report.check("EAPDF_XMP_UNCHECKED", true, "EA-PDF metadata is readable.", null);
     report.check("PDFA_XMP_UNCHECKED", true, "PDF/A identification is readable.", null);
     report.check("XMP_KEYWORDS_UNCHECKED", true, "XMP keyword checks were applied.", null);
