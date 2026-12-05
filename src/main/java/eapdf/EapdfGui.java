@@ -1,6 +1,7 @@
 package eapdf;
 
 import com.google.gson.Gson;
+import eapdf.findings.ConversionWarningText;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -717,7 +718,19 @@ public class EapdfGui {
       } else if (line.startsWith("PDF conversion findings: ") || line.startsWith("Skipped email inputs: ")) {
         conversionLimitations = true;
         message = line;
-      } else if (line.startsWith("  PDF finding: ")) message=line;
+      } else if (line.startsWith("  PDF finding: ")) {
+        message = line;
+      } else if (line.startsWith("warning: ") || line.startsWith("skipped input: ")
+          || line.startsWith("PST non-email items skipped:") || line.startsWith("Unable to write conversion summary:")
+          || line.startsWith("[validation] Creation checks skipped")) {
+        String technical = line.startsWith("warning: ") ? line.substring("warning: ".length()) : line;
+        var warning = ConversionWarningText.operationalWarning(technical);
+        if (warning != null) {
+          findings.operational(warning, technical);
+          conversionLimitations = true;
+          message = warning.plain();
+        }
+      }
       if(message!=null)GuiLog.tail(summary,message+System.lineSeparator(),GuiLog.SUMMARY_CHARACTERS);
     }
     GuiLog.append(logArea,detail.toString(),GuiLog.DISPLAY_CHARACTERS);

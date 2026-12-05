@@ -5,6 +5,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import eapdf.findings.ConversionWarningText;
+import eapdf.findings.FindingsWindow;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Color;
@@ -136,12 +138,11 @@ public final class ValidatorGui {
 
   private static ConversionRow conversionRow(Finding finding) {
     var fields = finding.details().isBlank() ? new JsonObject() : JsonParser.parseString(finding.details()).getAsJsonObject();
-    String plain = JavaValidation.text(fields, "summary");
-    if (plain.isBlank()) plain = JavaValidation.text(fields, "effect");
-    if (plain.isBlank()) plain = "Some details in this conversion need review.";
+    String code = finding.code().substring("CONVERSION_".length());
+    String plain = ConversionWarningText.summary(code, finding.message());
     String page = JavaValidation.text(fields, "page");
     return new ConversionRow(plain, JavaValidation.text(fields, "label"), page.isBlank() ? "" : "Page " + page,
-        finding.code().substring("CONVERSION_".length()) + "\n" + finding.message());
+        code + "\n" + finding.message());
   }
 
   private String conversionDescription() {
@@ -163,47 +164,9 @@ public final class ValidatorGui {
       @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     for (var finding : displayed) rows.addRow(new Object[]{finding.summary, finding.affected, finding.location});
-    var table = new JTable(rows);
-    table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    table.getColumnModel().getColumn(0).setPreferredWidth(460);
-    var technical = new JTextArea(5, 60);
-    technical.setEditable(false);
-    technical.setLineWrap(true);
-    technical.setWrapStyleWord(true);
-    technical.setMargin(new Insets(6, 8, 6, 8));
-    table.getSelectionModel().addListSelectionListener(event -> {
-      if (event.getValueIsAdjusting()) return;
-      int selected = table.getSelectedRow();
-      technical.setText(selected < 0 ? "" : displayed.get(selected).technical);
-      technical.setCaretPosition(0);
-    });
-    var technicalPane = new JScrollPane(technical);
-    technicalPane.setBorder(BorderFactory.createTitledBorder("Technical description"));
-    var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(table), technicalPane);
-    split.setResizeWeight(0.65);
-    var dialog = new JDialog(frame, "Conversion Findings", true);
-    var download = new JButton("Download…");
-    download.addActionListener(event -> downloadConversionFindings(dialog));
-    var close = new JButton("Close");
-    close.addActionListener(event -> dialog.dispose());
-    var actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-    actions.add(download);
-    actions.add(close);
-    var content = new JPanel(new BorderLayout(8, 8));
-    content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
     String guidance = conversionDescription();
     if (total > displayed.size()) guidance += " The download contains all " + total + " findings.";
-    content.add(new JLabel(guidance), BorderLayout.NORTH);
-    content.add(split, BorderLayout.CENTER);
-    content.add(actions, BorderLayout.SOUTH);
-    content.setPreferredSize(new Dimension(900, 530));
-    dialog.setContentPane(content);
-    dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-    dialog.getRootPane().setDefaultButton(close);
-    if (!displayed.isEmpty()) table.setRowSelectionInterval(0, 0);
-    dialog.pack();
-    dialog.setLocationRelativeTo(frame);
-    dialog.setVisible(true);
+    FindingsWindow.show(frame, guidance, rows, row -> displayed.get(row).technical, this::downloadConversionFindings);
   }
 
   private void downloadConversionFindings(JDialog owner) {

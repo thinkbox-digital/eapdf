@@ -1112,11 +1112,10 @@ public final class ViewerApplication extends Application {
             detail.positionCaret(0);
         });
         rows.getSelectionModel().selectFirst();
-        var technical = new VBox(5, new Label("Technical description"), detail);
-        VBox.setVgrow(detail, Priority.ALWAYS);
-        var split = new SplitPane(rows, technical);
-        split.setOrientation(Orientation.VERTICAL);
-        split.setDividerPositions(0.65);
+        detail.getStyleClass().add("conversion-technical");
+        var technical = new javafx.scene.control.TitledPane("Technical details", detail);
+        technical.setExpanded(false);
+        technical.setAnimated(false);
         var info = new Label(history.description());
         info.setWrapText(true);
         var download = button("Download…", "Save a text report of these findings",
@@ -1124,10 +1123,11 @@ public final class ViewerApplication extends Application {
         var close = button("Close", "Close Conversion Findings", () -> rows.getScene().getWindow().hide());
         var actions = new HBox(8, download, close);
         actions.setAlignment(Pos.CENTER_RIGHT);
-        var content = new VBox(8, info, split, actions);
-        content.setPadding(new javafx.geometry.Insets(12));
-        VBox.setVgrow(split, Priority.ALWAYS);
-        showWindow("Conversion Findings", content, 730, 530);
+        var content = new VBox(12, info, rows, technical, actions);
+        content.getStyleClass().add("conversion-findings-window");
+        content.setPadding(new javafx.geometry.Insets(16));
+        VBox.setVgrow(rows, Priority.ALWAYS);
+        showWindow("Conversion Findings", content, 1230, 760);
     }
 
     private void downloadConversionFindings(ViewerSession session) {
@@ -1148,7 +1148,7 @@ public final class ViewerApplication extends Application {
         label.setWrapText(true);
         Label description = styled(new Label(finding.summary()), "asset-meta");
         description.setWrapText(true);
-        var row = new VBox(5, label, description);
+        var row = new VBox(8, label, description);
         row.maxWidthProperty().bind(rows.widthProperty().subtract(30));
         var message = session.mail.messages().stream()
                 .filter(item -> !finding.guid().isBlank() && item.guid().equals(finding.guid()))

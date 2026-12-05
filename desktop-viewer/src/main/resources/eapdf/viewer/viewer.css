@@ -722,3 +722,12 @@
     -fx-border-color: #d9be89;
     -fx-text-fill: #6d4608;
 }
+
+.conversion-findings-window .label,
+.conversion-findings-window .titled-pane {
+    -fx-font-size: 19px;
+}
+.conversion-findings-window .button,
+.conversion-findings-window .conversion-technical {
+    -fx-font-size: 18px;
+}

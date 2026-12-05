@@ -1,6 +1,7 @@
 package eapdf;
 
 import com.google.gson.JsonObject;
+import eapdf.findings.ConversionWarningText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,47 +45,7 @@ final class PdfConversionFindings {
       return value;
     }
 
-    String summary() {
-      return switch (code) {
-        case "INPUT_SKIPPED" -> "This file could not be included in the archive.";
-        case "SOURCE_INCOMPLETE" -> incompleteSummary(details);
-        case "TEXT_RECOVERED" -> "Some characters in the PDF may differ from the original email.";
-        case "DATE_PRECISION_REDUCED" -> "The time is shown in whole seconds. The original may be more precise.";
-        case "REMOTE_ASSET_BLOCKED" -> "Some images or formatting from the internet may be missing.";
-        case "BODY_FALLBACK" -> details.contains("plain-text") || details.contains("plain text")
-            ? "This copy shows plain text. Images and formatting may be missing."
-            : "The Creator used another version of the email body. It may look different.";
-        case "SIGNATURE_UNVERIFIED" -> "The Creator did not verify the email signature.";
-        case "ATTACHMENT_REFERENCE_UNRESOLVED" -> "An image or attachment may be missing from where it appeared in the email.";
-        case "ATTACHMENT_TYPE_RECOVERED" -> "An attachment’s file type differs from what the email says.";
-        case "HEADER_CONFLICT" -> "The original email gives conflicting values for a message detail.";
-        case "RENDERING_REDUCED" -> "Some of the email’s appearance could not be reproduced.";
-        default -> generalSummary(details);
-      };
-    }
-  }
-
-  private static String incompleteSummary(String details) {
-    if (details.contains("sent date is missing")) return "The Creator could not determine when this email was sent.";
-    if (details.contains("unsupported header characters")) return "Some characters were removed from the message headers.";
-    if (details.contains("transfer encoding")) return "Part of the email or an attachment could not be read and is missing from this copy.";
-    if (details.contains("attachment") || details.contains("Attachment")) return "An attachment could not be fully recovered.";
-    if (details.contains("Attached email") || details.contains("Embedded PST email")) return "An attached email could not be fully recovered.";
-    if (details.contains("complete boundary")) return "The Creator recovered the parts of the email after repairing how they were separated.";
-    if (details.contains("malformed Content-")) return "Some information describing part of the email could not be read.";
-    return "Some content could not be recovered from the original email.";
-  }
-
-  private static String generalSummary(String details) {
-    if (details.startsWith("Missing font glyph")) return "Some characters could not be displayed and were replaced.";
-    if (details.startsWith("Reduced CSS rendering")) return "Some of the original styling may be missing.";
-    if (details.startsWith("Skipped malformed inline data image")) return "An image in the email could not be displayed.";
-    if (details.startsWith("Could not apply photo orientation")) return "An image may appear rotated.";
-    if (details.startsWith("Email content was wider")) return "Some content may be cut off at the right edge.";
-    if (details.contains("no source alternative text")) return "A generic description was added to an image.";
-    if (details.contains("Encrypted email body")) return "The email body is encrypted and could not be displayed.";
-    if (details.contains("Unsupported email body")) return "The Creator could not display the email body.";
-    return "This copy may differ from the original email.";
+    String summary() { return ConversionWarningText.summary(code, details); }
   }
 
   private PdfConversionFindings() {}

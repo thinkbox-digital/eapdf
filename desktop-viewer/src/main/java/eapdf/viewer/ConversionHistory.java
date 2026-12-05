@@ -2,6 +2,7 @@ package eapdf.viewer;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import eapdf.findings.ConversionWarningText;
 import java.util.List;
 import java.util.Set;
 
@@ -12,7 +13,7 @@ record ConversionHistory(String status, List<Finding> findings) {
 
     record Finding(String code, String guid, String label, String summary, String details, int page, String collectionKey) {
         Finding(String code, String guid, String label, String details, int page, String collectionKey) {
-            this(code, guid, label, "Some details in this email need review.", details, page, collectionKey);
+            this(code, guid, label, ConversionWarningText.summary(code, details), details, page, collectionKey);
         }
 
         String technicalDescription() { return code + "\n" + details; }
@@ -27,11 +28,8 @@ record ConversionHistory(String status, List<Finding> findings) {
             var location = row.get("page");
             int page = location != null && location.isJsonPrimitive() && location.getAsJsonPrimitive().isNumber()
                     && location.toString().matches("[1-9][0-9]{0,8}") ? location.getAsInt() : 0;
-            String summary = text(row, "summary");
-            if (summary.isBlank()) summary = text(row, "effect");
-            if (summary.isBlank()) summary = "Some details in this email need review.";
-            return new Finding(code, text(row, "mail_guid"), text(row, "label"), summary, details,
-                    page, text(row, "collection_key"));
+            return new Finding(code, text(row, "mail_guid"), text(row, "label"),
+                    ConversionWarningText.summary(code, details), details, page, text(row, "collection_key"));
         }
 
         private static String text(JsonObject row, String key) {
