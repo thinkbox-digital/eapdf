@@ -66,7 +66,11 @@ trees are likewise checked before PDF.js renders them: 128 levels, 50,000 nodes
 and one million retained string characters are the display limits. A cyclic or
 oversized tree is marked unavailable rather than recursively rendered.
 Concurrent opens are capped at three. Metadata inspection retains a 128 MiB
-per-stream byte ceiling. XML node, depth and record counts do not stop inspection. Unavailable metadata produces a concise warning and blocks CSV export; details are logged to the browser debug console.
+per-stream byte ceiling. Full runs interpretation in a worker once the combined
+metadata text reaches 1,048,576 characters and terminates that worker after 120
+seconds. XML node, depth and record counts do not stop inspection. Unavailable
+metadata produces a concise warning and blocks CSV export; details are logged to
+the browser debug console.
 Collection CSV exports enumerate actual child messages, omitting parent index
 records; repeated identities in distinct children are retained. Ordinary PDF.js
 decoding, including page rendering, stops before allocating more than 64 MiB for a single decode buffer or
@@ -96,8 +100,24 @@ a new exact upstream revision and lockfile. Reproduce patches from clean source,
 rerun affected source tests, all 27 semantic comparisons, both UI/viewing suites
 and the beta resource/interoperability checks. Regenerate the SBOM, file hashes
 and ZIPs. Do not update dependency versions or frozen expectations merely to
-silence failures. `npm audit` reported zero advisories on 2026-10-31; this is a
-point-in-time registry result, not a permanent guarantee.
+silence failures.
+
+On 2026-12-05, `npm audit` returned `found 0 vulnerabilities`. The lockfile pins
+`pdfjs-dist` at 6.5.438, above the 6.2.108 fix for
+[CVE-2026-16633](https://github.com/mozilla/pdf.js/security/advisories/GHSA-hq66-cqwq-w95j).
+The build excludes the scripting interpreter. The lockfile also pins
+`@xmldom/xmldom` at 0.9.12, the first fixed 0.9.x release for
+[CVE-2026-83614](https://github.com/xmldom/xmldom/security/advisories/GHSA-93r5-fhx6-vmg9).
+
+In seven warmed trials per case on Node 24.19.0, the bundled interpretation
+worker's message handler rejected XMP with one mismatched closing tag. Sizes
+from 64 KiB to 16 MiB were reached with space padding before or after the error.
+Median wall times for 64 KiB, 256 KiB, 1 MiB, 4 MiB and 16 MiB were 0.36, 1.14,
+4.42, 16.08 and 60.86 ms for an early error and 0.47, 1.63, 5.94, 19.05 and
+76.85 ms for a late error. In these cases the throwing error handler aborted
+parsing on the mismatch, and elapsed time grew roughly linearly with input
+size. The benchmark covered a single mismatch and excluded worker startup and
+message transfer.
 
 Collection search uses an isolated session with a 120-second deadline and a
 10-million-character budget for retained results. The deadline is checked before
