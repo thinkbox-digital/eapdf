@@ -15,17 +15,17 @@
       "packaging": "26.3",
       "Deprecated": "3.0.1",
       "wrapt": "2.5.2",
-      "attrs": "25.1.0",
+      "attrs": "26.1.0",
       "jsonschema-specifications": "2025.9.1",
       "referencing": "0.37.0",
-      "rpds-py": "0.25.1",
+      "rpds-py": "2026.9.1",
       "typing_extensions": "4.16.0"
     },
     "sources": {
       "browser-viewer/reference/fixtures.py": "c93232762cd3a3149bfedeffb4f9c627a2a7c85b475c99914c3758bb2aab1b23",
       "browser-viewer/reference/inspect_pdf.py": "f44d890f832f9d63a6e1f4c89a38ac1faf2194d8e820a84f570f6f35f20cb1c7",
       "browser-viewer/reference/make_controls.py": "469c7f7a42da19b0ee45c67c03f7eca682b86e181f6226171cda845f27a90415",
-      "browser-viewer/reference/requirements.txt": "f076da960114a81f4eb9b4dba3407ef1d59b29e10c34f9b25118f356914fafd0",
+      "browser-viewer/reference/requirements.txt": "38af5cfa60005ae5d7a7047a0f25e823ff5068e699b483a10e76bdcba44ae7b5",
       "browser-viewer/scripts/inspection-contract.mjs": "331a0ad0bab761a509d7f2613806704293a7b3c035a7ea57e64c7e2a5da5c9d4",
       "browser-viewer/schema/inspection-v1.schema.json": "d7e7d86bbeb51e412d460cab646baf8d3fd9bf560c3a1389b3b2346927fad7de"
     }

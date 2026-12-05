@@ -54,7 +54,12 @@ class PdfWriterSingleMessageTests {
       for (var page : document.getPages()) for (var annotation : page.getAnnotations()) {
         if (annotation instanceof org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment attachment) {
           var file = (org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification) attachment.getFile();
-          actualAttachments.add(Common.sha256Hex(file.getEmbeddedFile().toByteArray()));
+          byte[] bytes = file.getEmbeddedFile().toByteArray();
+          if (file.getCOSObject() == sources.getFirst().getCOSObject()) {
+            Assertions.assertArrayEquals(expectedSource, bytes);
+          } else {
+            actualAttachments.add(Common.sha256Hex(bytes));
+          }
         }
       }
       java.util.Collections.sort(expectedAttachments); java.util.Collections.sort(actualAttachments);

@@ -391,15 +391,35 @@ class CreatorAccuracyTests {
             stripper.writeText(document, text);
             Assertions.assertTrue(text.toString().contains("Archive incomplete"));
           }
-          var jump = document.getPage(0).getAnnotations().stream()
-              .filter(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::isInstance)
-              .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::cast)
-              .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink::getAction)
-              .filter(org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo.class::isInstance)
-              .map(org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo.class::cast)
-              .findFirst().orElseThrow();
-          var target = (org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination) jump.getDestination();
-          Assertions.assertEquals(1, target.retrievePageNumber(), "The archive summary must link to the affected message");
+          if (profile.equals("m")) {
+            var sourceLink = document.getPage(0).getAnnotations().stream()
+                .filter(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment.class::isInstance)
+                .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment.class::cast)
+                .map(annotation -> {
+                  try {
+                    return annotation.getFile();
+                  } catch (java.io.IOException error) {
+                    throw new java.io.UncheckedIOException(error);
+                  }
+                })
+                .filter(org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification.class::isInstance)
+                .map(org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification.class::cast)
+                .filter(file -> file.getFilename().contains("missing"))
+                .findFirst().orElseThrow();
+            byte[] source = sourceLink.getEmbeddedFile().toByteArray();
+            Assertions.assertTrue(new String(source, StandardCharsets.UTF_8).contains("Missing-date body"),
+                "The cover file link must open the original for the affected message");
+          } else {
+            var jump = document.getPage(0).getAnnotations().stream()
+                .filter(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::isInstance)
+                .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink.class::cast)
+                .map(org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink::getAction)
+                .filter(org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo.class::isInstance)
+                .map(org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo.class::cast)
+                .findFirst().orElseThrow();
+            var target = (org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageDestination) jump.getDestination();
+            Assertions.assertEquals(1, target.retrievePageNumber(), "The archive summary must link to the affected message");
+          }
         }
         Assertions.assertTrue(xml.contains("<pdfmailmeta:Sent>" + complete.sentXmp + "</pdfmailmeta:Sent>"));
         xml = xml.replace("<conversion:status>INCOMPLETE</conversion:status>", "");
