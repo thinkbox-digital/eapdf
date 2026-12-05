@@ -6,6 +6,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import eapdf.findings.ConversionWarningText;
+import eapdf.findings.FindingsReport;
+import eapdf.findings.FindingsReport.Location;
+import eapdf.findings.FindingsReport.Row;
 import eapdf.findings.FindingsWindow;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
@@ -132,17 +135,18 @@ public final class ValidatorGui {
   }
 
   private final JButton conversionButton = new JButton("Conversion Findings");
-  private List<FindingGroup> conversionGroups = List.of();
+  private List<Finding> conversionFindings = List.of();
 
-  private record ConversionRow(String summary, String affected, String location, String technical) {}
-
-  private static ConversionRow conversionRow(Finding finding) {
+  private static Row conversionRow(Finding finding) {
     var fields = finding.details().isBlank() ? new JsonObject() : JsonParser.parseString(finding.details()).getAsJsonObject();
     String code = finding.code().substring("CONVERSION_".length());
     String plain = ConversionWarningText.summary(code, finding.message());
     String page = JavaValidation.text(fields, "page");
-    return new ConversionRow(plain, JavaValidation.text(fields, "label"), page.isBlank() ? "" : "Page " + page,
-        code + "\n" + finding.message());
+    String label = JavaValidation.text(fields, "label");
+    String filename = "INPUT_SKIPPED".equals(code) ? label : JavaValidation.text(fields, "filename");
+    var location = new Location("", JavaValidation.text(fields, "mail_guid"), JavaValidation.text(fields, "collection_key"),
+        page.matches("[1-9][0-9]{0,8}") ? Integer.parseInt(page) : 0, filename, label);
+    return new Row(location, code, plain, finding.message());
   }
 
   private String conversionDescription() {
@@ -157,16 +161,11 @@ public final class ValidatorGui {
 
   private void showConversionFindings() {
     if (result == null || running) return;
-    int total = conversionGroups.stream().mapToInt(FindingGroup::count).sum();
-    List<ConversionRow> displayed = conversionGroups.stream().flatMap(group -> group.occurrences().stream())
-        .limit(2000).map(ValidatorGui::conversionRow).toList();
-    var rows = new DefaultTableModel(new String[]{"What happened", "Affected message or input", "Location"}, 0) {
-      @Override public boolean isCellEditable(int row, int column) { return false; }
-    };
-    for (var finding : displayed) rows.addRow(new Object[]{finding.summary, finding.affected, finding.location});
-    String guidance = conversionDescription();
-    if (total > displayed.size()) guidance += " The download contains all " + total + " findings.";
-    FindingsWindow.show(frame, guidance, rows, row -> displayed.get(row).technical, this::downloadConversionFindings);
+    int total = conversionFindings.size();
+    var displayed = conversionFindings.stream().limit(2000).map(ValidatorGui::conversionRow).toList();
+    String guidance = total > 0 && "LIMITATIONS".equals(result.conversionHistory()) ? "" : conversionDescription();
+    FindingsWindow.show(frame, checkedInput.getFileName().toString(), guidance, total, displayed,
+        this::downloadConversionFindings);
   }
 
   private void downloadConversionFindings(JDialog owner) {
@@ -186,13 +185,7 @@ public final class ValidatorGui {
       try {
         try (var writer = Files.newBufferedWriter(temporary)) {
           writer.write("Conversion Findings\n" + checkedInput.getFileName() + "\n" + conversionDescription() + "\n\n");
-          for (var group : conversionGroups) for (var entry : group.occurrences()) {
-            var finding = conversionRow(entry);
-            writer.write(finding.summary + "\n");
-            if (!finding.affected.isBlank()) writer.write(finding.affected + "\n");
-            if (!finding.location.isBlank()) writer.write(finding.location + "\n");
-            writer.write("Technical description\n" + finding.technical + "\n\n");
-          }
+          for (var entry : conversionFindings) FindingsReport.writeRow(writer, conversionRow(entry));
         }
         ValidationSession.replace(temporary, file);
       } finally {
@@ -564,7 +557,7 @@ public final class ValidatorGui {
     status.setOpaque(false);
     status.setForeground(UIManager.getColor("Label.foreground"));
     rows.setRowCount(0);
-    conversionGroups = List.of();
+    conversionFindings = List.of();
     conversionButton.setText("Conversion Findings");
     conversionButton.setEnabled(false);
     filterRules();
@@ -601,8 +594,9 @@ public final class ValidatorGui {
             checkedInput = input;
             List<FindingGroup> allGroups = groupFindings(result.findings());
             groups = allGroups.stream().filter(group -> !group.code().startsWith("CONVERSION_")).toList();
-            conversionGroups = allGroups.stream().filter(group -> group.code().startsWith("CONVERSION_")).toList();
-            int total = conversionGroups.stream().mapToInt(FindingGroup::count).sum();
+            conversionFindings = result.findings() instanceof ReportFindings stored ? stored.conversionFindings()
+                : result.findings().stream().filter(finding -> finding.code().startsWith("CONVERSION_")).toList();
+            int total = conversionFindings.size();
             if (total > 0) conversionButton.setText("Conversion Findings (" + total + ")");
             conversionButton.setEnabled(true);
             for (FindingGroup finding : groups) rows.addRow(new Object[]{finding.level(), finding.ruleNumber(), finding.code(), finding.message()});

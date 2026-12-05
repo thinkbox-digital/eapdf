@@ -203,6 +203,14 @@ final class ConversionProgress {
       if (!p.stage.equals(value)) { p.setStage(value, null, null); p.emit(true); }
     }
   }
+  static void retryRendering() {
+    var p = active;
+    if (p != null) synchronized (p) {
+      p.completed = 0;
+      p.setStage("rendering", null, null);
+      p.emit(true);
+    }
+  }
   static void begin(String value, long total, String unit) {
     var p = active; if (p != null) synchronized (p) {
       p.setStage(value, total, unit); p.emit(true);

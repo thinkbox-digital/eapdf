@@ -46,7 +46,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import javax.swing.UIManager;
-import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.filechooser.FileFilter;
 
 public class EapdfGui {
   private static final java.util.regex.Pattern JAVA_FAILURE = java.util.regex.Pattern.compile(
@@ -915,7 +915,14 @@ public class EapdfGui {
     JFileChooser chooser = new JFileChooser();
     chooser.setFileSelectionMode(selectionMode);
     if (selectionMode == JFileChooser.FILES_AND_DIRECTORIES) {
-      chooser.setFileFilter(new FileNameExtensionFilter("Email files (EML, MSG, PST, MBOX)", "eml", "msg", "pst", "mbox"));
+      chooser.setAcceptAllFileFilterUsed(true);
+      chooser.setFileFilter(new FileFilter() {
+        @Override public boolean accept(File file) {
+          return file.isDirectory() || EmailToPDFA.inputKind(file.toPath()) != EmailToPDFA.InputKind.UNSUPPORTED;
+        }
+
+        @Override public String getDescription() { return "Email files (EML, MSG, PST, MBOX)"; }
+      });
     }
     Path start = chooseStartPath(field, anchorFields);
     chooser.setCurrentDirectory(start.toFile());

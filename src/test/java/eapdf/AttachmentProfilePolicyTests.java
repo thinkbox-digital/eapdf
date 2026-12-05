@@ -119,6 +119,47 @@ class AttachmentProfilePolicyTests {
   }
 
   @Test
+  void foldedAttachmentMediaParametersSurviveCollectionCreation() throws Exception {
+    String source = """
+        From: sender@example.org
+        To: recipient@example.org
+        Date: Tue, 13 Oct 2026 12:00:00 +0000
+        Message-ID: <folded@example.org>
+        Subject: Folded attachment parameters
+        MIME-Version: 1.0
+        Content-Type: multipart/mixed; boundary=mail
+
+        --mail
+        Content-Type: text/plain; charset=UTF-8
+
+        Email body
+        --mail
+        Content-Type: application/octet-stream;
+        \tname="=?UTF-8?Q?Folded?=
+        \t=?UTF-8?Q?_attachment=2Etxt?="
+        Content-Disposition: attachment
+        Content-Transfer-Encoding: base64
+
+        """ + java.util.Base64.getEncoder().encodeToString(PAYLOAD) + "\n--mail--\n";
+    byte[] original = source.replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8);
+    EmailRecord email = EmlReader.readRfc822Bytes(original, "folded.eml", "folded.eml", "", List.of(), false);
+    Assertions.assertEquals("Folded attachment.txt", email.associatedFiles.stream()
+        .filter(file -> file.emailAttachment).findFirst().orElseThrow().filename);
+
+    Path output = tempDir.resolve("folded_1c.pdf");
+    PdfMailWriter.writeEaPdfCollection(output, List.of(email), TestSupport.fontPath(), TestSupport.iccPath(),
+        false, tempDir, "c");
+    try (PDDocument archive = Loader.loadPDF(output.toFile())) {
+      PDComplexFileSpecification child = files(archive).entrySet().stream()
+          .filter(entry -> entry.getKey().endsWith(".pdf")).findFirst().orElseThrow().getValue();
+      try (PDDocument message = Loader.loadPDF(bytes(child))) {
+        Assertions.assertArrayEquals(original, bytes(files(message).get("folded.eml")));
+        assertMessageAttachments(message, false, PAYLOAD);
+      }
+    }
+  }
+
+  @Test
   void filenameNormalizationRemovesNulsWithoutChangingOtherCharactersOrPayloads() throws Exception {
     String filename = " Résumé & 中文 📎.txt ";
     Assertions.assertEquals(filename, Common.normalizeAttachmentFilename("\0" + filename + "\0\0"));

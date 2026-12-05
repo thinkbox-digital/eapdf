@@ -61,6 +61,12 @@ final class PdfCollectionSupport {
 
   static PDDocument buildCollectionStartPage(List<EmailRecord> records, String profile,
       String fontPath, boolean debug, Path rendered, List<PdfConversionFindings.Finding> findings) throws Exception {
+    return buildCollectionStartPage(records, profile, fontPath, debug, rendered, findings, Map.of());
+  }
+
+  static PDDocument buildCollectionStartPage(List<EmailRecord> records, String profile,
+      String fontPath, boolean debug, Path rendered, List<PdfConversionFindings.Finding> findings,
+      Map<String, String> memberFiles) throws Exception {
     long attachments = records.stream().mapToLong(r -> Math.max(r.attachmentCount, 0)).sum();
     int folders = buildFolderSections(records).size();
     StringBuilder html = new StringBuilder("<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>");
@@ -73,6 +79,7 @@ final class PdfCollectionSupport {
         .append("th, td { text-align: left; padding: 10px; border-bottom: 1px solid #ccc; }")
         .append("th { width: 65%; }")
         .append(MailHtmlRenderer.WARNING_STYLES)
+        .append(PdfConversionFindings.SUMMARY_STYLES)
         .append("</style></head><body><h1>Email Collection</h1><p class=\"profile\">EA-PDF 1")
         .append(Common.escapeHtml(profile)).append(" — ")
         .append("ci".equals(profile) ? "Isolated collection" : "Email archive")
@@ -93,7 +100,7 @@ final class PdfCollectionSupport {
           .append("<p class=\"warning-title\"><strong>WARNING — Validation requires review</strong></p><p>")
           .append(Common.escapeHtml(warning)).append("</p></div>");
     }
-    html.append(PdfConversionFindings.archiveSummary(records, findings, Map.of(), true));
+    html.append(PdfConversionFindings.archiveSummary(records, findings, Map.of(), true, memberFiles));
     html.append("</body></html>");
     return renderCollectionCover(html.toString(), fontPath, debug, rendered);
   }
@@ -217,9 +224,12 @@ final class PdfCollectionSupport {
   }
 
   private record PendingCollectionMember(PdfCollectionSupport.CollectionFolder folder,
-      Future<PdfCollectionSupport.CollectionMember> future, boolean alias) {}
+      EmailRecord record, Future<PdfCollectionSupport.CollectionMember> future, boolean alias) {}
 
-  static List<PdfCollectionSupport.CollectionMember> buildFolderCollectionMembers(List<PdfCollectionSupport.FolderSection> sections, List<PdfCollectionSupport.CollectionFolder> folders, String fontPath, String iccPath, boolean debug, Path debugDir, String collectionProfile, PayloadStore memberStore, int parallelism) throws Exception {
+  static List<PdfCollectionSupport.CollectionMember> buildFolderCollectionMembers(List<PdfCollectionSupport.FolderSection> sections,
+      List<PdfCollectionSupport.CollectionFolder> folders, String fontPath, String iccPath, boolean debug, Path debugDir,
+      String collectionProfile, PayloadStore memberStore, int parallelism,
+      Map<EmailRecord, PdfCreationValidator.CheckFailure> failures) throws Exception {
     List<PdfCollectionSupport.CollectionMember> members = new ArrayList<>();
     Map<EmailRecord, Future<PdfCollectionSupport.CollectionMember>> rendered = new IdentityHashMap<>();
     var pending = new java.util.ArrayDeque<PendingCollectionMember>();
@@ -240,12 +250,12 @@ final class PdfCollectionSupport {
                 fontPath, iccPath, debug, debugDir, collectionProfile, memberStore));
             rendered.put(record, future);
           }
-          pending.addLast(new PendingCollectionMember(folder, future, alias));
+          pending.addLast(new PendingCollectionMember(folder, record, future, alias));
           // Bound queued work as well as active renderers; retain output order and shared folder members.
-          if (pending.size() >= parallelism) finishCollectionMember(pending.removeFirst(), members);
+          if (pending.size() >= parallelism) finishCollectionMember(pending.removeFirst(), members, failures);
         }
       }
-      while (!pending.isEmpty()) finishCollectionMember(pending.removeFirst(), members);
+      while (!pending.isEmpty()) finishCollectionMember(pending.removeFirst(), members, failures);
     } catch (ExecutionException error) {
       if (error.getCause() instanceof Exception cause) throw cause;
       throw new RuntimeException(error.getCause());
@@ -272,8 +282,20 @@ final class PdfCollectionSupport {
   }
 
   private static void finishCollectionMember(PendingCollectionMember pending,
-      List<PdfCollectionSupport.CollectionMember> members) throws Exception {
-    var member = Common.awaitWorker(pending.future());
+      List<PdfCollectionSupport.CollectionMember> members,
+      Map<EmailRecord, PdfCreationValidator.CheckFailure> failures) throws Exception {
+    PdfCollectionSupport.CollectionMember member;
+    try {
+      member = Common.awaitWorker(pending.future());
+    } catch (ExecutionException error) {
+      if (!(error.getCause() instanceof PdfCreationValidator.CheckFailure failure)) throw error;
+      pending.folder().messageCount--;
+      if (!pending.alias()) {
+        failures.put(pending.record(), failure);
+        ConversionProgress.completed();
+      }
+      return;
+    }
     if (pending.alias()) {
       var alias = new PdfCollectionSupport.CollectionMember(pending.folder().name, member.subject,
           member.childProfile, member.records, pending.folder().id, member.orderIndex, member.filename,

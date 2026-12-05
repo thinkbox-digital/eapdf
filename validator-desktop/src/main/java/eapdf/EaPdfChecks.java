@@ -1,5 +1,6 @@
 package eapdf;
 
+import eapdf.findings.FindingSource;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -258,9 +259,15 @@ final class EaPdfChecks {
               details.put(key, text.getAsString());
           }
           var page = finding.get("page");
+          int pageNumber = 0;
           if (page != null && page.isJsonPrimitive() && page.getAsJsonPrimitive().isNumber()
-              && page.toString().matches("[1-9][0-9]{0,8}") && page.getAsInt() <= pageCount)
-            details.put("page", page.getAsInt());
+              && page.toString().matches("[1-9][0-9]{0,8}") && page.getAsInt() <= pageCount) {
+            pageNumber = page.getAsInt();
+            details.put("page", pageNumber);
+          }
+          String filename = FindingSource.filename(document, JavaValidation.text(finding, "mail_guid"),
+              JavaValidation.text(finding, "collection_key"), pageNumber);
+          if (!filename.isBlank()) details.put("filename", filename);
         } catch (RuntimeException malformed) {
           unreadable = true;
           continue;

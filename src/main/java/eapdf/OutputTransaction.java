@@ -30,6 +30,7 @@ final class OutputTransaction implements AutoCloseable {
   private final Set<Path> replacements = new java.util.HashSet<>();
   private final Map<Path, Entry> completed = new LinkedHashMap<>();
   private final Path ready;
+  private long outputSequence;
   private long readySequence;
   private static final String LOCK_FILENAME = ".eapdf-publication.lock";
   private static final String PUBLICATION_DIRECTORY = ".eapdf-publication";
@@ -68,7 +69,7 @@ final class OutputTransaction implements AutoCloseable {
     Path output = destination.toAbsolutePath().normalize();
     if (output.startsWith(directory) || workspace != null && output.startsWith(workspace)) return output;
     Entry entry = entries.computeIfAbsent(output, key -> new Entry(key.toString(),
-        directory.resolve(String.format("%06d", entries.size()) + ".asset").toString(), 0, "", !replacements.contains(key)));
+        directory.resolve(String.format("%06d", outputSequence++) + ".asset").toString(), 0, "", !replacements.contains(key)));
     return Path.of(entry.staged());
   }
 
@@ -133,6 +134,19 @@ final class OutputTransaction implements AutoCloseable {
       writer.write(temporary);
       ProcessingLimits.checkOutput(Files.size(temporary));
     });
+  }
+
+  static void discardFailedWrite(Path destination) throws IOException {
+    OutputTransaction transaction = active;
+    if (transaction == null) return;
+    synchronized (transaction) {
+      Path target = destination.toAbsolutePath().normalize();
+      Entry entry = transaction.entries.get(target);
+      if (entry == null) return;
+      if (transaction.completed.containsKey(target) || !Files.notExists(Path.of(entry.staged()), LinkOption.NOFOLLOW_LINKS))
+        throw new IOException("Cannot discard a completed or existing staged output: " + target);
+      transaction.entries.remove(target);
+    }
   }
 
   boolean incremental() {

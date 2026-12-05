@@ -1,6 +1,7 @@
 package eapdf;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
@@ -9,6 +10,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 
 public class EmailToPDFA {
+  enum InputKind { EML, MSG, PST, MBOX, UNSUPPORTED }
+
   private static final String USAGE = """
       Convert EML, MSG, PST, MBOX, or a folder of supported files to EA-PDF.
 
@@ -133,9 +136,9 @@ public class EmailToPDFA {
       int accepted = 0;
       for (int index = 0; index < files.size(); index++) {
         String candidate = files.get(index);
-        if (!isSupportedInput(candidate)) {
+        if (inputKind(Path.of(candidate)) == InputKind.UNSUPPORTED) {
           Common.inputState(candidate, "skipped");
-          System.out.println("skipped input: " + candidate + " (unsupported extension)");
+          System.out.println("skipped input: " + candidate + " (unrecognized email format)");
           continue;
         }
         if (!shouldCollectInput(Path.of(candidate))) {
@@ -153,9 +156,30 @@ public class EmailToPDFA {
     return files;
   }
 
-  static boolean isSupportedInput(String path) {
-    String p = path.toLowerCase(Locale.ROOT);
-    return p.endsWith(".pst") || p.endsWith(".msg") || p.endsWith(".eml") || p.endsWith(".mbox");
+  static InputKind inputKind(Path path) {
+    String name = path.toString().toLowerCase(Locale.ROOT);
+    if (name.endsWith(".eml")) return InputKind.EML;
+    if (name.endsWith(".msg")) return InputKind.MSG;
+    if (name.endsWith(".pst")) return InputKind.PST;
+    if (name.endsWith(".mbox")) return InputKind.MBOX;
+    if (!Files.isRegularFile(path)) return InputKind.UNSUPPORTED;
+    try {
+      // Only inspect the first separator. The mailbox reader verifies the remaining framing.
+      byte[] head = readHead(path, 4096);
+      int start = UnicodeBom.utf8PrefixLength(head);
+      int end = start;
+      while (end < head.length && head[end] != '\r' && head[end] != '\n') end++;
+      if (end < head.length && MboxParser.ENVELOPE.matcher(new String(head, start, end - start,
+          StandardCharsets.ISO_8859_1)).matches()) return InputKind.MBOX;
+    } catch (IOException ignored) {
+      // No supported filename or readable mailbox separator identified this file.
+    }
+    return InputKind.UNSUPPORTED;
+  }
+
+  static String inputStem(String input) {
+    String name = Path.of(input).getFileName().toString();
+    return Common.safeFileStem(name.replaceFirst("(?i)\\.(eml|msg|pst|mbox)$", ""));
   }
 
   static boolean shouldCollectInput(Path path) {
@@ -194,16 +218,28 @@ public class EmailToPDFA {
         && !"c".equals(archiveProfile) && !"ci".equals(archiveProfile)) {
       throw Common.fail("unsupported --archive-profile (expected m, mi, c, or ci): " + archiveProfile);
     }
+    try (var mailbox = new MailboxArchive(inputs, !archiveProfile.endsWith("i"))) {
+      runArchive(inputs, outDir, archiveOutput, fontPath, iccPath, globalId, archiveEmails, debug, debugDir,
+          archiveProfile, inputRoot, mailbox);
+    }
+  }
+
+  private static void runArchive(List<String> inputs, String outDir, String archiveOutput, String fontPath, String iccPath,
+                                  String globalId, List<String> archiveEmails, boolean debug, String debugDir,
+                                  String archiveProfile, Path inputRoot, MailboxArchive mailbox) throws Exception {
     Path requestedOutput = archiveOutput == null || archiveOutput.isBlank() ? null : Path.of(archiveOutput);
     if (requestedOutput != null) {
       OutputTransaction.protectArchiveInputs(requestedOutput, inputs, fontPath, iccPath);
       OutputTransaction.allowReplacement(requestedOutput);
     }
     List<EmailRecord> all = new ArrayList<>();
-    for (List<EmailRecord> recs : readManyForArchive(inputs, globalId, archiveEmails, debug)) {
+    for (List<EmailRecord> recs : readManyForArchive(inputs, globalId, archiveEmails, debug, mailbox)) {
       all.addAll(recs);
     }
-    if (all.isEmpty()) throw Common.fail("no messages found for archive output");
+    if (all.isEmpty() && !mailbox.hasProblems()) throw Common.fail("no messages found for archive output");
+    if (all.size() == 1 && mailbox.hasProblems() && archiveProfile.startsWith("m")) {
+      archiveProfile = "c" + archiveProfile.substring(1);
+    }
     if (inputRoot != null) {
       Path base = inputRoot.toAbsolutePath().normalize();
       for (EmailRecord record : all) {
@@ -221,31 +257,52 @@ public class EmailToPDFA {
     boolean embedSource = "m".equals(archiveProfile);
     for (EmailRecord r : all) r.embedSourceMessage = embedSource;
 
-    Path out;
-    if (requestedOutput != null) {
-      out = requestedOutput;
-    } else {
-      String inputStem = Common.safeFileStem(Paths.get(inputs.get(0)).getFileName().toString().replaceFirst("\\.[^.]+$", ""));
-      if (inputs.size() > 1) inputStem = inputStem + "_archive";
-      out = Common.availableArchivePath(Paths.get(outDir).resolve(inputStem + "_1" + archiveProfile + ".pdf"));
-    }
+    Path out = archivePath(requestedOutput, outDir, inputs, archiveProfile, mailbox.hasProblems());
     Path debugBase = Paths.get(debugDir, "archive_1" + archiveProfile);
     if (debug) Files.createDirectories(debugBase);
     var skipped = PdfConversionFindings.skippedInputs();
-    if ("c".equals(archiveProfile) || "ci".equals(archiveProfile)) {
-      PdfMailWriter.writeEaPdfCollection(out, all, fontPath, iccPath, debug, debugBase, archiveProfile, skipped);
+    if (all.isEmpty()) {
+      PdfMailWriter.writeSourceOnly(out, fontPath, iccPath, debug, mailbox);
+    } else if ("c".equals(archiveProfile) || "ci".equals(archiveProfile)) {
+      PdfMailWriter.writeEaPdfCollection(out, all, fontPath, iccPath, debug, debugBase, archiveProfile, skipped, mailbox);
     } else {
-      PdfMailWriter.writeEaPdfArchive(out, all, fontPath, iccPath, debug, debugBase, archiveProfile, skipped);
+      try {
+        PdfMailWriter.writeEaPdfArchive(out, all, fontPath, iccPath, debug, debugBase, archiveProfile, skipped, mailbox);
+      } catch (PdfCreationValidator.CheckFailure failure) {
+        OutputTransaction.discardFailedWrite(out);
+        String collectionProfile = "c" + archiveProfile.substring(1);
+        mailbox.archiveProfileFallback(failure);
+        out = archivePath(requestedOutput, outDir, inputs, collectionProfile, true);
+        ConversionProgress.retryRendering();
+        PdfMailWriter.writeEaPdfCollection(out, all, fontPath, iccPath, debug, debugBase, collectionProfile, skipped, mailbox);
+      }
     }
     System.out.println("wrote archive: " + out);
     for (String input : inputs) if (!skipped.containsKey(input)) Common.inputState(input, "completed");
   }
 
+  private static Path archivePath(Path requested, String outDir, List<String> inputs, String profile,
+      boolean incomplete) {
+    if (requested != null) {
+      if (!incomplete || Files.notExists(requested, LinkOption.NOFOLLOW_LINKS)) return requested;
+      String filename = requested.getFileName().toString();
+      Path pdf = filename.toLowerCase(Locale.ROOT).endsWith(".pdf") ? requested : requested.resolveSibling(filename + ".pdf");
+      return Common.availableArchivePath(pdf);
+    }
+    String stem = inputStem(inputs.get(0)) + (inputs.size() > 1 ? "_archive" : "");
+    return Common.availableArchivePath(Path.of(outDir, stem + "_1" + profile + ".pdf"));
+  }
+
   static List<List<EmailRecord>> readManyForArchive(List<String> inputs, String globalId, List<String> archiveEmails,
                                                     boolean debug) throws Exception {
+    return readManyForArchive(inputs, globalId, archiveEmails, debug, null);
+  }
+
+  private static List<List<EmailRecord>> readManyForArchive(List<String> inputs, String globalId, List<String> archiveEmails,
+                                                            boolean debug, MailboxArchive mailbox) throws Exception {
     if (inputs.size() <= 1) {
       List<List<EmailRecord>> out = new ArrayList<>();
-      for (String input : inputs) out.add(readArchiveInput(input, globalId, archiveEmails, debug));
+      for (String input : inputs) out.add(readArchiveInput(input, globalId, archiveEmails, debug, mailbox));
       return out;
     }
 
@@ -256,7 +313,7 @@ public class EmailToPDFA {
       List<List<EmailRecord>> out = new ArrayList<>();
       for (String input : inputs) {
         if (futures.size() >= workers) out.add(awaitRecords(futures.removeFirst()));
-        futures.addLast(pool.submit(() -> readArchiveInput(input, globalId, archiveEmails, debug)));
+        futures.addLast(pool.submit(() -> readArchiveInput(input, globalId, archiveEmails, debug, mailbox)));
       }
       while (!futures.isEmpty()) out.add(awaitRecords(futures.removeFirst()));
       return out;
@@ -266,9 +323,23 @@ public class EmailToPDFA {
   }
 
   private static List<EmailRecord> readArchiveInput(String input, String globalId, List<String> archiveEmails,
-                                                    boolean debug) throws Exception {
-    List<EmailRecord> records = readAny(input, globalId, archiveEmails, debug);
-    if (records.isEmpty()) Common.skippedArchiveInput(input, "No messages could be extracted from the input.");
+                                                    boolean debug, MailboxArchive mailbox) throws Exception {
+    List<EmailRecord> records;
+    InputKind kind = mailbox == null ? InputKind.UNSUPPORTED : mailbox.kind(input);
+    if (kind == InputKind.MBOX || kind == InputKind.PST) {
+      Common.inputState(input, "started");
+      records = kind == InputKind.MBOX
+          ? MboxReader.readMbox(input, globalId, archiveEmails, debug, mailbox)
+          : PstReader.readPst(input, globalId, archiveEmails, debug, mailbox);
+      ConversionProgress.inputRead();
+    } else {
+      records = readAny(input, globalId, archiveEmails, debug);
+    }
+    if (records.isEmpty() && (mailbox == null || !mailbox.hasProblems(input))) {
+      String reason = "No messages could be extracted from the input.";
+      if (kind == InputKind.MBOX || kind == InputKind.PST) mailbox.unreadable(input, "", reason);
+      else Common.skippedArchiveInput(input, reason);
+    }
     return records;
   }
 
@@ -403,7 +474,7 @@ public class EmailToPDFA {
     if (recs.isEmpty()) throw Common.fail("no messages found in input: " + input);
     System.out.println("input: " + input + " messages: " + recs.size());
     Common.JobReport job = Common.ACTIVE_JOB.get();
-    if (!multiInput && input.toLowerCase(Locale.ROOT).endsWith(".mbox")
+    if (!multiInput && "mbox".equals(recs.get(0).sourceType)
         && MboxProcesses.convert(input, recs, outDir, fontPath, iccPath, debug, debugDir, omitSource)) {
       if (job != null) {
         for (EmailRecord record : recs) job.release(record);
@@ -423,7 +494,7 @@ public class EmailToPDFA {
 
   static void processRecord(String input, EmailRecord r, String outDir, String fontPath, String iccPath,
                             boolean debug, String debugDir, int localIndex, int globalIndex, boolean multiInput, boolean omitSource) throws Exception {
-    String inputStem = Common.safeFileStem(Paths.get(input).getFileName().toString().replaceFirst("\\.[^.]+$", ""));
+    String inputStem = inputStem(input);
     r.embedSourceMessage = !omitSource;
     String subjectStem = Common.safeFileStem((r.subject != null && !r.subject.isBlank()) ? r.subject : "message");
     String fn = uniqueFileName(outDir, inputStem, subjectStem, localIndex, globalIndex, multiInput);
@@ -461,18 +532,18 @@ public class EmailToPDFA {
 
   private static List<EmailRecord> readAnyInput(String path, String globalId, List<String> archiveEmails, boolean debug) throws Exception {
     Common.inputState(path, "started");
-    String p = path.toLowerCase(Locale.ROOT);
-    if (p.endsWith(".pst")) return PstReader.readPst(path, globalId, archiveEmails, debug);
-    if (p.endsWith(".msg")) {
+    InputKind inputKind = inputKind(Path.of(path));
+    if (inputKind == InputKind.PST) return PstReader.readPst(path, globalId, archiveEmails, debug);
+    if (inputKind == InputKind.MSG) {
       String kind = detectMsgInputKind(Paths.get(path));
       if ("application/vnd.ms-outlook".equals(kind)) return List.of(Common.stageRecord(MsgReader.readMsg(path, globalId, archiveEmails, debug)));
       if ("message/rfc822".equals(kind)) return List.of(Common.stageRecord(EmlReader.readEml(path, globalId, archiveEmails, debug)));
       throw Common.fail("input has .msg extension but is not a valid Outlook MSG file"
           + (kind.isBlank() ? "" : " (detected " + kind + ")") + ": " + path);
     }
-    if (p.endsWith(".eml")) return List.of(Common.stageRecord(EmlReader.readEml(path, globalId, archiveEmails, debug)));
-    if (p.endsWith(".mbox")) return MboxReader.readMbox(path, globalId, archiveEmails, debug);
-    throw Common.fail("unsupported input (expected .pst .msg .eml .mbox): " + path);
+    if (inputKind == InputKind.EML) return List.of(Common.stageRecord(EmlReader.readEml(path, globalId, archiveEmails, debug)));
+    if (inputKind == InputKind.MBOX) return MboxReader.readMbox(path, globalId, archiveEmails, debug);
+    throw Common.fail("unsupported input (expected PST, MSG, EML or MBOX): " + path);
   }
 
   static void rethrowTaskFailure(ExecutionException e) throws Exception {

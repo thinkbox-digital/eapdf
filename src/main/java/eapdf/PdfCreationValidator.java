@@ -26,6 +26,10 @@ final class PdfCreationValidator {
   private static final String ID = "http://www.pdfa.org/eapdf/ns/id/";
   private static final String RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 
+  static final class CheckFailure extends IOException {
+    CheckFailure(String message) { super(message); }
+  }
+
   static void validate(Path path) throws Exception {
     validate(path, null);
   }
@@ -538,7 +542,7 @@ final class PdfCreationValidator {
         return;
       }
     }
-    throw new IOException("EA-PDF creation check failed: no matching native attachment annotation for " + filename);
+    throw new CheckFailure("EA-PDF creation check failed: no matching native attachment annotation for " + filename);
   }
 
   static String messageIdentifier(COSDictionary part) {
@@ -625,6 +629,6 @@ final class PdfCreationValidator {
   }
 
   private static void require(boolean valid, String message) throws IOException {
-    if (!valid) throw new IOException("EA-PDF creation check failed: " + message);
+    if (!valid) throw new CheckFailure("EA-PDF creation check failed: " + message);
   }
 }

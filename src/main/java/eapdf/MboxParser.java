@@ -23,23 +23,47 @@ final class MboxParser {
     void accept(byte[] message) throws Exception;
   }
 
+  interface EntryConsumer {
+    void accept(Entry entry, byte[] raw, byte[] exported) throws Exception;
+  }
+
+  interface UnreadableEntryConsumer {
+    void accept(int ordinal, byte[] raw, String reason) throws Exception;
+  }
+
+  static final class FramingException extends Common.UserFacingException {
+    FramingException(String message) { super(message); }
+  }
+
   record Entry(int ordinal, long envelopeOffset, long messageOffset, long rawSize, String rawSha256,
                long exportedSize, String exportedSha256, long paddingSize, String framing, String quoting) {}
   record ReadResult(String requestedFormat, long containerSize, String containerSha256, List<Entry> entries) {}
 
   static ReadResult read(InputStream source, String format, MessageConsumer consumer) throws Exception {
+    return readEntries(source, format, (entry, raw, exported) -> consumer.accept(exported));
+  }
+
+  static ReadResult readEntries(InputStream source, String format, EntryConsumer consumer) throws Exception {
+    return readEntries(source, format, consumer, null);
+  }
+
+  static ReadResult readEntries(InputStream source, String format, EntryConsumer consumer,
+                                UnreadableEntryConsumer unreadable) throws Exception {
     if (!Set.of("auto", "mboxo", "mboxrd", "mboxcl", "mboxcl2").contains(format)) throw Common.fail("unsupported mailbox format: " + format);
     MessageDigest digest = MessageDigest.getInstance("SHA-256");
     LineInput input = new LineInput(new DigestInputStream(source, digest));
     List<Entry> entries = new ArrayList<>();
     byte[] envelope = input.line();
-    int envelopePrefix = envelope == null ? 0 : UnicodeBom.messagePrefixLength(envelope, "MBOX");
+    int envelopePrefix = envelope == null ? 0 : messagePrefix(envelope, "MBOX");
     long envelopeOffset = input.lastLineOffset;
     int count = 0;
+    boolean autoLength = format.equals("auto");
+    entries:
     while (envelope != null) {
       ProcessingLimits.checkCount(++count);
-      if (!ENVELOPE.matcher(text(envelope, envelopePrefix)).matches())
-        throw Common.fail("invalid mailbox separator at byte " + envelopeOffset);
+      String separator = text(envelope, envelopePrefix);
+      if (!ENVELOPE.matcher(separator).matches())
+        throw new FramingException("invalid mailbox separator at byte " + envelopeOffset);
       envelopePrefix = 0;
       long messageOffset = Math.addExact(envelopeOffset, envelope.length);
       long nextEnvelopeOffset = 0;
@@ -48,8 +72,15 @@ final class MboxParser {
       int headerPrefix = 0;
       boolean bodyStarted = false;
       while ((line = input.line()) != null) {
-        if (isEnvelope(line)) throw Common.fail("mailbox message has no header/body separator before entry at byte " + input.lastLineOffset);
-        if (message.size() == 0) headerPrefix = UnicodeBom.messagePrefixLength(line, "MBOX message");
+        if (isEnvelope(line)) {
+          String reason = "mailbox message has no header/body separator before entry at byte " + input.lastLineOffset;
+          if (unreadable == null) throw new FramingException(reason);
+          unreadable.accept(count, message.toByteArray(), reason);
+          envelope = line;
+          envelopeOffset = input.lastLineOffset;
+          continue entries;
+        }
+        if (message.size() == 0) headerPrefix = messagePrefix(line, "MBOX message");
         ProcessingLimits.checkMessage((long)message.size() + line.length, "mailbox headers");
         message.write(line);
         if (text(line).isEmpty()) {
@@ -57,17 +88,28 @@ final class MboxParser {
           break;
         }
       }
-      if (!bodyStarted) throw Common.fail("mailbox message has no header/body separator");
+      if (!bodyStarted) {
+        String reason = "mailbox message has no header/body separator";
+        if (unreadable == null) throw new FramingException(reason);
+        unreadable.accept(count, message.toByteArray(), reason);
+        break;
+      }
       String headers = message.toString(StandardCharsets.ISO_8859_1);
+      // Native Thunderbird mailboxes use separators even when a message retains an old Content-Length.
+      if (count == 1 && autoLength && separator.startsWith("From - ")
+          && !MboxReader.headerValue(headers, headerPrefix, headers.length(), "X-Mozilla-Status").isBlank()
+          && !MboxReader.headerValue(headers, headerPrefix, headers.length(), "X-Mozilla-Status2").isBlank()) {
+        autoLength = false;
+      }
       String declared = MboxReader.headerValue(headers, headerPrefix, headers.length(), "Content-Length");
-      boolean lengthDelimited = format.equals("mboxcl") || format.equals("mboxcl2") || (format.equals("auto") && !declared.isBlank());
+      boolean lengthDelimited = format.equals("mboxcl") || format.equals("mboxcl2") || (autoLength && !declared.isBlank());
       if (lengthDelimited) {
         long remaining;
         try {
           remaining = Long.parseLong(declared);
           if (remaining < 0) throw new NumberFormatException();
         } catch (NumberFormatException exception) {
-          throw Common.fail("invalid or missing mailbox Content-Length: " + declared);
+          throw new FramingException("invalid or missing mailbox Content-Length: " + declared);
         }
         byte[] buffer = new byte[8192];
         long budget = ProcessingLimits.messageBytes();
@@ -75,14 +117,14 @@ final class MboxParser {
         while (remaining > 0) {
           ProcessingLimits.checkCancelled();
           int read = input.readBody(buffer, (int)Math.min(remaining, buffer.length));
-          if (read < 0) throw Common.fail("truncated mailbox Content-Length");
+          if (read < 0) throw new FramingException("truncated mailbox Content-Length");
           message.write(buffer, 0, read);
           remaining -= read;
         }
         do {
           envelope = input.line();
         } while (envelope != null && text(envelope).isEmpty());
-        if (envelope != null && !isEnvelope(envelope)) throw Common.fail("mailbox Content-Length does not end at a message boundary");
+        if (envelope != null && !isEnvelope(envelope)) throw new FramingException("mailbox Content-Length does not end at a message boundary");
         nextEnvelopeOffset = input.lastLineOffset;
       } else {
         envelope = null;
@@ -90,8 +132,8 @@ final class MboxParser {
           if (isEnvelope(line)) {
             long candidateOffset = input.lastLineOffset;
             byte[] next = input.line();
-            if (next == null || !text(next, UnicodeBom.utf8PrefixLength(next)).matches("[!-9;-~]+:.*")) {
-              throw Common.fail("Ambiguous MBOX separator at byte " + candidateOffset
+            if (unreadable == null && (next == null || !startsWithHeader(next, UnicodeBom.utf8PrefixLength(next)))) {
+              throw new FramingException("Ambiguous MBOX separator at byte " + candidateOffset
                   + ": next entry has no recognizable first header; mailbox inventory was not accepted");
             }
             input.pending = next;
@@ -110,12 +152,13 @@ final class MboxParser {
       byte[] exported = unquote(message.toString(StandardCharsets.ISO_8859_1), quoting);
       long rawEnd = Math.addExact(messageOffset, raw.length);
       long end = envelope == null ? input.position : nextEnvelopeOffset;
-      if (end < rawEnd) throw Common.fail("Mailbox entry byte ranges overlap");
+      if (end < rawEnd) throw new FramingException("Mailbox entry byte ranges overlap");
       if ((long)(entries.size() + 1) * 512 > ProcessingLimits.metadataBytes())
         throw Common.fail("Mailbox entry inventory exceeds the metadata limit");
-      entries.add(new Entry(count, envelopeOffset, messageOffset, raw.length, Common.sha256Hex(raw),
-          exported.length, Common.sha256Hex(exported), end - rawEnd, lengthDelimited ? "Content-Length" : "separator", quoting));
-      consumer.accept(exported);
+      var entry = new Entry(count, envelopeOffset, messageOffset, raw.length, Common.sha256Hex(raw),
+          exported.length, Common.sha256Hex(exported), end - rawEnd, lengthDelimited ? "Content-Length" : "separator", quoting);
+      entries.add(entry);
+      consumer.accept(entry, raw, exported);
       envelopeOffset = nextEnvelopeOffset;
     }
     return new ReadResult(format, input.position, HexFormat.of().formatHex(digest.digest()), List.copyOf(entries));
@@ -140,6 +183,20 @@ final class MboxParser {
 
   static boolean isEnvelope(byte[] line) {
     return ENVELOPE.matcher(text(line)).matches();
+  }
+
+  private static int messagePrefix(byte[] bytes, String format) {
+    try {
+      return UnicodeBom.messagePrefixLength(bytes, format);
+    } catch (Common.UserFacingException invalidEncoding) {
+      throw new FramingException(invalidEncoding.getMessage());
+    }
+  }
+
+  static boolean startsWithHeader(byte[] bytes, int offset) {
+    int colon = offset;
+    while (colon < bytes.length && bytes[colon] >= '!' && bytes[colon] <= '~' && bytes[colon] != ':') colon++;
+    return colon > offset && colon < bytes.length && bytes[colon] == ':';
   }
 
   static String text(byte[] line) {

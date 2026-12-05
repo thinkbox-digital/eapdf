@@ -3,6 +3,9 @@ package eapdf;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import eapdf.findings.ConversionWarningText;
+import eapdf.findings.FindingsReport;
+import eapdf.findings.FindingsReport.Location;
+import eapdf.findings.FindingsReport.Row;
 import eapdf.findings.FindingsWindow;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,35 +16,35 @@ import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
-import javax.swing.table.AbstractTableModel;
 
-/** Technical findings for the current Creator run, separate from its plain-language summary. */
+/** Conversion findings for the current Creator run. */
 final class GuiConversionFindings {
-  private final List<Finding> findings = new ArrayList<>();
-
-  private record Finding(String summary, String affected, String location, String code, String details) {}
+  private final List<Row> findings = new ArrayList<>();
 
   void clear() { findings.clear(); }
 
   void read(String line) {
     var data = JsonParser.parseString(line.substring(PdfConversionFindings.GUI_PREFIX.length())).getAsJsonObject();
-    String pdf = text(data, "pdf");
-    String page = text(data, "page");
-    String location = page.isBlank() ? pdf : pdf + " · Page " + page;
     String code = text(data, "code");
     String technical = text(data, "details");
-    findings.add(new Finding(ConversionWarningText.summary(code, technical), text(data, "label"), location,
-        code, technical));
+    String label = text(data, "label");
+    String filename = "INPUT_SKIPPED".equals(code) ? label : text(data, "filename");
+    int page = data.has("page") ? data.get("page").getAsInt() : 0;
+    var location = new Location(text(data, "pdf"), text(data, "mail_guid"), text(data, "collection_key"),
+        page, filename, label);
+    findings.add(new Row(location, code, ConversionWarningText.summary(code, technical), technical));
   }
 
   void skipped(String input, String reason) {
-    if (findings.stream().anyMatch(f -> f.code.equals("INPUT_SKIPPED") && f.affected.equals(input))) return;
-    findings.add(new Finding(ConversionWarningText.summary("INPUT_SKIPPED", reason), input, "", "INPUT_SKIPPED", reason));
+    if (findings.stream().anyMatch(f -> f.code().equals("INPUT_SKIPPED") && f.location().filename().equals(input))) return;
+    findings.add(new Row(new Location("", "", "", 0, input, ""), "INPUT_SKIPPED",
+        ConversionWarningText.summary("INPUT_SKIPPED", reason), reason));
   }
 
   void failed(String error) {
     if (error != null && !error.isBlank())
-      findings.add(new Finding("The conversion could not finish.", "", "", "CONVERSION_FAILED", error));
+      findings.add(new Row(new Location("", "", "", 0, "", ""), "CONVERSION_FAILED",
+          "The conversion could not finish.", error));
   }
 
   private static String text(JsonObject json, String key) {
@@ -50,37 +53,20 @@ final class GuiConversionFindings {
   }
 
   void operational(ConversionWarningText.Warning warning, String technical) {
-    if (findings.stream().anyMatch(finding -> finding.code.equals(warning.code()) && finding.details.equals(technical))) return;
-    findings.add(new Finding(warning.plain(), "", "", warning.code(), technical));
+    if (findings.stream().anyMatch(finding -> finding.code().equals(warning.code()) && finding.details().equals(technical))) return;
+    findings.add(new Row(new Location("", "", "", 0, "", ""), warning.code(), warning.plain(), technical));
   }
 
   void show(JFrame owner) {
-    List<Finding> rows = List.copyOf(findings);
-    var table = new AbstractTableModel() {
-      private final List<String> columns = List.of("What happened", "Affected message or input", "PDF and page");
-
-      @Override public int getRowCount() { return rows.size(); }
-      @Override public int getColumnCount() { return columns.size(); }
-      @Override public String getColumnName(int column) { return columns.get(column); }
-      @Override public Object getValueAt(int row, int column) {
-        Finding finding = rows.get(row);
-        return switch (column) {
-          case 0 -> finding.summary;
-          case 1 -> finding.affected;
-          default -> finding.location;
-        };
-      }
-    };
-    String description = rows.isEmpty() ? "No conversion findings recorded."
-        : rows.size() + (rows.size() == 1 ? " finding recorded." : " findings recorded.");
-    FindingsWindow.show(owner, description, table, row -> technical(rows.get(row)), dialog -> download(dialog, rows));
+    List<Row> rows = List.copyOf(findings);
+    var documents = rows.stream().map(row -> row.location().document()).filter(name -> !name.isBlank())
+        .distinct().limit(2).toList();
+    String filename = documents.size() == 1 ? documents.getFirst() : "";
+    FindingsWindow.show(owner, filename, rows.isEmpty() ? "No conversion findings recorded." : "",
+        rows.size(), rows, dialog -> download(dialog, rows));
   }
 
-  private static String technical(Finding finding) {
-    return finding.code + "\n" + finding.details;
-  }
-
-  private static void download(JDialog owner, List<Finding> rows) {
+  private static void download(JDialog owner, List<Row> rows) {
     var chooser = new JFileChooser();
     chooser.setDialogTitle("Download conversion findings");
     chooser.setSelectedFile(new java.io.File("conversion-findings.txt"));
@@ -95,12 +81,7 @@ final class GuiConversionFindings {
         try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
           writer.write("Conversion Findings\n\n");
           if (rows.isEmpty()) writer.write("No conversion findings recorded.\n");
-          for (Finding finding : rows) {
-            writer.write(finding.summary + "\n");
-            if (!finding.affected.isBlank()) writer.write(finding.affected + "\n");
-            if (!finding.location.isBlank()) writer.write(finding.location + "\n");
-            writer.write("Technical description\n" + technical(finding) + "\n\n");
-          }
+          for (Row finding : rows) FindingsReport.writeRow(writer, finding);
         }
       });
     } catch (Exception error) {

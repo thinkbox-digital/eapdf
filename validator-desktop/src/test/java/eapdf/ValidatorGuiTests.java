@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import eapdf.findings.FindingsReport;
+import eapdf.findings.FindingsReport.Location;
+import eapdf.findings.FindingsReport.Row;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -84,6 +87,41 @@ class ValidatorGuiTests {
     assertTrue(repeated.detailText().contains("file-499"));
     assertTrue(groups.stream().anyMatch(g -> "FAIL".equals(g.level()) && g.detailText().contains("missing-file")));
     assertThrows(UnsupportedOperationException.class, () -> repeated.occurrences().clear());
+  }
+
+  @Test void spooledConversionFindingsKeepTheirRecordedOrder() throws Exception {
+    var root = JsonParser.parseString(REPORT).getAsJsonObject();
+    var items = root.getAsJsonArray("items");
+    for (String code : List.of("CONVERSION_REMOTE_ASSET_BLOCKED", "CONVERSION_SOURCE_INCOMPLETE",
+        "CONVERSION_REMOTE_ASSET_BLOCKED")) {
+      var row = new JsonObject();
+      row.addProperty("level", "WARN");
+      row.addProperty("code", code);
+      row.addProperty("message", code.equals("CONVERSION_SOURCE_INCOMPLETE") ? "Missing part" : "Blocked assets");
+      items.add(row);
+    }
+    var result = ValidatorGui.Result.parse(Files.writeString(temporary.resolve("ordered.json"), root.toString()));
+    try {
+      var stored = assertInstanceOf(ReportFindings.class, result.findings());
+      assertEquals(List.of("Blocked assets", "Missing part", "Blocked assets"),
+          stored.conversionFindings().stream().map(ValidatorGui.Finding::message).toList());
+    } finally {
+      result.close();
+    }
+  }
+
+  @Test void oneReportEntryPerMessageKeepsEveryDiagnostic() {
+    var first = new Location("archive.pdf", "one", "", 2, "first.eml", "Same subject");
+    var next = new Location("archive.pdf", "two", "", 3, "second.eml", "Same subject");
+    var other = new Location("other.pdf", "one", "", 2, "first.eml", "Same subject");
+    var firstWarning = new Row(first, "REMOTE_ASSET_BLOCKED", "Some images are missing.", "Images blocked.");
+    var nextWarning = new Row(next, "SOURCE_INCOMPLETE", "An attachment is missing.", "Could not decode MIME part.");
+    var anotherWarning = new Row(first, "TEXT_RECOVERED", "Some text was recovered.", "Charset fallback.");
+    var otherWarning = new Row(other, "TEXT_RECOVERED", "Some text was recovered.", "Charset fallback.");
+    var messages = FindingsReport.messages(List.of(firstWarning, nextWarning, anotherWarning, otherWarning));
+    assertEquals(List.of(first, next, other), messages.stream().map(FindingsReport.Message::location).toList());
+    assertEquals(List.of(firstWarning, anotherWarning), messages.getFirst().findings());
+    assertEquals("PDF page 2", messages.getFirst().location().pageLabel());
   }
 
   @Test void deduplicatesIdenticalDetailBlocksAndSortsGroupsInSpecificationOrder() {

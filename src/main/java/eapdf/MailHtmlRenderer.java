@@ -38,7 +38,6 @@ final class MailHtmlRenderer {
      }
      .conversion-warning p { margin: 0; }
      .conversion-warning .warning-title { font-size: 11pt; margin: 0 0 3px; }
-     .conversion-warning ul { margin: 0; padding: 0 0 0 17px; }
      """;
  private final BooleanSupplier accessibility;
  private final BiFunction<EmailRecord,String,String> profile;
@@ -91,7 +90,8 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
   d.outputSettings().prettyPrint(false);
 
   boolean messagePage = !Common.nz(r.headerTagMarker).isBlank();
-  String initialNotice = messagePage ? PdfConversionFindings.messageNotice(r) : "";
+  String embeddedFilename = d.body().attr("data-eapdf-source");
+  String initialNotice = messagePage ? PdfConversionFindings.messageNotice(r, embeddedFilename) : "";
   for (Element e : d.select("img")) {
     if (!e.hasAttr("alt")) {
       e.attr("alt", pdfUaFeaturesEnabled() ? "Image from the original email" : "");
@@ -99,7 +99,7 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
     }
   }
 
-  String firstNotice = messagePage ? PdfConversionFindings.messageNotice(r) : "";
+  String firstNotice = messagePage ? PdfConversionFindings.messageNotice(r, embeddedFilename) : "";
   if (!firstNotice.equals(initialNotice)) replaceMessageNotice(d, firstNotice);
   String finalXhtml = d.outerHtml();
   if (debug) {
@@ -121,7 +121,7 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
         Common.warn(r, ConversionDiagnostic.Code.REMOTE_ASSET_BLOCKED,
             "External resources were blocked. Images or styling may be missing.");
       }
-      String discoveredNotice = messagePage ? PdfConversionFindings.messageNotice(r) : "";
+      String discoveredNotice = messagePage ? PdfConversionFindings.messageNotice(r, embeddedFilename) : "";
       if (!discoveredNotice.equals(firstNotice)) {
         replaceMessageNotice(d, discoveredNotice);
         RENDERED_IMAGES.set(new RenderedImages());
@@ -131,8 +131,9 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
       return rendered;
     } catch (Exception ex) {
       if (!allowsPlainTextFallback(ex)) throw ex;
-      String fallbackXhtml = buildPlainTextFallbackXhtml(html,
-          !Common.nz(r.headerTagMarker).isBlank() ? r : null);
+      d.select("[data-eapdf-findings]").remove();
+      String fallbackXhtml = buildPlainTextFallbackXhtml(d.outerHtml(),
+          messagePage ? PdfConversionFindings.messageNotice(r, embeddedFilename, true) : "");
       if (debug) {
         Common.dbg(r, "OpenHTMLtoPDF primary render failed: " + ex.getClass().getSimpleName() + ": " + Common.nz(ex.getMessage()));
         Common.dbg(r, "retrying render with plain-text fallback xhtml");
@@ -291,10 +292,10 @@ private void renderXhtmlPdf(String xhtml, String baseUri, String fontPath, boole
 }
 
 String buildPlainTextFallbackXhtml(String html) throws Exception {
-  return buildPlainTextFallbackXhtml(html, null);
+  return buildPlainTextFallbackXhtml(html, "");
 }
 
-private String buildPlainTextFallbackXhtml(String html, EmailRecord record) throws Exception {
+private String buildPlainTextFallbackXhtml(String html, String notice) throws Exception {
   String text = Common.stripHtml(Common.nz(html));
   if (text.isBlank()) text = "(message content could not be rendered as HTML)";
   StringBuilder s = new StringBuilder();
@@ -303,12 +304,8 @@ private String buildPlainTextFallbackXhtml(String html, EmailRecord record) thro
   s.append(messagePageStyle(ACTIVE_RENDER_RECORD.get()));
   s.append("body { margin: 8px 8px 0; font-family: ArchiveFont; font-size: 11pt; color: #222; line-height: 1.35; }");
   s.append("pre { white-space: pre-wrap; word-wrap: break-word; margin: 0; }");
-  s.append(WARNING_STYLES).append("</style></head><body>");
-  if (record != null) {
-    s.append("<div class='conversion-warning'><p class='warning-title'><strong>Displayed as plain text</strong></p>")
-        .append("<p>The HTML body could not be rendered. Images, formatting, and links may be missing.</p><p>")
-        .append(PdfConversionFindings.sourceAvailability(record)).append("</p></div>");
-  }
+  s.append(WARNING_STYLES).append(PdfConversionFindings.SUMMARY_STYLES).append("</style></head><body>")
+      .append(notice);
   s.append("<pre>").append(Common.escapeHtml(text));
   s.append("</pre></body></html>");
   return s.toString();
@@ -388,6 +385,10 @@ String buildRenderHtml(EmailRecord r, boolean debug, Path assetDir, String profi
   }
   r.renderContentWidthPx = detectPrimaryContentWidthPx(emailHtml);
   if (debug) Common.dbg(r, "detected content width px=" + r.renderContentWidthPx);
+  List<AssociatedFile> displayFiles = this.displayFiles.apply(r);
+  AssociatedFile sourceDisplay = displayFiles.stream().filter(file -> "Source".equals(file.afRelationship)).findFirst().orElse(null);
+  String embeddedFilename = sourceDisplay == null || !sourceDisplay.hasData() || sourceDisplay.size() == 0 ? ""
+      : Common.portablePdfFilename(archiveSourceName.isBlank() ? Common.nz(sourceDisplay.filename) : archiveSourceName);
 
   StringBuilder s = new StringBuilder();
   s.append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>");
@@ -396,6 +397,7 @@ String buildRenderHtml(EmailRecord r, boolean debug, Path assetDir, String profi
   s.append("html, body { font-family: ArchiveFont; }");
   s.append("body { margin: 8px 8px 0; font-size: 11pt; color: #222; line-height: 1.35; }");
   s.append(WARNING_STYLES);
+  s.append(PdfConversionFindings.SUMMARY_STYLES);
   s.append(".hdr { margin-bottom: 18px; }");
   s.append(".hdr-table { border-collapse: collapse; }");
   s.append(".hdr-table td { padding: 2px 0; }");
@@ -433,14 +435,14 @@ String buildRenderHtml(EmailRecord r, boolean debug, Path assetDir, String profi
   s.append(".pagebreak { page-break-before: always; }");
   // Preserve email CSS as text when the assembled XHTML is parsed again.
   s.append(Common.escapeHtml(emailStyles.toString()));
-  s.append("</style></head><body>");
+  s.append("</style></head><body data-eapdf-source=\"").append(Common.escapeHtml(embeddedFilename)).append("\">");
   if (!Common.nz(EapdfConfig.get().validationWarning).isBlank()) {
     System.err.println("warning: VALIDATION WARNING BANNER: " + EapdfConfig.get().validationWarning);
     s.append("<div class='conversion-warning validation-warning'>")
         .append("<p class='warning-title'><strong>WARNING — Validation requires review</strong></p><p>")
         .append(Common.escapeHtml(EapdfConfig.get().validationWarning)).append("</p></div>");
   }
-  s.append(PdfConversionFindings.messageNotice(r));
+  s.append(PdfConversionFindings.messageNotice(r, embeddedFilename));
 
   s.append("<div class=\"hdr\"><table class=\"hdr-table\" data-eapdf-header=\"").append(r.headerTagMarker).append("\">");
   appendHeaderRow(s, "From", Common.displayAddressHeader(r.from, r.fromAgents));
@@ -461,18 +463,10 @@ String buildRenderHtml(EmailRecord r, boolean debug, Path assetDir, String profi
   s.append("</table></div>");
 
   s.append("<div class=\"message-body\">").append(emailHtml).append("</div>");
-  List<AssociatedFile> displayFiles = this.displayFiles.apply(r);
   boolean hasEmailAttachments = r.associatedFiles.stream().anyMatch(file -> file != null && file.emailAttachment);
   boolean hasFileList = !displayFiles.isEmpty() || hasEmailAttachments;
   if (hasFileList) {
   s.append(hasEmailAttachments ? "<div class=\"attachments\">" : "<div class=\"attachments source-only\">");
-  AssociatedFile sourceDisplay = null;
-  for (AssociatedFile af : displayFiles) {
-    if ("Source".equals(Common.nz(af.afRelationship))) {
-      sourceDisplay = af;
-      break;
-    }
-  }
   if (sourceDisplay != null) {
     s.append("<div class=\"att-line att-parent\">")
      .append("Source file: ")

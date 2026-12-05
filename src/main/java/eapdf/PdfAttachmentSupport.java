@@ -40,12 +40,33 @@ final class PdfAttachmentSupport {
   private PdfAttachmentSupport() {}
   static final String EMBEDDED_LINK_PREFIX = "https://eapdf.local/attachment/";
   static final String EMBEDDED_BADGE_LINK_PREFIX = EMBEDDED_LINK_PREFIX + "badge/";
+  private static final String WARNING_FILE_LINK_PREFIX = "https://eapdf.invalid/conversion-file/";
+
+  static String warningFileHref(String messageGuid) {
+    return WARNING_FILE_LINK_PREFIX + java.net.URLEncoder.encode(messageGuid, StandardCharsets.UTF_8);
+  }
 
   static PDComplexFileSpecification embedStandaloneCatalogBytes(PDDocument doc, String filename, byte[] bytes, String description,
                                                                 String mime, String relationship, boolean addFirst) throws Exception {
     if (bytes == null || bytes.length == 0 || Common.nz(filename).isBlank()) return null;
     return embedStandaloneCatalogStream(doc, filename, new ByteArrayInputStream(bytes), bytes.length,
         Common.md5Hex(bytes), description, mime, relationship, addFirst);
+  }
+
+  static PdfMetadataWriter.Asset embedStandaloneCatalogFile(PDDocument doc, java.nio.file.Path path, String filename,
+                                         String description, String mime) throws Exception {
+    long size = java.nio.file.Files.size(path);
+    if (size > Integer.MAX_VALUE) throw Common.fail("Mailbox attachment exceeds the supported file size: " + filename);
+    var digest = java.security.MessageDigest.getInstance("MD5");
+    String checksum = Common.digestHex(path, "MD5");
+    PDComplexFileSpecification file;
+    try (var data = new java.security.DigestInputStream(java.nio.file.Files.newInputStream(path), digest)) {
+      file = embedStandaloneCatalogStream(doc, filename, data, (int) size, checksum, description, mime, "Supplement", true);
+    }
+    if (java.nio.file.Files.size(path) != size || !checksum.equalsIgnoreCase(java.util.HexFormat.of().formatHex(digest.digest()))) {
+      throw Common.fail("Mailbox attachment changed during conversion: " + filename);
+    }
+    return new PdfMetadataWriter.Asset(file.getFileUnicode(), (int) size, mime, checksum, "Supplement", true);
   }
 
   private static PDComplexFileSpecification embedStandaloneCatalogStream(PDDocument doc, String filename, java.io.InputStream input,
@@ -144,7 +165,14 @@ final class PdfAttachmentSupport {
   }
 
   static void rewriteAttachmentLaunchLinks(PDDocument doc, Map<String, PDComplexFileSpecification> filesByToken) throws Exception {
-    if (doc == null || filesByToken == null || filesByToken.isEmpty()) return;
+    rewriteAttachmentLaunchLinks(doc, filesByToken, Map.of());
+  }
+
+  static void rewriteAttachmentLaunchLinks(PDDocument doc, Map<String, PDComplexFileSpecification> filesByToken,
+      Map<EmailRecord, PDComplexFileSpecification> warningFiles) throws Exception {
+    if (doc == null || ((filesByToken == null || filesByToken.isEmpty()) && warningFiles.isEmpty())) return;
+    Map<String, PDComplexFileSpecification> warningsByHref = new LinkedHashMap<>();
+    warningFiles.forEach((record, file) -> warningsByHref.put(warningFileHref(record.mailGuid), file));
     for (PDPage page : doc.getPages()) {
       List<PDAnnotation> annotations = page.getAnnotations();
       if (annotations == null || annotations.isEmpty()) continue;
@@ -159,18 +187,24 @@ final class PdfAttachmentSupport {
           continue;
         }
         String uri = Common.nz(uriAction.getURI());
-        if (!uri.startsWith(EMBEDDED_BADGE_LINK_PREFIX) && !uri.startsWith(EMBEDDED_LINK_PREFIX)) {
+        boolean warningFile = uri.startsWith(WARNING_FILE_LINK_PREFIX);
+        if (!warningFile && !uri.startsWith(EMBEDDED_LINK_PREFIX)) {
           rewritten.add(annotation);
           continue;
         }
-        String token;
-        if (uri.startsWith(EMBEDDED_BADGE_LINK_PREFIX)) token = uri.substring(EMBEDDED_BADGE_LINK_PREFIX.length());
-        else token = uri.substring(EMBEDDED_LINK_PREFIX.length());
-        try {
-          token = URLDecoder.decode(token, StandardCharsets.UTF_8.toString());
-        } catch (Exception ignored) {
+        PDComplexFileSpecification fileSpec;
+        if (warningFile) {
+          fileSpec = warningsByHref.get(uri);
+          if (fileSpec == null) throw new IOException("Warnings cover could not locate an embedded file");
+        } else {
+          String prefix = uri.startsWith(EMBEDDED_BADGE_LINK_PREFIX) ? EMBEDDED_BADGE_LINK_PREFIX : EMBEDDED_LINK_PREFIX;
+          String token = uri.substring(prefix.length());
+          try {
+            token = URLDecoder.decode(token, StandardCharsets.UTF_8.toString());
+          } catch (Exception ignored) {
+          }
+          fileSpec = filesByToken == null ? null : filesByToken.get(token);
         }
-        PDComplexFileSpecification fileSpec = filesByToken.get(token);
         if (fileSpec == null) {
           rewritten.add(annotation);
           continue;
@@ -178,7 +212,7 @@ final class PdfAttachmentSupport {
         String contents = Common.nz(fileSpec.getFileUnicode());
         if (contents.isBlank()) contents = Common.nz(fileSpec.getFile());
         PDAnnotationFileAttachment fileAttachment =
-            inlineAttachmentBadgeAnnotation(doc, link.getRectangle(), fileSpec, contents);
+            attachmentAnnotation(doc, link.getRectangle(), fileSpec, contents, !warningFile);
         if (!Common.nz(link.getContents()).isBlank()) {
           fileAttachment.setContents(link.getContents().startsWith("Contains original attachment: ")
               ? "Open embedded source email: " + contents + "; " + link.getContents()
@@ -405,12 +439,29 @@ static PDAppearanceDictionary buildAttachmentBadgeAppearance(PDDocument doc, flo
 static PDAnnotationFileAttachment inlineAttachmentBadgeAnnotation(PDDocument doc, PDRectangle rect,
                                                                   PDComplexFileSpecification fileSpec,
                                                                   String contents) throws Exception {
+  return attachmentAnnotation(doc, rect, fileSpec, contents, true);
+}
+
+private static PDAnnotationFileAttachment attachmentAnnotation(PDDocument doc, PDRectangle rect,
+    PDComplexFileSpecification fileSpec, String contents, boolean drawBadge) throws Exception {
   PDAnnotationFileAttachment annotation = new PDAnnotationFileAttachment();
   annotation.setFile(fileSpec);
   annotation.setAttachmentName(PDAnnotationFileAttachment.ATTACHMENT_NAME_TAG);
   annotation.setPrinted(true);
   annotation.setRectangle(rect);
-  annotation.setAppearance(buildAttachmentBadgeAppearance(doc, rect.getWidth(), rect.getHeight()));
+  if (drawBadge) {
+    annotation.setAppearance(buildAttachmentBadgeAppearance(doc, rect.getWidth(), rect.getHeight()));
+  } else {
+    var appearance = new PDAppearanceStream(doc);
+    appearance.setResources(new PDResources());
+    appearance.setBBox(new PDRectangle(rect.getWidth(), rect.getHeight()));
+    try (var stream = new PDPageContentStream(doc, appearance)) {
+      // The linked filename is already in the page content.
+    }
+    var dictionary = new PDAppearanceDictionary();
+    dictionary.setNormalAppearance(appearance);
+    annotation.setAppearance(dictionary);
+  }
   annotation.setContents(contents);
   return annotation;
 }

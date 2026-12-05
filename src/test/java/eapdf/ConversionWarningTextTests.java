@@ -8,7 +8,7 @@ class ConversionWarningTextTests {
   @Test void translatesExactOlderWarningsWithoutShowingTheTechnicalText() {
     String date = ConversionWarningText.summary("REVIEW_REQUIRED",
         "Invalid source sent date retained as Raw-Sent;  normalized Sent=2015-06-06T00:05:04");
-    assertEquals("The original sent date was written in an unusual format. This copy shows the date the Creator could read from it.", date);
+    assertEquals("The original sent date was written in an unusual format. This copy shows the most likely date.", date);
     String text = ConversionWarningText.summary("TEXT_RECOVERED",
         "MIME charset 'ISO-8859-1' contains C1 control bytes; displayed text recovered using windows-1252. Original source bytes are retained");
     assertEquals("Some punctuation would not display using the email’s original text settings. The Creator used a different setting to make it readable.", text);

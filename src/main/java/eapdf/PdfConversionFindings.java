@@ -3,6 +3,9 @@ package eapdf;
 import com.google.gson.JsonObject;
 import eapdf.findings.ConversionWarningText;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -16,6 +19,13 @@ import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPa
 final class PdfConversionFindings {
   static final String NAMESPACE = "https://thinkbox.digital/ns/eapdf/conversion/1.0/";
   private static final String LINK_BASE = "https://eapdf.invalid/conversion-page/";
+  static final String SUMMARY_STYLES = """
+      .finding { margin: 0 0 6px; }
+      .finding-group { margin: 0 0 10px; }
+      .finding-members { margin: 4px 0 0 14px; }
+      .finding-details { margin: 3px 0 0; padding-left: 18px; }
+      """;
+  private static final String DIVIDER = " | ";
   private static final int MAX_DETAILS = 1600;
   static final String GUI_PREFIX = "[conversion-finding] ";
 
@@ -86,7 +96,56 @@ final class PdfConversionFindings {
     return findings;
   }
 
+  static List<Finding> collect(List<EmailRecord> records, Map<String, Integer> pages, Map<String, String> skippedInputs,
+                               List<Finding> mailboxFindings) {
+    var findings = new ArrayList<>(mailboxFindings);
+    findings.addAll(collect(records, pages, skippedInputs));
+    return findings;
+  }
+
+  static Finding mailboxFinding(String label, String details, String filename) {
+    return mailboxFinding(label, details, filename, true);
+  }
+
+  static Finding mailboxFinding(String label, String details, String filename, boolean retainSource) {
+    boolean separateFile = !filename.isBlank();
+    if (separateFile) {
+      label += " (" + filename + ")";
+      details += "; Retained attachment: " + filename;
+    }
+    if (!retainSource) details += "; Source omitted by isolation policy.";
+    return new Finding(separateFile ? "MAILBOX_ENTRY_UNREADABLE" : "MAILBOX_UNREADABLE", "", clean(label), clean(details),
+        "Some email could not be displayed.", retainSource ? "Download the original material from Files or Attachments."
+            : "Review the original mailbox.", 1);
+  }
+
+  static Finding messageNotRendered(EmailRecord record, String details, List<String> retainedNames) {
+    String filename = String.join(", ", retainedNames);
+    String label = filename.isBlank() ? label(record) : filename + " | " + label(record);
+    if (!filename.isBlank()) details += "; Retained attachment: " + filename;
+    return new Finding("MESSAGE_NOT_RENDERED", "", clean(label), clean(details),
+        "This message could not be displayed.", filename.isBlank() ? "Review the original message."
+            : "Download the original message from Files or Attachments.", 1);
+  }
+
+  static Finding archiveProfileFallback(String details) {
+    return new Finding("ARCHIVE_PROFILE_FALLBACK", "", "Requested combined archive", clean(details),
+        "The Creator used a collection of individual message PDFs.", "Open the collection to read the emails.", 1);
+  }
+
+  static boolean isArchiveInputFinding(Finding finding) {
+    return switch (finding.code) {
+      case "INPUT_SKIPPED", "MAILBOX_UNREADABLE", "MAILBOX_ENTRY_UNREADABLE", "MESSAGE_NOT_RENDERED" -> true;
+      default -> false;
+    };
+  }
+
   static void reportPublished(java.nio.file.Path output, int messages, List<Finding> findings) {
+    reportPublished(output, messages, findings, Map.of());
+  }
+
+  static void reportPublished(java.nio.file.Path output, int messages, List<Finding> findings,
+                              Map<String, String> filenames) {
     if (findings.isEmpty()) return;
     System.out.println("PDF conversion findings: " + output.getFileName() + " — " + messages
         + (messages == 1 ? " archived message, " : " archived messages, ")
@@ -100,8 +159,18 @@ final class PdfConversionFindings {
     if (Boolean.getBoolean("eapdf.guiConversionFindings")) for (Finding finding : findings) {
       JsonObject result = finding.json();
       result.addProperty("pdf", output.getFileName().toString());
+      String filename = filenames.get(finding.messageGuid);
+      if (filename != null && !filename.isBlank()) result.addProperty("filename", filename);
       System.out.println(GUI_PREFIX + result);
     }
+  }
+
+  static Map<String, String> sourceFilenames(List<EmailRecord> records) {
+    var filenames = new HashMap<String, String>();
+    for (EmailRecord record : records) {
+      if (!Common.nz(record.sourceFilename).isBlank()) filenames.put(record.mailGuid, record.sourceFilename);
+    }
+    return filenames;
   }
 
   private static String singleLine(String text) {
@@ -113,14 +182,26 @@ final class PdfConversionFindings {
     return report == null ? Map.of() : new TreeMap<>(report.skippedArchiveInputs);
   }
 
-  static String messageNotice(EmailRecord record) {
+  static String messageNotice(EmailRecord record, String embeddedFilename) {
+    return messageNotice(record, embeddedFilename, false);
+  }
+
+  static String messageNotice(EmailRecord record, String embeddedFilename, boolean plainTextFallback) {
     List<Finding> findings = message(record, 1);
-    if (findings.isEmpty()) return "";
-    StringBuilder html = new StringBuilder("<div class='conversion-warning' data-eapdf-findings='true'><p class='warning-title'>"
-        + "<strong>Conversion notice</strong></p><ul>");
+    if (findings.isEmpty() && !plainTextFallback) return "";
+    StringBuilder html = new StringBuilder("<div class='conversion-warning' data-eapdf-findings='true'><p class='warning-title'><strong>")
+        .append(plainTextFallback ? "Displayed as plain text" : "Conversion notice")
+        .append("</strong></p><div class='finding'>");
+    String filename = embeddedFilename.isBlank() ? Common.nz(record.sourceFilename) : embeddedFilename;
+    appendFileAndSubject(html, filename, label(record),
+        embeddedFilename.isBlank() ? null : PdfAttachmentSupport.warningFileHref(record.mailGuid));
+    html.append("</div>");
     for (String summary : findings.stream().map(Finding::summary).distinct().toList())
-      html.append("<li>").append(Common.escapeHtml(summary)).append("</li>");
-    html.append("</ul><p>").append(sourceAvailability(record)).append("</p>")
+      html.append("<div class='finding'>").append(Common.escapeHtml(summary)).append("</div>");
+    if (plainTextFallback) {
+      html.append("<div class='finding'>The HTML body could not be rendered. Images, formatting, and links may be missing.</div>");
+    }
+    html.append("<p>").append(sourceAvailability(record)).append("</p>")
         .append("<p>Open Conversion Findings in the EA-PDF Viewer for technical details.</p></div>");
     return html.toString();
   }
@@ -132,30 +213,143 @@ final class PdfConversionFindings {
 
   static String archiveSummary(List<EmailRecord> records, List<Finding> findings,
                                Map<String, Integer> messagePages, boolean collection) {
+    return archiveSummary(records, findings, messagePages, collection, Map.of());
+  }
+
+  static String archiveSummary(List<EmailRecord> records, List<Finding> findings,
+                               Map<String, Integer> messagePages, boolean collection, Map<String, String> fileNames) {
     if (findings.isEmpty()) return "";
-    long affected = records.stream().filter(record -> !message(record, 1).isEmpty()).count();
+    long affected = findings.stream().map(Finding::messageGuid).filter(guid -> !guid.isBlank()).distinct().count();
+    long notices = findings.stream().filter(finding -> !finding.messageGuid.isBlank()).count();
     long skipped = findings.stream().filter(finding -> finding.code.equals("INPUT_SKIPPED")).count();
-    boolean incomplete = skipped > 0 || findings.stream().anyMatch(finding -> finding.code.equals("SOURCE_INCOMPLETE"));
+    boolean unrendered = findings.stream().anyMatch(finding -> finding.code.startsWith("MAILBOX_")
+        || finding.code.equals("MESSAGE_NOT_RENDERED"));
+    boolean incomplete = skipped > 0 || unrendered
+        || findings.stream().anyMatch(finding -> finding.code.equals("SOURCE_INCOMPLETE"));
     StringBuilder html = new StringBuilder("<div class='conversion-warning'><p class='warning-title'><strong>")
         .append(incomplete ? "Archive incomplete" : "Created with limitations")
         .append("</strong></p><p>").append(records.size()).append(" messages archived. ")
-        .append(affected).append(affected == 1 ? " archived message has a conversion notice."
-            : " archived messages have conversion notices.");
+        .append(affected).append(affected == 1 ? " archived message has " : " archived messages have ");
+    if (notices > affected) html.append(notices).append(" conversion notices.");
+    else html.append(affected == 1 ? "a conversion notice." : "conversion notices.");
     if (skipped > 0) html.append(" ").append(skipped).append(skipped == 1 ? " input was skipped." : " inputs were skipped.");
-    if (collection && affected > 0) html.append(" Review the notices in the embedded messages.");
+    if (unrendered) html.append(" Some messages could not be displayed.");
+    if (collection && affected > 0) html.append(" Notices also appear in the affected embedded messages.");
     html.append("</p></div>");
-    if (collection && skipped == 0) return html.toString();
-    html.append(collection ? "<h2>Skipped inputs</h2><ul>" : "<h2>Conversion findings</h2><ul>");
-    for (Finding finding : findings) {
-      if (collection && !finding.code.equals("INPUT_SKIPPED")) continue;
-      html.append("<li><strong>").append(Common.escapeHtml(finding.label)).append("</strong> ")
-          .append(Common.escapeHtml(finding.summary()));
-      Integer messagePage = messagePages.get(finding.messageGuid);
-      if (messagePage != null) html.append(" <a href='").append(LINK_BASE).append(messagePage)
-          .append("'>Open message</a>");
-      html.append("</li>");
+    var sourceFiles = sourceFilenames(records);
+    var files = findingsByFile(findings);
+    var shared = sharedMessageFindings(files);
+    var groups = new HashMap<String, List<Finding>>();
+    for (var entries : files) {
+      if (entries.size() == 1) {
+        Finding finding = entries.getFirst();
+        groups.computeIfAbsent(groupKey(finding), ignored -> new ArrayList<>()).add(finding);
+      }
     }
-    return html.append("</ul>").toString();
+    sourceFiles.putAll(fileNames);
+    html.append("<h2>Conversion findings</h2>");
+    if (!shared.isEmpty()) {
+      html.append("<div class='finding-group'><strong>Applies to all ").append(affected)
+          .append(" listed messages</strong>");
+      for (Finding finding : shared.values()) {
+        html.append("<div>").append(Common.escapeHtml(finding.summary())).append("</div>");
+      }
+      html.append("</div>");
+    }
+    var shown = new HashSet<String>();
+    for (var entries : files) {
+      Finding finding = entries.getFirst();
+      String key = groupKey(finding);
+      var members = groups.getOrDefault(key, List.of());
+      if (shared.isEmpty() && entries.size() == 1 && members.size() > 5) {
+        if (!shown.add(key)) continue;
+        html.append("<div class='finding-group'><strong>").append(Common.escapeHtml(finding.summary()))
+            .append("</strong><div class='finding-members'>");
+        for (Finding member : members) {
+          html.append("<div class='finding'>");
+          appendAffectedFile(html, member, sourceFiles, messagePages, fileNames);
+          html.append("</div>");
+        }
+        html.append("</div></div>");
+      } else {
+        html.append("<div class='finding'>");
+        appendAffectedFile(html, finding, sourceFiles, messagePages, fileNames);
+        var specific = entries.stream()
+            .filter(entry -> entry.messageGuid.isBlank() || !shared.containsKey(groupKey(entry)))
+            .map(Finding::summary).distinct().toList();
+        if (specific.size() == 1 && entries.stream().map(Finding::summary).allMatch(specific.getFirst()::equals)) {
+          html.append(DIVIDER).append(Common.escapeHtml(specific.getFirst()));
+        } else if (!specific.isEmpty()) {
+          html.append("<ul class='finding-details'>");
+          for (String summary : specific) html.append("<li>").append(Common.escapeHtml(summary)).append("</li>");
+          html.append("</ul>");
+        }
+        html.append("</div>");
+      }
+    }
+    return html.toString();
+  }
+
+  private static Map<String, Finding> sharedMessageFindings(List<List<Finding>> files) {
+    var messages = files.stream().filter(entries -> !entries.getFirst().messageGuid.isBlank()).toList();
+    if (messages.size() < 2 || messages.stream().allMatch(entries -> entries.size() == 1)) return Map.of();
+    var shared = new LinkedHashMap<String, Finding>();
+    for (Finding finding : messages.getFirst()) shared.putIfAbsent(groupKey(finding), finding);
+    for (var entries : messages.subList(1, messages.size())) {
+      var keys = new HashSet<String>();
+      for (Finding finding : entries) keys.add(groupKey(finding));
+      shared.keySet().retainAll(keys);
+      if (shared.isEmpty()) return Map.of();
+    }
+    return shared;
+  }
+
+  private static List<List<Finding>> findingsByFile(List<Finding> findings) {
+    var ordered = new ArrayList<List<Finding>>();
+    var byMessage = new HashMap<String, List<Finding>>();
+    for (Finding finding : findings) {
+      if (finding.messageGuid.isBlank()) {
+        ordered.add(List.of(finding));
+      } else {
+        byMessage.computeIfAbsent(finding.messageGuid, ignored -> {
+          var entries = new ArrayList<Finding>();
+          ordered.add(entries);
+          return entries;
+        }).add(finding);
+      }
+    }
+    return ordered;
+  }
+
+  private static String groupKey(Finding finding) {
+    return finding.code + "\n" + finding.summary();
+  }
+
+  private static void appendAffectedFile(StringBuilder html, Finding finding, Map<String, String> sourceFiles,
+                                         Map<String, Integer> messagePages, Map<String, String> embeddedNames) {
+    String filename = sourceFiles.getOrDefault(finding.messageGuid, "");
+    String href = null;
+    if (embeddedNames.containsKey(finding.messageGuid)) {
+      href = PdfAttachmentSupport.warningFileHref(finding.messageGuid);
+    } else {
+      Integer messagePage = messagePages.get(finding.messageGuid);
+      if (messagePage != null) href = LINK_BASE + messagePage;
+    }
+    appendFileAndSubject(html, filename, finding.label, href);
+  }
+
+  private static void appendFileAndSubject(StringBuilder html, String filename, String label, String href) {
+    String subject = Common.escapeHtml(label);
+    if (filename.isBlank()) {
+      html.append("<strong>").append(subject).append("</strong>");
+      return;
+    }
+    html.append("<strong>");
+    if (href != null) html.append("<a href='").append(href).append("'>");
+    html.append(Common.escapeHtml(filename));
+    if (href != null) html.append("</a>");
+    html.append("</strong>");
+    if (!filename.equals(label)) html.append(DIVIDER).append(subject);
   }
 
   static void linkArchiveSummary(PDDocument document, int frontPages) throws java.io.IOException {

@@ -41,7 +41,7 @@ final class PdfMetadataWriter {
   String buildXmpMetadata(EmailRecord record) throws Exception { return buildXmpMetadata(record, null); }
   String buildXmpMetadata(EmailRecord record, String override) throws Exception {
     return buildMetadata(List.of(record), chooseEaPdfConformance(record, override), false,
-        PdfConversionFindings.message(record, 1));
+        PdfConversionFindings.message(record, 1), List.of());
   }
   String buildXmpMetadata(List<EmailRecord> records, String profile) throws Exception {
     return buildXmpMetadata(records, profile, PdfConversionFindings.collect(records, java.util.Map.of()));
@@ -49,11 +49,16 @@ final class PdfMetadataWriter {
 
   String buildXmpMetadata(List<EmailRecord> records, String profile,
                           List<PdfConversionFindings.Finding> findings) throws Exception {
-    return buildMetadata(records, profile, true, findings);
+    return buildXmpMetadata(records, profile, findings, List.of());
+  }
+
+  String buildXmpMetadata(List<EmailRecord> records, String profile, List<PdfConversionFindings.Finding> findings,
+                          List<Asset> supplementalAssets) throws Exception {
+    return buildMetadata(records, profile, true, findings, supplementalAssets);
   }
 
   private String buildMetadata(List<EmailRecord> records, String profile, boolean archive,
-                               List<PdfConversionFindings.Finding> findings) throws Exception {
+                               List<PdfConversionFindings.Finding> findings, List<Asset> supplementalAssets) throws Exception {
     if (records.isEmpty()) throw Common.fail("Cannot create EA-PDF metadata without email records");
     for (EmailRecord record : records) {
       Common.finalizeRecordMetadata(record);
@@ -115,6 +120,13 @@ final class PdfMetadataWriter {
       text(source, "ContentType", assets.mime(file, file.filename));
       text(source, "Checksum", file.checksumMd5);
     }
+    for (Asset asset : supplementalAssets) {
+      AbstractStructuredType source = resource(sources);
+      text(source, "Filename", asset.filename);
+      text(source, "SizeInBytes", Integer.toString(asset.size));
+      text(source, "ContentType", asset.mime);
+      text(source, "Checksum", asset.checksumMd5);
+    }
     ArrayProperty attachments = array(mail, "attachments", Cardinality.Bag);
     for (EmailRecord record : records) for (AssociatedFile file : record.associatedFiles) {
       if (!file.emailAttachment) continue;
@@ -149,6 +161,13 @@ final class PdfMetadataWriter {
     return output.toString(StandardCharsets.UTF_8);
   }
 
+  String sourceOnlyMetadata(List<PdfConversionFindings.Finding> findings) throws Exception {
+    var output = new ByteArrayOutputStream();
+    XMPMetadata metadata = standardMetadata(List.of(), "", "Conversion findings", "The Creator could not display the selected messages.", findings);
+    new XmpSerializer().serialize(metadata, output, true);
+    return output.toString(StandardCharsets.UTF_8);
+  }
+
   private XMPMetadata standardMetadata(List<EmailRecord> records, String profile, String title, String description,
                                        List<PdfConversionFindings.Finding> findings) {
     XMPMetadata metadata = XMPMetadata.createXMPMetadata();
@@ -161,7 +180,7 @@ final class PdfMetadataWriter {
     String tool = Common.productLabel(), now = Common.xmpDateNowUtc();
     var pdf = metadata.createAndAddAdobePDFSchema();
     pdf.setProducer(tool + " via OpenHTMLtoPDF + Apache PDFBox");
-    pdf.setKeywords("EA-PDF");
+    if (!profile.isBlank()) pdf.setKeywords("EA-PDF");
     var basic = metadata.createAndAddXMPBasicSchema();
     text(basic, "CreateDate", now);
     text(basic, "ModifyDate", now);
@@ -169,11 +188,13 @@ final class PdfMetadataWriter {
     basic.setCreatorTool(tool);
     XMPSchema pdfa = metadata.createAndAddDefaultSchema("pdfaid", "http://www.aiim.org/pdfa/ns/id/");
     text(pdfa, "part", "4"); text(pdfa, "rev", "2020"); text(pdfa, "conformance", "F");
-    XMPSchema identification = metadata.createAndAddDefaultSchema("pdfmailid", "http://www.pdfa.org/eapdf/ns/id/");
-    identification.addNamespace("http://www.pdfa.org/eapdf/", "pdfmail");
-    text(identification, "version", "1"); text(identification, "rev", "2024"); text(identification, "conformance", profile);
+    if (!profile.isBlank()) {
+      XMPSchema identification = metadata.createAndAddDefaultSchema("pdfmailid", "http://www.pdfa.org/eapdf/ns/id/");
+      identification.addNamespace("http://www.pdfa.org/eapdf/", "pdfmail");
+      text(identification, "version", "1"); text(identification, "rev", "2024"); text(identification, "conformance", profile);
+    }
     boolean sourceIncomplete = records.stream().anyMatch(record -> !record.sourceProblems.isEmpty());
-    boolean inputSkipped = findings.stream().anyMatch(finding -> "INPUT_SKIPPED".equals(finding.code()));
+    boolean inputSkipped = findings.stream().anyMatch(PdfConversionFindings::isArchiveInputFinding);
     XMPSchema conversion = metadata.createAndAddDefaultSchema("conversion", PdfConversionFindings.NAMESPACE);
     text(conversion, "status", sourceIncomplete || inputSkipped ? "INCOMPLETE" : findings.isEmpty() ? "RECORDED" : "LIMITATIONS");
     if (sourceIncomplete) {
@@ -200,7 +221,8 @@ final class PdfMetadataWriter {
     ResourceEventType event = new ResourceEventType(metadata);
     event.setAction("converted"); event.setSoftwareAgent(tool);
     text(event, "when", now);
-    event.setParameters("Converted " + records.size() + (records.size() == 1 ? " email" : " emails") + " to PDF/mail-1" + profile + ".");
+    event.setParameters(profile.isBlank() ? "Recorded conversion findings without a message rendering."
+        : "Converted " + records.size() + (records.size() == 1 ? " email" : " emails") + " to PDF/mail-1" + profile + ".");
     array(management, "History", Cardinality.Seq).addProperty(event);
     return metadata;
   }

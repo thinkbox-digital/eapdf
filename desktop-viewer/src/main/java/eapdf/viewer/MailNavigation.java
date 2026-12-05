@@ -60,6 +60,10 @@ final class MailNavigation {
     record Message(String guid, String title, String from, String sent,
                    int firstPage, int lastPage, Map<String, String> fields) {}
 
+    record MessageHeaders(String from, String sent) {
+        static final MessageHeaders EMPTY = new MessageHeaders("", "");
+    }
+
     record Folder(int id, Integer parentId, String name) {}
 
     private record FileSignature(long size, String md5) {}
@@ -87,6 +91,7 @@ final class MailNavigation {
     private final String pdfaProfile;
     private final List<String> diagnostics;
     private final ConversionHistory conversionHistory;
+    private final Map<String, MessageHeaders> collectionHeaders;
     private final Map<Integer, Message> bodyOwners;
     private final Map<Integer, Message> pageOwners;
     private final Map<COSDictionary, Set<String>> fileOwners;
@@ -95,7 +100,8 @@ final class MailNavigation {
     private MailNavigation(List<Message> messages, int catalogMessageCount, Long catalogAttachmentCount,
                            String archiveDescription,
                            Placements placements, boolean collection, String profile, String pdfaProfile,
-                           Set<String> diagnostics, Map<Integer, Message> bodyOwners,
+                           Set<String> diagnostics, Map<String, MessageHeaders> collectionHeaders,
+                           Map<Integer, Message> bodyOwners,
                            Map<Integer, Message> pageOwners, Map<COSDictionary, Set<String>> fileOwners,
                            Map<FileSignature, Set<String>> attachmentOwners, ConversionHistory conversionHistory) {
         this.messages = List.copyOf(messages);
@@ -107,6 +113,7 @@ final class MailNavigation {
         this.profile = profile;
         this.pdfaProfile = pdfaProfile;
         this.diagnostics = List.copyOf(diagnostics);
+        this.collectionHeaders = Map.copyOf(collectionHeaders);
         this.bodyOwners = Map.copyOf(bodyOwners);
         this.pageOwners = Map.copyOf(pageOwners);
         this.fileOwners = fileOwners;
@@ -123,6 +130,7 @@ final class MailNavigation {
     String profile() { return profile; }
     String pdfaProfile() { return pdfaProfile; }
     List<String> diagnostics() { return diagnostics; }
+    MessageHeaders collectionHeaders(String messageId) { return collectionHeaders.get(messageId); }
     ConversionHistory conversionHistory() { return conversionHistory; }
     Message messageAt(int page) { return bodyOwners.get(page); }
     Message ownerAt(int page) { return pageOwners.get(page); }
@@ -206,6 +214,7 @@ final class MailNavigation {
 
         List<Message> messages = new ArrayList<>();
         Map<Integer, Message> byIndex = new HashMap<>();
+        Map<String, MessageHeaders> collectionHeaders = new HashMap<>();
         Long catalogAttachmentCount = metadata.messages().isEmpty() ? null : 0L;
         for (int id = 1; id <= metadata.messages().size(); id++) {
             var record = metadata.messages().get(id - 1);
@@ -214,19 +223,26 @@ final class MailNavigation {
                 catalogAttachmentCount = count == null || count > MAX_METADATA_COUNT - catalogAttachmentCount
                         ? null : catalogAttachmentCount + count;
             }
+            String from = text(record, "From", text(record, "Raw-From", ""));
+            String sent = text(record, "Sent", "");
+            if (collection) {
+                String messageId = record.get("Message-ID");
+                if (messageIds.getOrDefault(messageId, 0) == id) {
+                    collectionHeaders.put(messageId, new MessageHeaders(from, sent));
+                }
+            }
             int start = first.getOrDefault(id, -1);
             if (collection && start < 0) continue;
             var fields = new LinkedHashMap<>(record);
             var names = attachmentNames.get(id);
             if (names != null) fields.put("Attachment names", String.join("; ", names));
             var message = new Message(text(fields, "Mail_GUID", ""), text(fields, "Subject", "Message " + id),
-                    text(fields, "From", text(fields, "Raw-From", "")), text(fields, "Sent", ""),
-                    start, last.getOrDefault(id, -1), Map.copyOf(fields));
+                    from, sent, start, last.getOrDefault(id, -1), Map.copyOf(fields));
             messages.add(message);
             byIndex.put(id, message);
         }
         return new MailNavigation(messages, metadata.messages().size(), catalogAttachmentCount, metadata.archiveDescription(),
-                placements, collection, metadata.profile(), metadata.pdfaProfile(), warnings,
+                placements, collection, metadata.profile(), metadata.pdfaProfile(), warnings, collectionHeaders,
                 pageMap(body, byIndex), pageMap(pages, byIndex), fileOwners, attachmentOwners, metadata.history());
     }
 

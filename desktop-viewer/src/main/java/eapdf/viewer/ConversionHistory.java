@@ -16,8 +16,6 @@ record ConversionHistory(String status, List<Finding> findings) {
             this(code, guid, label, ConversionWarningText.summary(code, details), details, page, collectionKey);
         }
 
-        String technicalDescription() { return code + "\n" + details; }
-
         static Finding parse(String value) {
             if (value == null || value.length() > 16_384) throw new IllegalArgumentException("Unreadable conversion finding");
             JsonObject row = JsonParser.parseString(value).getAsJsonObject();
