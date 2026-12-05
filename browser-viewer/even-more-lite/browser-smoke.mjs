@@ -51,13 +51,22 @@ async function exercise(page,label){
   if(['1c','1ci'].includes(profile)){
    assert.equal(await page.locator('#tree').getByText(/page unavailable/).count(),0);
    assert.equal(await page.locator('#tree > button').count(),0,'collection metadata must not create duplicate non-navigable rows');
-   const member=page.locator('#tree button').filter({hasText:/\.pdf$/i}).first();assert.ok(await member.count());
+   const member=page.locator('#tree button[data-file-id]').first();assert.ok(await member.count());
    await member.click();await idle();assert.equal(await page.locator('#back').isEnabled(),true);
    await page.locator('#back').click();await idle();assert.equal(await page.locator('#back').isEnabled(),false);
   }else{
    if(['1m','1mi'].includes(profile)&&await page.locator('#tree button[data-message-id]').count()>1){
-    const messages=page.locator('#tree button[data-message-id]');await messages.first().click();await idle();
-    const expected=await messages.last().getAttribute('data-message-id');await page.locator('#viewport').focus();
+    const pageInput = page.locator('#page');
+    const lastPage = (await page.locator('#pages').textContent()).match(/\d+$/)?.[0];
+    assert.ok(lastPage);
+    await pageInput.fill(lastPage);
+    await pageInput.press('Enter');
+    await idle();
+    const expected = await page.locator('#tree button[aria-current][data-message-id]').getAttribute('data-message-id');
+    const other = page.locator(`#tree button[data-message-id]:not([data-message-id=${JSON.stringify(expected)}])`).first();
+    await other.click();
+    await idle();
+    await page.locator('#viewport').focus();
     await page.locator('#viewport').evaluate(el=>{el.scrollTop=el.scrollHeight;});
     await page.waitForFunction(id=>document.querySelector('#tree button[aria-current]')?.dataset.messageId===id,expected);
     const activePage=await page.locator('#page').inputValue();await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
