@@ -16,6 +16,7 @@ import { checkScrolling } from './scrolling-checks.mjs';
 import { checkNavigation } from './navigation-checks.mjs';
 import { checkAttachments } from './attachment-checks.mjs';
 import { checkLinkedOpening } from './linked-opening-checks.mjs';
+import { checkGifPreviews } from './gif-preview-checks.mjs';
 import { checkInterface } from './ui-checks.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +84,8 @@ try {
     },
   });
   console.log('Firefox linked-opening confirmation passed');
+  const gifPreviews = await checkGifPreviews((fn, arg) => execute('return (' + fn.toString() + ')(arguments[0]);', [arg]));
+  console.log(JSON.stringify({ gifPreviews }));
   await call('/url', { url: `moz-extension://${uuid}/viewer.html` });
   await until(() => execute("return document.querySelector('#file') && !document.querySelector('#file').disabled;"));
   await checkTextFragments(fn => execute('return (' + fn.toString() + ')();'));
