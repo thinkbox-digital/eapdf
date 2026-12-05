@@ -222,8 +222,7 @@ public class EapdfGui {
 
     addPathRow(panel, gc, 0, "Input file or folder", inputField, e -> choosePath(inputField, JFileChooser.FILES_AND_DIRECTORIES, false));
     addPathRow(panel, gc, 1, "Output directory (required)", outDirField, e -> choosePath(outDirField, JFileChooser.DIRECTORIES_ONLY, false, inputField));
-    addRow(panel, gc, 2, "Profile", buildProfilePicker(profileBox, true));
-    addRow(panel, gc, 3, "Features", buildRunConfigPanel(configControls));
+    addRow(panel, gc, 2, "Output format", buildProfilePicker(profileBox, true));
 
     JButton runButton = new JButton("Convert Local Input");
     runButton.setToolTipText("Convert the selected local email source using the profile and feature options above.");
@@ -264,14 +263,15 @@ public class EapdfGui {
       runJavaMain("Local Email", "eapdf.EmailToPDFA", args, configControls.snapshot(), null);
     });
 
-    addRunRow(panel, gc, 4, runButton);
+    addRunRow(panel, gc, 3, runButton);
+    addRow(panel, gc, 4, "Optional settings", buildRunConfigPanel(configControls));
     return panel;
   }
 
   private JPanel buildProfilePicker(JComboBox<Choice> choices, boolean localInput) {
     choices.setToolTipText("Choose single-message PDFs, a combined archive, or a collection. Isolated profiles omit original source assets.");
     JPanel picker = new JPanel(new BorderLayout(0, 4));
-    JTextArea description = new JTextArea(3, 52);
+    JTextArea description = new JTextArea(4, 52);
     description.setName("profileDescription");
     description.setEditable(false);
     description.setFocusable(false);
@@ -282,9 +282,9 @@ public class EapdfGui {
     Runnable update = () -> {
       Choice choice = (Choice) choices.getSelectedItem();
       if (choice == null) return;
-      String kept = localInput ? "Keeps source emails or PST message exports, existing folders, and attachment contents."
-          : "Keeps original emails and attachment contents.";
-      String omitted = "Original emails and attachment contents are omitted.";
+      String kept = localInput ? "Keeps source emails or exported mailbox messages, folder information, and attachment contents."
+          : "Keeps downloaded emails and attachment contents.";
+      String omitted = "Omits source emails and attachment contents. Names, addresses, message text, metadata, and inline images can still appear.";
       String text;
       if (choice.code.equals("c") || choice.code.equals("ci")) {
         text = "Stores separate email PDFs inside one collection. "
@@ -345,10 +345,9 @@ public class EapdfGui {
     addRow(panel, gc, 3, "Sign-in", rememberGmailSignIn);
     addRow(panel, gc, 4, "Folder / label", folderField);
     addPathRow(panel, gc, 5, "Output directory (required)", outDirField, e -> choosePath(outDirField, JFileChooser.DIRECTORIES_ONLY, false, credentialsField, tokenDirField));
-    addRow(panel, gc, 6, "Profile", buildProfilePicker(profileBox, false));
+    addRow(panel, gc, 6, "Output format", buildProfilePicker(profileBox, false));
     addRow(panel, gc, 7, "Limit (0 = all)", limitSpinner);
     addRow(panel, gc, 8, "Unread filter", unreadOnlyBox);
-    addRow(panel, gc, 9, "Features", buildRunConfigPanel(configControls));
 
     JButton runButton = new JButton("Download + Convert Gmail");
     runButton.setToolTipText("Download the selected Gmail messages and create EA-PDF output using these options.");
@@ -405,7 +404,8 @@ public class EapdfGui {
       }
     });
 
-    addRunRow(panel, gc, 10, runButton);
+    addRunRow(panel, gc, 9, runButton);
+    addRow(panel, gc, 10, "Optional settings", buildRunConfigPanel(configControls));
     return panel;
   }
 

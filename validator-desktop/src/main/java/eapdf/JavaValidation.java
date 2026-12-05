@@ -47,8 +47,31 @@ public final class JavaValidation {
   static final JsonObject RULES = loadRules();
   private static boolean initialised;
 
+  static final String CLI_USAGE = """
+      Check an EA-PDF and save a JSON validation report.
+
+      Desktop: java -jar eapdf-validator-<version>.jar
+      Usage:   java -cp eapdf-validator-<version>.jar eapdf.JavaValidation <input.pdf> <report.json>
+      Help:    java -jar eapdf-validator-<version>.jar --help
+
+      Exit 0 means PASS. Exit 2 means FAIL or INCOMPLETE. Check summary.status in the report.
+      An unreadable input or a command error exits with code 1.
+      """;
+
+  static boolean helpRequested(String[] args) {
+    return args.length == 1 && ("--help".equals(args[0]) || "-h".equals(args[0]));
+  }
+
   public static void main(String[] args) throws Exception {
-    if (args.length != 2) throw new IllegalArgumentException("Validation worker requires an input and report path");
+    if (helpRequested(args)) {
+      System.out.print(CLI_USAGE);
+      return;
+    }
+    if (args.length != 2) {
+      System.err.print(CLI_USAGE);
+      System.exit(1);
+      return;
+    }
     Path input = Path.of(args[0]), output = Path.of(args[1]);
     if (!Boolean.getBoolean("eapdf.validator.worker")) {
       System.exit(ValidationWorker.run(input, output));

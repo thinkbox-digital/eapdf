@@ -18,7 +18,6 @@ from mkdocs.config import load_config
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = 'https://github.com/thinkbox-digital/eapdf'
 SOURCES = {
-    'README.md': 'index.md',
     'docs/site/privacy.md': 'privacy.md',
     'docs/PROJECT_STATUS.md': 'developers/project-status.md',
     'docs/ARCHITECTURE.md': 'developers/architecture.md',
@@ -105,8 +104,7 @@ def assemble(destination):
     for source, target in SOURCES.items():
         out = destination / target
         out.parent.mkdir(parents=True, exist_ok=True)
-        site_paths = SOURCES | HOMEPAGE_ASSETS if source == 'README.md' else SOURCES
-        out.write_text(rewrite_links((ROOT / source).read_text(), source, target, site_paths))
+        out.write_text(rewrite_links((ROOT / source).read_text(), source, target, SOURCES))
     for source, target in HOMEPAGE_ASSETS.items():
         out = destination / target
         out.parent.mkdir(parents=True, exist_ok=True)

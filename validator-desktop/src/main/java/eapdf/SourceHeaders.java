@@ -13,6 +13,7 @@ import java.util.Base64;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeUtility;
 
 /** Decode source evidence strictly: repaired or unknown octets cannot prove fidelity. */
@@ -29,6 +30,15 @@ final class SourceHeaders {
       Map.entry("MST", -420), Map.entry("MDT", -360), Map.entry("PST", -480), Map.entry("PDT", -420));
 
   private SourceHeaders() {}
+
+  static String header(MimeMessage message, String field) {
+    try {
+      String value = message.getHeader(field, " ");
+      return value == null ? "" : value;
+    } catch (Exception error) {
+      return "";
+    }
+  }
 
   static InputStream mimeInput(InputStream source) throws IOException {
     // Keep shared MIME streams sliceable so parsing does not copy mail bodies into memory.

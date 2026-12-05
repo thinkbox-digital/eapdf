@@ -180,11 +180,7 @@ final class PdfCollectionSupport {
     List<PdfCollectionSupport.FolderSection> sections = new ArrayList<>();
     for (Map.Entry<String, List<EmailRecord>> entry : groups.entrySet()) {
       List<EmailRecord> groupRecords = sortRecordsChronologically(entry.getValue());
-      PdfCollectionSupport.FolderSection section = new PdfCollectionSupport.FolderSection(entry.getKey(), groupRecords);
-      int totalSize = 0;
-      for (EmailRecord record : groupRecords) totalSize += Math.max(0, PdfMailWriter.messageMetadataSize(record));
-      section.totalSizeBytes = totalSize;
-      sections.add(section);
+      sections.add(new PdfCollectionSupport.FolderSection(entry.getKey(), groupRecords));
     }
     return sections;
   }
@@ -465,7 +461,7 @@ final class PdfCollectionSupport {
       PdfMailWriter.setDocumentInfo(doc, records.get(0));
       PdfMailWriter.configureArchiveCatalog(doc, collectionProfile);
       addMessageCollectionDictionary(doc);
-      PdfMailWriter.addOutlines(doc, buildCollectionFrontRecord(records, collectionProfile, members));
+      PdfOutlines.addSingle(doc, buildCollectionFrontRecord(records, collectionProfile, members));
       addCollectionDPartStructure(doc, records, collectionProfile);
       PdfMailWriter.drawPageContext(doc, fontPath);
       addCollectionLogicalStructure(doc);
@@ -833,9 +829,6 @@ static class CollectionFolder {
 static class FolderSection {
   final String folderName;
   final List<EmailRecord> records;
-  final List<MessageSegment> messageSegments = new ArrayList<>();
-  int summaryStartPage;
-  int totalSizeBytes;
 
   FolderSection(String folderName, List<EmailRecord> records) {
     this.folderName = folderName;

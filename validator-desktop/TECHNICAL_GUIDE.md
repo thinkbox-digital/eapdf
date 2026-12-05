@@ -143,6 +143,10 @@ sample, stop a second run and check temporary-file cleanup on a graphical deskto
 mvn -f validator-desktop/pom.xml -Deapdf.validator.uiTest=true test
 ```
 
+On Linux, run the desktop smoke test in a virtual display with
+`xvfb-run -a -s '-screen 0 2200x1300x24 -nolisten tcp'` before the Maven command.
+The test runner needs access to the local X11 socket.
+
 The app bundles veraPDF core 1.31.59, pdf-model 1.31.14, parser 1.31.76 and
 validation-model 1.31.245.
 Versions and the unchanged rule/profile hashes are checked before use. The

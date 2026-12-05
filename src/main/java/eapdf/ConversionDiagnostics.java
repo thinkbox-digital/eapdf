@@ -11,8 +11,8 @@ final class ConversionDiagnostics {
       record.diagnosticCodes.put(message, code);
     } else {
       Common.JobReport report = Common.ACTIVE_JOB.get();
-      Common.PerFileLogCapture capture = Common.ACTIVE_LOG_CAPTURE.get();
-      String source = capture == null ? "generated text" : capture.pdfOut.toString();
+      var output = PerFileLog.currentOutput();
+      String source = output == null ? "generated text" : output.toString();
       String key = source + " | " + message;
       if (report != null && !report.addWarning(key, message,
           new ConversionDiagnostic(code, source, "", "", "", message), key)) return;
@@ -22,7 +22,7 @@ final class ConversionDiagnostics {
   }
 
   static String redactIdentifiers(EmailRecord record, String message) {
-    String redacted = Common.PerFileLogCapture.redactUris(message);
+    String redacted = PerFileLog.redactUris(message);
     if (record == null) return redacted;
     for (String value : new String[]{record.sourcePath, record.sourceFilename, record.subject, record.messageId,
         record.from, record.to, record.cc, record.bcc, record.rawFrom, record.rawTo, record.rawCc, record.rawBcc}) {

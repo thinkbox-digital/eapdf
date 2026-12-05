@@ -67,7 +67,7 @@ class PdfWriterArchiveTests {
   @Test
   void cleanConversionDoesNotCreateOrReplaceASidecar() throws Exception {
     Path out = tempDir.resolve("clean.pdf");
-    try (var capture = Common.beginPerFileLog(out)) {
+    try (var capture = PerFileLog.begin(out)) {
       capture.append("[progress] rendering\n");
       capture.append("com.openhtmltopdf.general INFO:: Renderer started\n");
       capture.append("com.openhtmltopdf.css-parse WARNING:: ignored malformed CSS declaration\n");
@@ -76,14 +76,14 @@ class PdfWriterArchiveTests {
 
     Path previousLog = Files.createDirectories(tempDir.resolve("logs")).resolve("clean.log");
     Files.writeString(previousLog, "Earlier conversion issue");
-    Common.withPerFileLog(out, () -> {});
+    PerFileLog.capture(out, () -> {});
     Assertions.assertEquals("Earlier conversion issue", Files.readString(previousLog));
   }
 
   @Test
   void standaloneBlockedAssetAndThrownConversionFailureCreateSidecars() throws Exception {
-    Common.withPerFileLog(tempDir.resolve("blocked-only.pdf"),
-        () -> Common.recordBlockedRemoteAsset("https://example.com/image.png"));
+    PerFileLog.capture(tempDir.resolve("blocked-only.pdf"),
+        () -> PerFileLog.recordBlockedRemoteAsset("https://example.com/image.png"));
     String blocked = Files.readString(tempDir.resolve("logs/blocked-only.log"));
     Assertions.assertTrue(blocked.contains("Blocked remote asset encounters: 1"));
     Assertions.assertFalse(blocked.contains("example.com"));
@@ -91,7 +91,7 @@ class PdfWriterArchiveTests {
     Path failed = tempDir.resolve("failed.pdf");
     Exception failure = new java.io.IOException("Cannot write the converted PDF");
     Assertions.assertSame(failure, Assertions.assertThrows(java.io.IOException.class,
-        () -> Common.withPerFileLog(failed, () -> { throw failure; })));
+        () -> PerFileLog.capture(failed, () -> { throw failure; })));
     Assertions.assertFalse(Files.exists(failed));
     String error = Files.readString(tempDir.resolve("logs/failed.log"));
     Assertions.assertTrue(error.contains("Errors recorded: 1"));
@@ -101,14 +101,14 @@ class PdfWriterArchiveTests {
   @Test
   void perFileLogCaptureWritesSummaryOnly() throws Exception {
     Path out = tempDir.resolve("summary.pdf");
-    try (Common.PerFileLogCapture capture = Common.beginPerFileLog(out)) {
+    try (PerFileLog capture = PerFileLog.begin(out)) {
       capture.append("Mar 28, 2026 12:00:38 PM org.apache.pdfbox.pdmodel.font.PDType1Font <init>\n");
       capture.append("WARNING: Using fallback font LiberationSans for base font Symbol\n");
       capture.append("WARNING: Using fallback font LiberationSans for base font Symbol\n");
       capture.append("com.openhtmltopdf.css-parse WARNING:: ignored malformed CSS declaration\n");
       capture.append("ERROR StatusLogger Log4j2 could not find a logging implementation. Please add log4j-core to the classpath.\n");
-      Common.recordBlockedRemoteAsset("https://example.com/logo.gif?tracking=private-value");
-      Common.recordBlockedRemoteAsset("https://example.com/logo.gif?tracking=private-value");
+      PerFileLog.recordBlockedRemoteAsset("https://example.com/logo.gif?tracking=private-value");
+      PerFileLog.recordBlockedRemoteAsset("https://example.com/logo.gif?tracking=private-value");
     }
 
     Path logPath = tempDir.resolve("logs").resolve("summary.log");

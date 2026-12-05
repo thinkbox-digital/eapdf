@@ -9,11 +9,40 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 
 public class EmailToPDFA {
+  private static final String USAGE = """
+      Convert EML, MSG, PST, MBOX, or a folder of supported files to EA-PDF.
+
+      Usage: java -jar emailtopdfa-<version>.jar [options] <input>
+
+        --out <folder>                   Output folder (default: out).
+        --omit-source                    Create one isolated PDF per message (1si).
+        --archive-profile <m|mi|c|ci>    Combine 2+ messages (m/mi) or create a collection (c/ci).
+                                         mi and ci omit source emails and attachment contents.
+        --archive-output <file.pdf>      Explicit archive path. May replace an existing PDF.
+        -j, --jobs <number>              Worker limit for separate PDFs (default: 1).
+        -g, --global-id <id>             Set the archive's global identifier.
+        -e, --email <address>            Add an archive email address. Repeat for more addresses.
+        --debug                          Write conversion diagnostics.
+        --debug-dir <folder>             Diagnostic folder when using --debug (default: <out>/_debug).
+        -h, --help                       Show this help.
+
+      By default the Creator writes one PDF per message with source emails and attachments (1s).
+      Isolated PDFs can still contain names, addresses, message text, metadata, and inline images.
+      Use the printed Published PDF paths to locate the finished files.
+      """;
   static final byte[] OLE2_SIGNATURE = new byte[] {
       (byte)0xD0, (byte)0xCF, 0x11, (byte)0xE0, (byte)0xA1, (byte)0xB1, 0x1A, (byte)0xE1
   };
 
   public static void main(String[] args) throws Exception {
+    if (args.length == 1 && ("--help".equals(args[0]) || "-h".equals(args[0]))) {
+      System.out.print(USAGE);
+      return;
+    }
+    if (args.length == 0) {
+      Common.exitWithError("missing input path. Run with --help for usage.");
+      return;
+    }
     if (ConversionSupervisor.run(EmailToPDFA.class, args)) return;
     try (Common.JobReport job = Common.beginJob()) {
       Map<String,Object> opt = parseArgs(args);

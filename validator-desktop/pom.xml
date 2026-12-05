@@ -71,7 +71,10 @@
         <includes><include>EA-PDF-v1.pdf</include><include>README.md</include></includes>
       </resource>
       <resource><directory>${project.basedir}/../third_party_licenses</directory><targetPath>META-INF/eapdf/third-party</targetPath><filtering>false</filtering>
-        <includes><include>jutf7-MIT.txt</include></includes>
+        <includes>
+          <include>jutf7-MIT.txt</include>
+          <include>veraPDF-XMP-Core-BSD-3-Clause.txt</include>
+        </includes>
       </resource>
       <resource><directory>src/main/java</directory><targetPath>META-INF/eapdf/modified-verapdf-sources</targetPath><filtering>false</filtering>
         <includes><include>org/verapdf/pdfa/validation/validators/BaseValidator.java</include><include>org/verapdf/pdfa/validation/validators/SpillableIdSet.java</include><include>org/verapdf/parser/XrefStreamParser.java</include><include>org/verapdf/parser/XrefProgress.java</include><include>org/verapdf/pd/structure/StructureElementAccessObject.java</include><include>org/verapdf/gf/model/impl/pd/GFPDContentStream.java</include><include>org/verapdf/as/filters/ASInFilter.java</include><include>org/verapdf/cos/COSDictionary.java</include></includes>

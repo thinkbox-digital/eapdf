@@ -276,21 +276,32 @@ final class EaPdfChecks {
     });
     report.check("XMP_CREATOR", creatorValid, "dc:creator must be an ordered sequence naming the responsible person, organization or service, with a populated first item. Software belongs in xmp:CreatorTool and pdf:Producer; this check establishes structure, not attribution.", null);
     report.recommend("XMP_TITLE", defaultLanguagePresent(DC, "title"), "A unique x-default title is recommended.", null);
-    boolean creator = false;
+    Map<String, String> unavailable = Map.of("assessment", "unavailable");
     if (!creators.isEmpty()) {
       var containers = children(valueElement(creators.getFirst()));
       if (containers.size() == 1 && List.of("Seq", "Bag", "Alt").contains(containers.getFirst().getLocalName())) {
         var members = children(containers.getFirst());
-        if (!members.isEmpty()) creator = semanticTruthy(members.getFirst());
+        if (!members.isEmpty() && semanticTruthy(members.getFirst())) {
+          String message = "Creator attribution could not be independently verified.";
+          String name = simple(members.getFirst()) ? textValue(members.getFirst()) : "";
+          if (!name.isBlank()) {
+            int end = name.offsetByCodePoints(0, Math.min(160, name.codePointCount(0, name.length())));
+            String quoted = new com.google.gson.JsonPrimitive(name.substring(0, end)).toString();
+            message += end == name.length() ? " The PDF lists " + quoted + " as its creator in dc:creator."
+                : " The first dc:creator entry begins with " + quoted + ".";
+          }
+          message += (creatorValid ? " The creator field passed the required metadata check in Rule "
+              : " See the required creator metadata finding in Rule ") + JavaValidation.ruleNumber("XMP_CREATOR") + ".";
+          report.add("WARN", "XMP_CREATOR_SEMANTICS", message, unavailable);
+        }
       }
     }
-    Map<String, Boolean> provenance = Map.of("XMP_CREATOR_SEMANTICS", creator,
-        "XMP_PRODUCER_SEMANTICS", !properties(PDF, "Producer").isEmpty() && semanticTruthy(properties(PDF, "Producer").getFirst()),
-        "XMP_CREATEDATE_SEMANTICS", !properties(XMP, "CreateDate").isEmpty() && semanticTruthy(properties(XMP, "CreateDate").getFirst()));
-    for (var entry : provenance.entrySet()) if (entry.getValue())
-      report.add("WARN", entry.getKey(), entry.getKey().equals("XMP_CREATOR_SEMANTICS")
-          ? "dc:creator identifies the entity responsible for creating the EA-PDF, not merely the generating software. Software identity belongs in xmp:CreatorTool and pdf:Producer. Attribution requires independent provenance."
-          : "Creation attribution requires independent provenance; XMP alone cannot establish it.", Map.of("assessment", "unavailable"));
+    var producers = properties(PDF, "Producer");
+    if (!producers.isEmpty() && semanticTruthy(producers.getFirst()))
+      report.add("WARN", "XMP_PRODUCER_SEMANTICS", "The validator could not independently verify which software produced the PDF. The pdf:Producer field records the declared software.", unavailable);
+    var creationDates = properties(XMP, "CreateDate");
+    if (!creationDates.isEmpty() && semanticTruthy(creationDates.getFirst()))
+      report.add("WARN", "XMP_CREATEDATE_SEMANTICS", "The validator could not independently verify when the PDF was created. The xmp:CreateDate field records the declared creation date.", unavailable);
     report.check("XMP_KEYWORDS", value(PDF, "Keywords").contains("EA-PDF"), "XMP keywords must include EA-PDF.", Map.of("value", value(PDF, "Keywords")));
     readRecords("email", emails, "EMAIL_XMP_CONTAINER");
     readRecords("assets", assets, "ASSET_XMP");
@@ -561,7 +572,7 @@ final class EaPdfChecks {
       }
     }
     boolean supplements = !sourceSpecs.isEmpty() && files.stream().anyMatch(file -> "Supplement".equals(file.relationship()) && assets.stream().anyMatch(asset ->
-        !field(asset, "Filename").isEmpty() && MetadataChecks.integerEquals(field(asset, "SizeInBytes"), file.size())
+        !field(asset, "Filename").isEmpty() && integerEquals(field(asset, "SizeInBytes"), file.size())
             && file.md5().equalsIgnoreCase(field(asset, "Checksum")) && file.mediaType().equals(field(asset, "ContentType"))));
     if (declarations == 0 && !supplements) report.na("SOURCE_FILE_SET", "No related source file set is declared; omitted undeclared companions cannot be inferred.", null);
     else if (!report.seen.contains("SOURCE_FILE_SET")) report.check("SOURCE_FILE_SET", true, "Declared source supplement members are available.", null);
@@ -1065,6 +1076,9 @@ final class EaPdfChecks {
   static boolean nonnegative(String text) {
     if (text == null || !text.strip().matches("[+-]?[0-9]+")) return false;
     return !text.strip().startsWith("-") || text.strip().substring(1).matches("0+");
+  }
+  static boolean integerEquals(String text, long expected) {
+    return nonnegative(text) && new BigInteger(text.strip()).equals(BigInteger.valueOf(expected));
   }
   static boolean date(String text) {
     var date = java.util.regex.Pattern.compile("([0-9]{4})(?:-([0-9]{2})(?:-([0-9]{2})(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2})(?:\\.([0-9]+))?)?(Z|[+-][0-9]{2}:[0-9]{2})?)?)?)?").matcher(text);

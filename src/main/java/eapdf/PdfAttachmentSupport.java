@@ -35,7 +35,6 @@ import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
-import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
 
 final class PdfAttachmentSupport {
   private PdfAttachmentSupport() {}
@@ -200,14 +199,6 @@ final class PdfAttachmentSupport {
     }
   }
 
-  static void configureLinkAnnotation(PDAnnotationLink annotation, PDRectangle rect) {
-    if (annotation == null || rect == null) return;
-    annotation.setRectangle(rect);
-    PDBorderStyleDictionary border = new PDBorderStyleDictionary();
-    border.setWidth(0);
-    annotation.setBorderStyle(border);
-    annotation.setPrinted(true);
-  }
 static class ArchiveEmbeddedFilePlan {
   final List<EmailRecord> owners = new ArrayList<>();
   final EmailRecord record;
