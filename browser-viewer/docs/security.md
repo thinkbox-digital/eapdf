@@ -6,10 +6,13 @@ workers, fonts and codecs are bundled. The script interpreter is not shipped or 
 module is packaged only for its structure-to-ARIA builder; its scripting manager
 and annotation-action machinery are never instantiated.
 
-The context menu and toolbar action use contextMenus/activeTab. Optional HTTP(S)
-host access is requested only on an explicit “Open linked PDF” click. The CSP allows
-HTTP(S) fetch for that action, but not remote scripts. Opening a link banner alone
-does not fetch. Fetch omits cookies, rejects redirects, supports cancellation and
+The context menu and toolbar action use contextMenus/activeTab. “Open linked PDF”
+requests optional host access for public HTTPS links. For unencrypted HTTP links
+and local-network targets, the banner explains the reason and requires a second
+click on “Open anyway” before requesting access. Local-network classification uses
+the parsed URL hostname and does not perform DNS lookups. The CSP allows HTTP(S)
+fetch for that action, but not remote scripts. Opening a link banner alone does not
+fetch. Fetch omits cookies, rejects redirects, supports cancellation and
 removes newly granted host permission afterward. Existing site grants are retained.
 Local use remains offline; document contents are never uploaded by the extension.
 Native permission-prompt/menu interaction still needs manual acceptance testing.

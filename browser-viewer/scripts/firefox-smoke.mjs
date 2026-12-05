@@ -15,6 +15,7 @@ import { checkTripAttachments } from './trip-attachment-checks.mjs';
 import { checkScrolling } from './scrolling-checks.mjs';
 import { checkNavigation } from './navigation-checks.mjs';
 import { checkAttachments } from './attachment-checks.mjs';
+import { checkLinkedOpening } from './linked-opening-checks.mjs';
 import { checkInterface } from './ui-checks.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,6 +73,16 @@ try {
   const uuid = await execute("Services.io.offline = true; return JSON.parse(Services.prefs.getCharPref('extensions.webextensions.uuids'))[arguments[0]];", [addon]);
   assert.ok(uuid);
   await call('/moz/context', { context: 'content' });
+  await call('/url', { url: `moz-extension://${uuid}/viewer.html` });
+  await until(() => execute("return document.querySelector('#file') && !document.querySelector('#file').disabled;"));
+  await checkLinkedOpening({
+    evaluate: (fn, arg) => execute('return (' + fn.toString() + ')(arguments[0]);', [arg ?? null]),
+    click: async selector => {
+      const element = await call('/element', { using: 'css selector', value: selector });
+      await call(`/element/${element['element-6066-11e4-a52e-4f735466cecf']}/click`, {});
+    },
+  });
+  console.log('Firefox linked-opening confirmation passed');
   await call('/url', { url: `moz-extension://${uuid}/viewer.html` });
   await until(() => execute("return document.querySelector('#file') && !document.querySelector('#file').disabled;"));
   await checkTextFragments(fn => execute('return (' + fn.toString() + ')();'));

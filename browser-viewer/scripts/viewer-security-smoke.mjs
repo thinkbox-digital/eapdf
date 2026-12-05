@@ -5,6 +5,7 @@ import {resolve,join} from 'node:path';
 import {readFile,mkdtemp,rm,writeFile,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {downloadScopeFixture} from './download-scope-fixture.mjs';
+import {checkLinkedOpening} from './linked-opening-checks.mjs';
 const extension=resolve(process.env.VIEWER_EXTENSION??'dist/chromium'),work=await mkdtemp(join(tmpdir(),'eapdf-viewer-security-'));
 const reports=[];
 const context=await chromium.launchPersistentContext('',{headless:true,acceptDownloads:true,permissions:['clipboard-read','clipboard-write'],viewport:{width:1280,height:800},executablePath:process.env.CHROMIUM_PATH??'/snap/chromium/current/usr/lib/chromium-browser/chrome',args:[`--load-extension=${extension}`,`--disable-extensions-except=${extension}`]});
@@ -45,6 +46,13 @@ try{
   if(fixture===mixed)assert.match(copied,/Mixed Latin 123/);
   reports.push({mixed:fixture===mixed,rtlExtraction:true,search:true,highlight:true,selection:true,clipboard:true});
  }
+ const linkedPage=await context.newPage();
+ try{
+  await linkedPage.goto(`chrome-extension://${new URL(worker.url()).host}/viewer.html`);
+  await linkedPage.waitForFunction(()=>!document.querySelector('#file').disabled);
+  await checkLinkedOpening({evaluate:(fn,arg)=>linkedPage.evaluate(fn,arg),click:selector=>linkedPage.locator(selector).click()});
+  reports.push({linkedOpeningConfirmation:true});
+ }finally{await linkedPage.close();}
  assert.deepEqual(errors,[]);
  await mkdir('test-results',{recursive:true});await writeFile(resolve('test-results',process.env.SECURITY_REPORT??'viewer-security.json'),JSON.stringify(reports,null,2)+'\n');console.log(JSON.stringify(reports));
 }finally{await context.close();await rm(work,{recursive:true,force:true});}
