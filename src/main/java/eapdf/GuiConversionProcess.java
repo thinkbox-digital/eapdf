@@ -9,21 +9,23 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /** One conversion's process, cancellation, durable output and private run resources. */
 final class GuiConversionProcess implements AutoCloseable {
   private final List<String> command, logHeader;
   private final Path workingDirectory, tempConfigPath, runLog;
-  private final char[] signingPassword;
+  private final char[] signingPassword, gmailTokenPassword;
   private volatile Process activeProcess;
   private volatile boolean stopRequested;
 
   GuiConversionProcess(List<String> command, Path workingDirectory, Path tempConfigPath,
-                       char[] signingPassword, Path runLog, List<String> logHeader) {
+                       char[] signingPassword, char[] gmailTokenPassword, Path runLog, List<String> logHeader) {
     this.command = List.copyOf(command);
     this.workingDirectory = workingDirectory;
     this.tempConfigPath = tempConfigPath;
     this.signingPassword = signingPassword;
+    this.gmailTokenPassword = gmailTokenPassword;
     this.runLog = runLog;
     this.logHeader = List.copyOf(logHeader);
   }
@@ -45,10 +47,15 @@ final class GuiConversionProcess implements AutoCloseable {
     Process process;
     try {
       if (signingPassword != null) builder.environment().put(PdfSigning.PASSWORD_ENV, new String(signingPassword));
+      applyGmailTokenPassword(builder.environment(), gmailTokenPassword);
       process = builder.start();
     } finally {
       builder.environment().remove(PdfSigning.PASSWORD_ENV);
       if (signingPassword != null) Arrays.fill(signingPassword, '\0');
+      if (gmailTokenPassword != null) {
+        builder.environment().remove(GmailTokenStore.PASSWORD_ENV);
+        Arrays.fill(gmailTokenPassword, '\0');
+      }
     }
     activeProcess = process;
     if (stopRequested) ConversionSupervisor.requestStop(process);
@@ -67,6 +74,16 @@ final class GuiConversionProcess implements AutoCloseable {
     return process.waitFor();
   }
 
+  static void applyGmailTokenPassword(Map<String, String> environment, char[] password) {
+    if (password == null) return;
+    try {
+      environment.put(GmailTokenStore.PASSWORD_ENV, new String(password));
+    } catch (IllegalArgumentException error) {
+      // ProcessBuilder's validation message can contain the value it rejected.
+      throw new IllegalArgumentException("The Gmail token password contains an unsupported character.");
+    }
+  }
+
   void requestStop() {
     stopRequested = true;
     Process process = activeProcess;
@@ -78,6 +95,7 @@ final class GuiConversionProcess implements AutoCloseable {
 
   @Override public void close() {
     if (signingPassword != null) Arrays.fill(signingPassword, '\0');
+    if (gmailTokenPassword != null) Arrays.fill(gmailTokenPassword, '\0');
     deleteTemporaryConfig(tempConfigPath);
     activeProcess = null;
   }

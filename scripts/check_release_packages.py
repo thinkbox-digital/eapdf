@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 import zipfile
@@ -17,6 +18,8 @@ from email.message import EmailMessage
 from email.policy import SMTP
 
 import pikepdf
+
+from check_release_validator import check_independent_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILES = ('1s', '1si', '1m', '1mi', '1c', '1ci')
@@ -139,10 +142,15 @@ def check_pdfa(report, location):
 
 
 def validate(jar, pdf, directory, expected='PASS'):
+    jar, pdf, directory = jar.resolve(), pdf.resolve(), directory.resolve()
     before = sha256(pdf)
     report = directory / f'{pdf.stem}.json'
-    run(['java', '-Xmx768m', '-cp', jar, 'eapdf.JavaValidation', pdf, report],
-        directory / f'{pdf.stem}.validator.log', expected=0 if expected == 'PASS' else 2)
+    with tempfile.TemporaryDirectory(prefix='validator-scratch-', dir=directory) as scratch:
+        # The validator may fall back from tmpfs to a directory under user.dir.
+        # Scope both locations to this run so scratch recovery cannot cross jobs.
+        run(['java', '-Xmx768m', f'-Djava.io.tmpdir={scratch}', f'-Duser.dir={scratch}',
+             '-cp', jar, 'eapdf.JavaValidation', pdf, report],
+            directory / f'{pdf.stem}.validator.log', expected=0 if expected == 'PASS' else 2)
     require(sha256(pdf) == before, f'{pdf.name}: validator changed the PDF')
     result = json.loads(report.read_text())
     require(result['summary']['status'] == expected, f'{pdf.name}: expected {expected}; see {report}')
@@ -363,6 +371,8 @@ def main():
                 require(javafx_lib.is_dir(), f'JavaFX lib directory does not exist: {javafx_lib}')
     require(len({path.name for path in packages}) == len(packages), 'Package basenames must be unique')
     hashes = {path.name: sha256(path) for path in packages}
+    commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    check_independent_validator(validator, output / 'independent-validator', validate, commit)
     sources = create_sources(output / 'sources')
     (output / ATTACHMENT).write_bytes(PAYLOAD)
     documents = {}

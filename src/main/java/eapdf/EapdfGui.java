@@ -13,10 +13,12 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.io.File;
+import java.nio.CharBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -259,7 +261,7 @@ public class EapdfGui {
         args.add("--omit-source");
       }
       args.add(input);
-      runJavaMain("Local Email", "eapdf.EmailToPDFA", args, configControls.snapshot());
+      runJavaMain("Local Email", "eapdf.EmailToPDFA", args, configControls.snapshot(), null);
     });
 
     addRunRow(panel, gc, 4, runButton);
@@ -313,6 +315,7 @@ public class EapdfGui {
     JTextField userField = new JTextField("", 24);
     JTextField credentialsField = new JTextField("", 42);
     JTextField tokenDirField = new JTextField("", 42);
+    JCheckBox rememberGmailSignIn = new JCheckBox("Remember Gmail sign-in (encrypted)");
     JTextField folderField = new JTextField("", 24);
     JTextField outDirField = new JTextField("", 42);
     JComboBox<Choice> profileBox = new JComboBox<>(new Choice[] {
@@ -328,7 +331,8 @@ public class EapdfGui {
     RunConfigControls configControls = buildRunConfigControls();
     userField.setToolTipText("Gmail account email address, or leave blank to use the account you authorize in the browser.");
     credentialsField.setToolTipText("Select the Google OAuth client credentials JSON file for this application.");
-    tokenDirField.setToolTipText("Folder used to store and reuse Gmail authorization tokens. Leave blank to use .gmail_token_store in your home directory.");
+    tokenDirField.setToolTipText("Used when Remember Gmail sign-in is checked or EAPDF_GMAIL_TOKEN_PASSWORD is set in the launch environment. Leave blank to use .gmail_token_store in your home directory.");
+    rememberGmailSignIn.setToolTipText("Enter a password at run time to store and reuse encrypted Gmail authorization tokens.");
     folderField.setToolTipText("Gmail folder or label to download (case sensitive). Leave blank for all mail.");
     outDirField.setToolTipText("Required destination folder for the downloaded emails and generated EA-PDF files.");
     unreadOnlyBox.setToolTipText("Download only messages marked unread in Gmail; their read status is not changed.");
@@ -338,12 +342,13 @@ public class EapdfGui {
     addRow(panel, gc, 0, "Email address", userField);
     addPathRow(panel, gc, 1, "Credentials JSON", credentialsField, e -> choosePath(credentialsField, JFileChooser.FILES_ONLY, false));
     addPathRow(panel, gc, 2, "Token directory", tokenDirField, e -> choosePath(tokenDirField, JFileChooser.DIRECTORIES_ONLY, false, credentialsField));
-    addRow(panel, gc, 3, "Folder / label", folderField);
-    addPathRow(panel, gc, 4, "Output directory (required)", outDirField, e -> choosePath(outDirField, JFileChooser.DIRECTORIES_ONLY, false, credentialsField, tokenDirField));
-    addRow(panel, gc, 5, "Profile", buildProfilePicker(profileBox, false));
-    addRow(panel, gc, 6, "Limit (0 = all)", limitSpinner);
-    addRow(panel, gc, 7, "Unread filter", unreadOnlyBox);
-    addRow(panel, gc, 8, "Features", buildRunConfigPanel(configControls));
+    addRow(panel, gc, 3, "Sign-in", rememberGmailSignIn);
+    addRow(panel, gc, 4, "Folder / label", folderField);
+    addPathRow(panel, gc, 5, "Output directory (required)", outDirField, e -> choosePath(outDirField, JFileChooser.DIRECTORIES_ONLY, false, credentialsField, tokenDirField));
+    addRow(panel, gc, 6, "Profile", buildProfilePicker(profileBox, false));
+    addRow(panel, gc, 7, "Limit (0 = all)", limitSpinner);
+    addRow(panel, gc, 8, "Unread filter", unreadOnlyBox);
+    addRow(panel, gc, 9, "Features", buildRunConfigPanel(configControls));
 
     JButton runButton = new JButton("Download + Convert Gmail");
     runButton.setToolTipText("Download the selected Gmail messages and create EA-PDF output using these options.");
@@ -358,9 +363,11 @@ public class EapdfGui {
       }
       if (!requireOutputDirectory(outDirField)) return;
       List<String> args = new ArrayList<>();
-      putFlag(args, "--user", userField.getText().trim(), "me");
+      String user = userField.getText().trim();
+      String tokenDir = tokenDirField.getText().trim();
+      putFlag(args, "--user", user, "me");
       putFlag(args, "--credentials", credentials, null);
-      putFlag(args, "--token-dir", tokenDirField.getText().trim(), null);
+      putFlag(args, "--token-dir", tokenDir, null);
       putFlag(args, "--folder", folderField.getText().trim(), null);
       putFlag(args, "--out-pdf", outDirField.getText().trim(), null);
       int limit = ((Number) limitSpinner.getValue()).intValue();
@@ -377,10 +384,28 @@ public class EapdfGui {
       } else if (choice != null && choice.omitSource) {
         args.add("--omit-source");
       }
-      runJavaMain("Gmail", "eapdf.GmailDownloadToPdf", args, configControls.snapshot());
+      char[] tokenPassword = null;
+      if (rememberGmailSignIn.isSelected()) {
+        boolean confirmPassword;
+        try {
+          Path tokenRoot = tokenDir.isBlank() ? GmailTokenStore.defaultRoot() : launchDirectory.resolve(tokenDir);
+          confirmPassword = GmailDownloadToPdf.needsTokenPasswordConfirmation(launchDirectory.resolve(credentials),
+              tokenRoot, user.isBlank() ? "me" : user);
+        } catch (Exception error) {
+          showError("Could not check for saved Gmail sign-in. Check the credentials JSON and token directory.");
+          return;
+        }
+        tokenPassword = promptForGmailTokenPassword(confirmPassword);
+        if (tokenPassword == null) return;
+      }
+      try {
+        runJavaMain("Gmail", "eapdf.GmailDownloadToPdf", args, configControls.snapshot(), tokenPassword);
+      } finally {
+        if (tokenPassword != null) Arrays.fill(tokenPassword, '\0');
+      }
     });
 
-    addRunRow(panel, gc, 9, runButton);
+    addRunRow(panel, gc, 10, runButton);
     return panel;
   }
 
@@ -395,6 +420,48 @@ public class EapdfGui {
     JPanel content = new JPanel(new BorderLayout(0, 8));
     content.add(label, BorderLayout.NORTH);
     content.add(password, BorderLayout.CENTER);
+    return showPasswordDialog(parent, title, content, password);
+  }
+
+  private char[] promptForGmailTokenPassword(boolean confirmPassword) {
+    JPasswordField password = new JPasswordField(24);
+    JPasswordField confirmation = new JPasswordField(24);
+    JPanel content = new JPanel(new java.awt.GridLayout(0, 1, 0, 8));
+    String passwordLabel = confirmPassword ? "Choose a password for the new encrypted token store"
+        : "Enter the password for the encrypted token store";
+    JLabel label = new JLabel(passwordLabel);
+    label.setLabelFor(password);
+    content.add(label);
+    content.add(password);
+    if (confirmPassword) {
+      JLabel confirmLabel = new JLabel("Confirm password");
+      confirmLabel.setLabelFor(confirmation);
+      content.add(confirmLabel);
+      content.add(confirmation);
+    }
+    try {
+      int choice = showPasswordDialog(frame, "Gmail token password", content, password);
+      if (choice != JOptionPane.OK_OPTION) return null;
+      char[] entered = password.getPassword();
+      char[] repeated = confirmation.getPassword();
+      String error = null;
+      if (CharBuffer.wrap(entered).chars().allMatch(Character::isWhitespace)) {
+        error = "Enter a nonblank Gmail token password.";
+      } else if (confirmPassword && !Arrays.equals(entered, repeated)) {
+        error = "The Gmail token passwords do not match.";
+      }
+      Arrays.fill(repeated, '\0');
+      if (error == null) return entered;
+      Arrays.fill(entered, '\0');
+      showError(error);
+      return null;
+    } finally {
+      password.setText("");
+      confirmation.setText("");
+    }
+  }
+
+  private static int showPasswordDialog(Component parent, String title, JPanel content, JPasswordField password) {
     var pane = new JOptionPane(content, JOptionPane.PLAIN_MESSAGE, JOptionPane.OK_CANCEL_OPTION) {
       @Override public void selectInitialValue() {
         password.requestFocusInWindow();
@@ -425,7 +492,8 @@ public class EapdfGui {
     return false;
   }
 
-  private void runJavaMain(String label, String mainClass, List<String> args, RunConfigOverrides configOverrides) {
+  private void runJavaMain(String label, String mainClass, List<String> args, RunConfigOverrides configOverrides,
+                           char[] gmailTokenPassword) {
     if (running) {
       showError("A conversion is already running. Stop it first or wait for it to finish.");
       return;
@@ -486,7 +554,8 @@ public class EapdfGui {
     appendLogLines(logHeader);
     lastOutputDirectory = null;
     final GuiConversionProcess run = new GuiConversionProcess(command,
-        Paths.get(System.getProperty("user.dir")), tempConfigPath, signingPassword, runLog, logHeader);
+        Paths.get(System.getProperty("user.dir")), tempConfigPath, signingPassword,
+        gmailTokenPassword == null ? null : gmailTokenPassword.clone(), runLog, logHeader);
     conversionProcess = run;
     lastRunError = null;
     incompleteSource = false;
@@ -507,20 +576,17 @@ public class EapdfGui {
           int exitCode = get();
           appendLog("Exit code: " + exitCode);
           if(runLog!=null)appendSummary(logNotice);
-          boolean stopped = stopRequested() && exitCode != 0;
+          RunStatus status = RunStatus.fromExitCode(exitCode, stopRequested(), incompleteSource);
           if (exitCode == 0 && Files.isDirectory(outputDirectory)) {
             lastOutputDirectory = outputDirectory;
             outputLabel.setText("Saved to: " + outputDirectory);
             outputLabel.setToolTipText(outputDirectory.toString());
           }
-          setRunning(false, stopped ? "Stopped" : exitCode == 0 ? incompleteSource ? "Created with source exceptions" : "Finished" : "Failed");
-          appendSummary(stopped ? "Stopped." : exitCode == 0 ? incompleteSource
-              ? "Created with source exceptions. Review the warnings and validation report before accepting these files."
-              : "Finished. Validate the PDFs before accepting them."
-              : lastRunError == null ? "The conversion did not finish. See Details for the error."
-              : "Could not finish: " + lastRunError);
-          if (exitCode != 0 && !stopped) {
-            showError(lastRunError == null ? "The conversion did not finish. See Details for the error." : lastRunError);
+          setRunning(false, status.label);
+          appendSummary(status == RunStatus.FAILED && lastRunError != null
+              ? "Could not finish: " + lastRunError : status.summary);
+          if (status == RunStatus.FAILED) {
+            showError(lastRunError == null ? status.summary : lastRunError);
           }
         } catch (Exception ex) {
           appendLog("Error: " + ex.getMessage());
@@ -539,6 +605,27 @@ public class EapdfGui {
       }
     };
     worker.execute();
+  }
+
+  enum RunStatus {
+    FINISHED("Finished", "Finished. Validate the PDFs before accepting them."),
+    SOURCE_EXCEPTIONS("Created with source exceptions",
+        "Created with source exceptions. Review the warnings and validation report before accepting these files."),
+    STOPPED("Stopped", "Stopped."),
+    FAILED("Failed", "The conversion did not finish. See Details for the error.");
+
+    final String label;
+    final String summary;
+
+    RunStatus(String label, String summary) {
+      this.label = label;
+      this.summary = summary;
+    }
+
+    static RunStatus fromExitCode(int exitCode, boolean stopRequested, boolean incompleteSource) {
+      if (exitCode == 0) return incompleteSource ? SOURCE_EXCEPTIONS : FINISHED;
+      return stopRequested ? STOPPED : FAILED;
+    }
   }
 
   private void stopActiveProcess() {
@@ -843,7 +930,7 @@ public class EapdfGui {
     return Files.exists(javaBin) ? javaBin.toString() : "java";
   }
 
-  private String shellCommand(List<String> command) {
+  static String shellCommand(List<String> command) {
     List<String> quoted = new ArrayList<>();
     for (String part : command) {
       if (part == null) continue;

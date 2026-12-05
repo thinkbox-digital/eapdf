@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.junit.jupiter.api.Test;
@@ -150,6 +151,31 @@ class JavaValidationTests {
     assertEquals("FAIL", report.getAsJsonObject("summary").get("status").getAsString());
     assertTrue(has(report, "CATALOG_PIECEINFO", "FAIL"));
     assertTrue(has(report, "DISPLAY_DOCTITLE", "FAIL"));
+  }
+
+  @Test void associatedFileMustMatchTheNameTreeByObjectIdentity() throws Exception {
+    Path broken = temporary.resolve("different-file-specification.pdf");
+    String filename;
+    try (var document = Loader.loadPDF(SAMPLE.toFile())) {
+      var catalog = document.getDocumentCatalog().getCOSObject();
+      var associated = (COSDictionary) catalog.getCOSArray(COSName.AF).getObject(0);
+      filename = associated.getString(COSName.UF);
+      var entries = catalog.getCOSDictionary(COSName.NAMES).getCOSDictionary(COSName.EMBEDDED_FILES)
+          .getCOSArray(COSName.NAMES);
+      int index = 1;
+      while (index < entries.size() && entries.getObject(index) != associated) index += 2;
+      assertTrue(index < entries.size(), "The source must start with a shared file specification");
+      entries.set(index, new COSDictionary(associated));
+      document.save(broken.toFile());
+    }
+    var report = JavaValidation.validate(broken);
+    assertEquals("PASS", report.getAsJsonObject("pdfa").get("status").getAsString());
+    assertEquals("FAIL", report.getAsJsonObject("summary").get("status").getAsString());
+    var failures = report.getAsJsonArray("items").asList().stream().map(value -> value.getAsJsonObject())
+        .filter(item -> "FAIL".equals(item.get("level").getAsString())).toList();
+    assertEquals(1, failures.size(), failures.toString());
+    assertEquals("AF_IN_NAME_TREE", failures.getFirst().get("code").getAsString());
+    assertEquals(filename, failures.getFirst().getAsJsonObject("details").get("file").getAsString());
   }
 
   @Test void invalidPdfCannotBecomePassOrACompletedCheck() throws Exception {

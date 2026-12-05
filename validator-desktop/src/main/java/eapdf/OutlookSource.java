@@ -8,14 +8,20 @@ import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.DocumentEntry;
 import org.apache.poi.poifs.filesystem.Entry;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
+import org.apache.poi.poifs.property.DirectoryProperty;
 
 /** Stored transport and native property evidence. Unsupported MSG inventories remain unavailable. */
 final class OutlookSource {
+  private static final int MAX_STORAGE_DEPTH = 128;
+  private static final int INLINE_WORK_PER_SOURCE_BYTE = 64;
+  private static final long MAX_INLINE_WORK = 64L * 1024 * 1024;
+
   record Attachment(List<String> names, String contentType, long size, String md5, java.util.Map<String, String> nestedContent) {
     Attachment(List<String> names, String contentType, long size, String md5) { this(names, contentType, size, md5, java.util.Map.of()); }
   }
@@ -31,7 +37,7 @@ final class OutlookSource {
 
   static Evidence inspect(byte[] bytes) {
     try (var storage = new POIFSFileSystem(new ByteArrayInputStream(bytes))) {
-      return new OutlookSource(bytes.length).read(storage.getRoot());
+      return new OutlookSource(bytes.length).read(inspectableRoot(storage));
     } catch (IOException | IllegalArgumentException invalid) { return null; }
   }
 
@@ -40,12 +46,11 @@ final class OutlookSource {
 
   static Core nativeCore(byte[] bytes) {
     try (var storage = new POIFSFileSystem(new ByteArrayInputStream(bytes))) {
-      return new OutlookSource(bytes.length).core(storage.getRoot());
+      return new OutlookSource(bytes.length).core(inspectableRoot(storage));
     } catch (IOException | IllegalArgumentException invalid) { return null; }
   }
 
   private Core core(DirectoryNode root) throws IOException {
-    entries(root, 0);
     byte[] properties = propertyTable(stream(root, "__properties_version1.0"), 32);
     codepage = integer(properties, 0x3ffd0003, 32);
     String messageClass = text(root, "001A").toLowerCase(java.util.Locale.ROOT);
@@ -73,7 +78,6 @@ final class OutlookSource {
   }
 
   private Evidence read(DirectoryNode root) throws IOException {
-    entries(root, 0);
     byte[] properties = propertyTable(stream(root, "__properties_version1.0"), 32);
     codepage = integer(properties, 0x3ffd0003, 32);
     String headers = text(root, "007D");
@@ -106,7 +110,7 @@ final class OutlookSource {
     }
     if (ByteBuffer.wrap(properties).order(ByteOrder.LITTLE_ENDIAN).getInt(20) != directories.size()) throw new IOException("MSG attachment count differs from stored attachment entries");
     List<Attachment> attachments = new ArrayList<>();
-    String renderedBody = null;
+    InlineReferences inlineReferences = null;
     directories.sort(java.util.Comparator.comparing(DirectoryNode::getName));
     for (DirectoryNode directory : directories) {
       byte[] attachmentProperties = stream(directory, "__properties_version1.0");
@@ -133,20 +137,18 @@ final class OutlookSource {
       String filename = text(directory, "3707");
       if (filename.isEmpty()) filename = text(directory, "3704");
       if (!cid.isEmpty() || !filename.isEmpty()) {
-        if (renderedBody == null) {
+        if (inlineReferences == null) {
+          String renderedBody;
           byte[] html = stream(root, "__substg1.0_10130102");
           if (html != null) renderedBody = new String(html, StandardCharsets.ISO_8859_1);
           else {
             byte[] rtf = stream(root, "__substg1.0_10090102");
             renderedBody = rtf == null ? "" : new String(OutlookRtf.decode(rtf), StandardCharsets.ISO_8859_1);
           }
+          long workBudget = Math.min(MAX_INLINE_WORK, (long) INLINE_WORK_PER_SOURCE_BYTE * limit);
+          inlineReferences = new InlineReferences(renderedBody, workBudget);
         }
-        boolean inline = false;
-        for (String reference : List.of(cid, filename)) if (!reference.isEmpty()) {
-          if (reference.codePoints().anyMatch(c -> c > 127)) continue;
-          inline |= java.util.regex.Pattern.compile("cid:['\"]?" + java.util.regex.Pattern.quote(reference) + "(?=['\"\\s>\\\\}]|$)").matcher(renderedBody).find();
-        }
-        if (inline) continue;
+        if (inlineReferences.contains(cid) || inlineReferences.contains(filename)) continue;
       }
       attachments.add(new Attachment(filename.isEmpty() ? List.of() : List.of(filename), media, payload.length,
           java.util.HexFormat.of().formatHex(digest(payload))));
@@ -154,12 +156,71 @@ final class OutlookSource {
     return List.copyOf(attachments);
   }
 
+  static final class InlineReferences {
+    private static final String PREFIX = "cid:";
+    private final String body;
+    private final int[] offsets;
+    private final int count;
+    private long remainingWork;
+
+    InlineReferences(String body, long workBudget) {
+      this.body = body;
+      remainingWork = workBudget;
+      int maxOffsets = body.length() / PREFIX.length();
+      int[] positions = new int[Math.min(16, maxOffsets)];
+      int size = 0;
+      int start = 0;
+      for (int prefix; (prefix = body.indexOf(PREFIX, start)) >= 0;) {
+        start = prefix + PREFIX.length();
+        if (size == positions.length) positions = Arrays.copyOf(positions, Math.min(maxOffsets, positions.length * 2));
+        positions[size++] = start;
+      }
+      offsets = positions;
+      count = size;
+    }
+
+    boolean contains(String reference) throws IOException {
+      if (reference.isEmpty() || reference.chars().anyMatch(c -> c > 127)) return false;
+      for (int index = 0; index < count; index++) {
+        spend(1);
+        int start = offsets[index];
+        if (start == body.length()) continue;
+        char first = body.charAt(start);
+        // The optional quote can also be the first literal character of the reference.
+        if (matches(reference, start) || ((first == '\'' || first == '"') && matches(reference, start + 1))) return true;
+      }
+      return false;
+    }
+
+    private boolean matches(String reference, int start) throws IOException {
+      if (reference.length() > body.length() - start || body.charAt(start) != reference.charAt(0)) return false;
+      if (!endsReference(start + reference.length())) return false;
+      // Charge the upper bound on characters that startsWith can compare.
+      spend(reference.length());
+      return body.startsWith(reference, start);
+    }
+
+    private boolean endsReference(int end) {
+      if (end == body.length()) return true;
+      return switch (body.charAt(end)) {
+        case '\'', '"', ' ', '\t', '\n', '\u000b', '\f', '\r', '>', '\\', '}' -> true;
+        // Java regex $ also matches before a final line terminator.
+        case '\u0085', '\u2028', '\u2029' -> end == body.length() - 1;
+        default -> false;
+      };
+    }
+
+    private void spend(int work) throws IOException {
+      remainingWork -= work;
+      if (remainingWork < 0) throw new IOException("MSG inline attachment reference scan exceeds the inspection limit");
+    }
+  }
+
   static java.util.Map<String, String> standaloneContent(byte[] bytes) throws IOException {
     try (var storage = new POIFSFileSystem(new ByteArrayInputStream(bytes))) {
       var reader = new OutlookSource(bytes.length);
-      reader.entries(storage.getRoot(), 0);
       var content = new java.util.TreeMap<String, String>();
-      reader.storageContent(storage.getRoot(), "", content, true);
+      reader.storageContent(inspectableRoot(storage), "", content, true);
       return content;
     }
   }
@@ -239,15 +300,26 @@ final class OutlookSource {
     return java.util.Map.copyOf(result);
   }
 
-  private void entries(DirectoryNode directory, int depth) throws IOException {
-    var pending = new java.util.ArrayDeque<DirectoryNode>();
-    var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<DirectoryNode, Boolean>());
-    pending.add(directory);
+  private static DirectoryNode inspectableRoot(POIFSFileSystem storage) throws IOException {
+    // POI constructs DirectoryNodes and their full paths recursively in getRoot().
+    entries(storage.getPropertyTable().getRoot());
+    return storage.getRoot();
+  }
+
+  private static void entries(DirectoryProperty directory) throws IOException {
+    record Storage(DirectoryProperty property, int depth) {}
+    var pending = new java.util.ArrayDeque<Storage>();
+    var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<DirectoryProperty, Boolean>());
+    pending.add(new Storage(directory, 0));
     while (!pending.isEmpty()) {
-      DirectoryNode current = pending.removeFirst();
-      if (!seen.add(current)) throw new IOException("Cyclic MSG storage");
+      Storage current = pending.removeFirst();
+      if (!seen.add(current.property())) throw new IOException("Cyclic MSG storage");
       if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("MSG inspection cancelled");
-      for (Entry entry : current) if (entry instanceof DirectoryNode child) pending.add(child);
+      var children = current.property().getChildren();
+      while (children.hasNext()) if (children.next() instanceof DirectoryProperty child) {
+        if (current.depth() == MAX_STORAGE_DEPTH) throw new IOException("MSG storage nesting exceeds the inspection limit");
+        pending.addLast(new Storage(child, current.depth() + 1));
+      }
     }
   }
 

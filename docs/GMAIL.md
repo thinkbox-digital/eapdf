@@ -115,6 +115,8 @@ use your own downloaded OAuth client file. Do not commit real credentials.
 
 Tokens stay in memory for the current run unless you supply a nonblank `EAPDF_GMAIL_TOKEN_PASSWORD` through the environment of the launcher. To reuse authorization, supply the same strong password on each run. The creator encrypts tokens under `~/.gmail_token_store/encrypted/` by default. Use the existing `--token-dir` option to choose another root.
 
+In the desktop GUI, select **Remember Gmail sign-in (encrypted)** on the Gmail tab to enter the password when you run a conversion. Confirm the password when creating a store, and use the same password on later runs. The **Token directory** field sets the storage root. A blank field uses the default. The checkbox starts unchecked and the GUI still inherits a password set in the launch environment.
+
 The OAuth client ID and requested `--user` identify a private token directory. The default `me` uses the account authorized for that scope. Use an explicit Gmail address to keep accounts distinct and select the matching account in the browser. The password for encrypted tokens is separate from the Google OAuth client credentials in `credentials.json`.
 
 Use a fresh token directory or remove the corresponding encrypted scope to request new consent. Older plaintext Google token files are ignored and remain available for you to remove separately.
