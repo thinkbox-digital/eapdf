@@ -2,12 +2,15 @@ package eapdf;
 
 import static org.junit.jupiter.api.Assertions.*;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,6 +26,65 @@ class OutlookSourceTests {
   // Required synthetic fixture: missing resources fail instead of silently skipping coverage.
   static byte[] nativeReplyFixture() throws Exception {
     return Files.readAllBytes(Path.of("../src/test/resources/eapdf/outlook-regression/native-reply.msg"));
+  }
+
+  @Test void storageAtTheDepthLimitRetainsItsEvidence() throws Exception {
+    byte[] withHeaders = nestedStorage(128, true);
+    var evidence = OutlookSource.inspect(withHeaders);
+    assertNotNull(evidence);
+    assertEquals("Subject: Nested storage\r\n\r\n", new String(evidence.headers(), StandardCharsets.UTF_8));
+    assertEquals(List.of(), evidence.attachments());
+
+    byte[] withoutHeaders = nestedStorage(128, false);
+    var core = OutlookSource.nativeCore(withoutHeaders);
+    assertNotNull(core);
+    assertEquals("Nested storage", core.text().get("Subject"));
+    assertEquals(List.of(), core.attachments());
+    assertEquals("", OutlookSource.standaloneContent(withoutHeaders).get("storage/".repeat(128)));
+  }
+
+  @Test void storageAboveTheDepthLimitLeavesSourceEvidenceUnavailable() throws Exception {
+    byte[] withHeaders = nestedStorage(129, true);
+    byte[] withoutHeaders = nestedStorage(129, false);
+    assertNull(OutlookSource.inspect(withHeaders));
+    assertNull(OutlookSource.nativeCore(withoutHeaders));
+    assertEquals("MSG storage nesting exceeds the inspection limit",
+        assertThrows(IOException.class, () -> OutlookSource.standaloneContent(withoutHeaders)).getMessage());
+
+    var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+    var document = factory.newDocumentBuilder().newDocument();
+    var email = document.createElementNS(EaPdfChecks.RDF, "rdf:li");
+    document.appendChild(email);
+    nativeField(email, "Mail_GUID", "uuid:source");
+    nativeField(email, "Sent", "2026-01-01T00:00:00Z");
+    var spec = new COSDictionary();
+    var file = new EaPdfChecks.Embedded("source.msg", spec, null, withoutHeaders,
+        "source.msg", "application/vnd.ms-outlook", "", "Source");
+    try (var report = new JavaValidation.Report("MSG storage depth")) {
+      new MetadataChecks(report, List.of(file), List.of(spec), List.of(email), List.of(), List.of(), "s").emails();
+      var findings = report.items.asList().stream().map(item -> item.getAsJsonObject()).toList();
+      assertTrue(findings.stream().anyMatch(item -> "VALIDATION_INCOMPLETE".equals(item.get("code").getAsString())
+          && "MESSAGE_SOURCE_COVERAGE".equals(item.getAsJsonObject("details").get("rule").getAsString())));
+      assertTrue(findings.stream().noneMatch(item -> "FAIL".equals(item.get("level").getAsString())), findings.toString());
+    }
+  }
+
+  private static byte[] nestedStorage(int depth, boolean transportHeaders) throws IOException {
+    try (var storage = new POIFSFileSystem(); var output = new ByteArrayOutputStream()) {
+      DirectoryNode root = storage.getRoot();
+      root.createDocument("__properties_version1.0", new ByteArrayInputStream(new byte[32]));
+      writeMsgText(root, "001A", "IPM.Note");
+      writeMsgText(root, "0037", "Nested storage");
+      if (transportHeaders) writeMsgText(root, "007D", "Subject: Nested storage\r\n\r\n");
+      DirectoryNode parent = root;
+      for (int level = 0; level < depth; level++) parent = (DirectoryNode) parent.createDirectory("storage");
+      storage.writeFilesystem(output);
+      return output.toByteArray();
+    }
+  }
+
+  private static void writeMsgText(DirectoryNode directory, String tag, String value) throws IOException {
+    directory.createDocument("__substg1.0_" + tag + "001F", new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_16LE)));
   }
 
   @Test void originalStoredHeadersAndBodyTypesAreAvailable() throws Exception {

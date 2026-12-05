@@ -13,9 +13,12 @@ import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.DocumentEntry;
 import org.apache.poi.poifs.filesystem.Entry;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
+import org.apache.poi.poifs.property.DirectoryProperty;
 
 /** Stored transport and native property evidence. Unsupported MSG inventories remain unavailable. */
 final class OutlookSource {
+  private static final int MAX_STORAGE_DEPTH = 128;
+
   record Attachment(List<String> names, String contentType, long size, String md5, java.util.Map<String, String> nestedContent) {
     Attachment(List<String> names, String contentType, long size, String md5) { this(names, contentType, size, md5, java.util.Map.of()); }
   }
@@ -31,7 +34,7 @@ final class OutlookSource {
 
   static Evidence inspect(byte[] bytes) {
     try (var storage = new POIFSFileSystem(new ByteArrayInputStream(bytes))) {
-      return new OutlookSource(bytes.length).read(storage.getRoot());
+      return new OutlookSource(bytes.length).read(inspectableRoot(storage));
     } catch (IOException | IllegalArgumentException invalid) { return null; }
   }
 
@@ -40,12 +43,11 @@ final class OutlookSource {
 
   static Core nativeCore(byte[] bytes) {
     try (var storage = new POIFSFileSystem(new ByteArrayInputStream(bytes))) {
-      return new OutlookSource(bytes.length).core(storage.getRoot());
+      return new OutlookSource(bytes.length).core(inspectableRoot(storage));
     } catch (IOException | IllegalArgumentException invalid) { return null; }
   }
 
   private Core core(DirectoryNode root) throws IOException {
-    entries(root, 0);
     byte[] properties = propertyTable(stream(root, "__properties_version1.0"), 32);
     codepage = integer(properties, 0x3ffd0003, 32);
     String messageClass = text(root, "001A").toLowerCase(java.util.Locale.ROOT);
@@ -73,7 +75,6 @@ final class OutlookSource {
   }
 
   private Evidence read(DirectoryNode root) throws IOException {
-    entries(root, 0);
     byte[] properties = propertyTable(stream(root, "__properties_version1.0"), 32);
     codepage = integer(properties, 0x3ffd0003, 32);
     String headers = text(root, "007D");
@@ -157,9 +158,8 @@ final class OutlookSource {
   static java.util.Map<String, String> standaloneContent(byte[] bytes) throws IOException {
     try (var storage = new POIFSFileSystem(new ByteArrayInputStream(bytes))) {
       var reader = new OutlookSource(bytes.length);
-      reader.entries(storage.getRoot(), 0);
       var content = new java.util.TreeMap<String, String>();
-      reader.storageContent(storage.getRoot(), "", content, true);
+      reader.storageContent(inspectableRoot(storage), "", content, true);
       return content;
     }
   }
@@ -239,15 +239,26 @@ final class OutlookSource {
     return java.util.Map.copyOf(result);
   }
 
-  private void entries(DirectoryNode directory, int depth) throws IOException {
-    var pending = new java.util.ArrayDeque<DirectoryNode>();
-    var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<DirectoryNode, Boolean>());
-    pending.add(directory);
+  private static DirectoryNode inspectableRoot(POIFSFileSystem storage) throws IOException {
+    // POI constructs DirectoryNodes and their full paths recursively in getRoot().
+    entries(storage.getPropertyTable().getRoot());
+    return storage.getRoot();
+  }
+
+  private static void entries(DirectoryProperty directory) throws IOException {
+    record Storage(DirectoryProperty property, int depth) {}
+    var pending = new java.util.ArrayDeque<Storage>();
+    var seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<DirectoryProperty, Boolean>());
+    pending.add(new Storage(directory, 0));
     while (!pending.isEmpty()) {
-      DirectoryNode current = pending.removeFirst();
-      if (!seen.add(current)) throw new IOException("Cyclic MSG storage");
+      Storage current = pending.removeFirst();
+      if (!seen.add(current.property())) throw new IOException("Cyclic MSG storage");
       if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("MSG inspection cancelled");
-      for (Entry entry : current) if (entry instanceof DirectoryNode child) pending.add(child);
+      var children = current.property().getChildren();
+      while (children.hasNext()) if (children.next() instanceof DirectoryProperty child) {
+        if (current.depth() == MAX_STORAGE_DEPTH) throw new IOException("MSG storage nesting exceeds the inspection limit");
+        pending.addLast(new Storage(child, current.depth() + 1));
+      }
     }
   }
 
