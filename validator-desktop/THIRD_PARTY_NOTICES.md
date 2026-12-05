@@ -9,9 +9,9 @@ This app bundles these Java components:
 - jutf7 1.0.0: MIT, legacy UTF-7 source email decoding. Copyright and permission
   notice: META-INF/eapdf/third-party/jutf7-MIT.txt.
   Source: https://jutf7.sourceforge.net/.
-- veraPDF core 1.31.59, pdf-model 1.31.14, parser 1.31.76,
-  verapdf-xmp-core 1.31.59, validation-model 1.31.245, feature-reporting 1.31.245
-  and metadata-fixer 1.31.245: MPL 2.0 / GPL 3 dual licensing. This integration
+- veraPDF core 1.31.59, pdf-model 1.31.14, parser 1.31.76, validation-model
+  1.31.245, feature-reporting 1.31.245 and metadata-fixer 1.31.245:
+  MPL 2.0 / GPL 3 dual licensing. This integration
   uses the MPL option. The local BaseValidator adaptation replaces the
   visited-object identity set with exact disk-backed storage after 100,000 IDs,
   and closes that storage. It also builds diagnostic paths only for objects
@@ -27,6 +27,11 @@ This app bundles these Java components:
   https://github.com/veraPDF/veraPDF-parser,
   https://github.com/veraPDF/veraPDF-validation and
   https://github.com/veraPDF/veraPDF-model.
+- `verapdf-xmp-core` 1.31.59 uses BSD-3-Clause. The 2009 Adobe copyright
+  and license text are included in the JAR at
+  `META-INF/eapdf/third-party/veraPDF-XMP-Core-BSD-3-Clause.txt` and in
+  the [repository license directory](../third_party_licenses/veraPDF-XMP-Core-BSD-3-Clause.txt).
+  [Upstream license](https://github.com/veraPDF/veraPDF-library/blob/v1.31.59/xmp-core/LICENSE.txt).
 - The selected ISO 32005 XML profile: veraPDF Consortium, CC BY 4.0.
   Original attribution is retained in the XML. Source selection and provenance
   are documented in the repository's config/verapdf/README.md and

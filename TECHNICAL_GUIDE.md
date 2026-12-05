@@ -1,14 +1,14 @@
 # Technical guide
 
-[EA-PDF Main 2.7.0-beta.5](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5)
-includes the Creator, Validator, Desktop Viewer 0.12.0, and Full browser reader 1.18.0.
+[EA-PDF Main 2.7.0-beta.6](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.6)
+includes the Creator, Validator, Desktop Viewer 0.13.0, and Full browser reader 1.20.0.
 
 ## From the command line
 
-Download the [Creator CLI JAR](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.5/emailtopdfa-2.7.0-beta.5.jar).
+Download the [Creator CLI JAR](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.6/emailtopdfa-2.7.0-beta.6.jar).
 
 ```sh
-java -Xmx2g -jar emailtopdfa-2.7.0-beta.5.jar --jobs 2 --out /tmp/eapdf-output message.eml
+java -Xmx2g -jar emailtopdfa-2.7.0-beta.6.jar --jobs 2 --out /tmp/eapdf-output message.eml
 ```
 
 For a collection, add `--archive-profile c --archive-output /tmp/eapdf-output/archive_1c.pdf`.
