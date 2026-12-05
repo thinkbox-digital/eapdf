@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -123,11 +125,23 @@ final class ViewerTools {
     }
 
     private static Instant date(String value) {
+        if (value.isBlank()) return null;
+        value = value.strip();
         try { return OffsetDateTime.parse(value).toInstant(); }
         catch (DateTimeParseException missingOffset) {
             try { return LocalDateTime.parse(value).toInstant(ZoneOffset.UTC); }
-            catch (DateTimeParseException unavailable) { return null; }
+            catch (DateTimeParseException missingTime) {
+                try { return LocalDate.parse(value).atStartOfDay().toInstant(ZoneOffset.UTC); }
+                catch (DateTimeParseException unavailable) { return null; }
+            }
         }
+    }
+
+    static <T> List<T> chronological(List<T> items, Function<T, String> sent) {
+        record Dated<T>(T item, Instant date) {}
+        return items.stream().map(item -> new Dated<>(item, date(sent.apply(item))))
+                .sorted(Comparator.comparing(Dated::date, Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(Dated::item).toList();
     }
 
     static void exportCsv(ViewerSession session, Path target) throws IOException {

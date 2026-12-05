@@ -276,21 +276,29 @@ final class EaPdfChecks {
     });
     report.check("XMP_CREATOR", creatorValid, "dc:creator must be an ordered sequence naming the responsible person, organization or service, with a populated first item. Software belongs in xmp:CreatorTool and pdf:Producer; this check establishes structure, not attribution.", null);
     report.recommend("XMP_TITLE", defaultLanguagePresent(DC, "title"), "A unique x-default title is recommended.", null);
-    boolean creator = false;
+    Map<String, String> unavailable = Map.of("assessment", "unavailable");
     if (!creators.isEmpty()) {
       var containers = children(valueElement(creators.getFirst()));
       if (containers.size() == 1 && List.of("Seq", "Bag", "Alt").contains(containers.getFirst().getLocalName())) {
         var members = children(containers.getFirst());
-        if (!members.isEmpty()) creator = semanticTruthy(members.getFirst());
+        if (!members.isEmpty() && semanticTruthy(members.getFirst())) {
+          String message = "Creator attribution could not be independently verified.";
+          String name = simple(members.getFirst()) ? textValue(members.getFirst()) : "";
+          if (!name.isBlank()) {
+            int end = name.offsetByCodePoints(0, Math.min(160, name.codePointCount(0, name.length())));
+            String quoted = new com.google.gson.JsonPrimitive(name.substring(0, end)).toString();
+            message += end == name.length() ? " The PDF lists " + quoted + " as its creator in dc:creator."
+                : " The first dc:creator entry begins with " + quoted + ".";
+          }
+          message += (creatorValid ? " The creator field passed the required metadata check in Rule "
+              : " See the required creator metadata finding in Rule ") + JavaValidation.ruleNumber("XMP_CREATOR") + ".";
+          report.add("WARN", "XMP_CREATOR_SEMANTICS", message, unavailable);
+        }
       }
     }
-    Map<String, Boolean> provenance = Map.of("XMP_CREATOR_SEMANTICS", creator,
-        "XMP_PRODUCER_SEMANTICS", !properties(PDF, "Producer").isEmpty() && semanticTruthy(properties(PDF, "Producer").getFirst()),
-        "XMP_CREATEDATE_SEMANTICS", !properties(XMP, "CreateDate").isEmpty() && semanticTruthy(properties(XMP, "CreateDate").getFirst()));
-    for (var entry : provenance.entrySet()) if (entry.getValue())
-      report.add("WARN", entry.getKey(), entry.getKey().equals("XMP_CREATOR_SEMANTICS")
-          ? "dc:creator identifies the entity responsible for creating the EA-PDF, not merely the generating software. Software identity belongs in xmp:CreatorTool and pdf:Producer. Attribution requires independent provenance."
-          : "Creation attribution requires independent provenance; XMP alone cannot establish it.", Map.of("assessment", "unavailable"));
+    var producers = properties(PDF, "Producer");
+    if (!producers.isEmpty() && semanticTruthy(producers.getFirst()))
+      report.add("WARN", "XMP_PRODUCER_SEMANTICS", "The validator could not independently verify which software produced the PDF. The pdf:Producer field records the declared software.", unavailable);
     report.check("XMP_KEYWORDS", value(PDF, "Keywords").contains("EA-PDF"), "XMP keywords must include EA-PDF.", Map.of("value", value(PDF, "Keywords")));
     readRecords("email", emails, "EMAIL_XMP_CONTAINER");
     readRecords("assets", assets, "ASSET_XMP");

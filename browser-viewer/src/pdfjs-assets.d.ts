@@ -6,7 +6,8 @@ export type AssetOrigin = Readonly<{ kind: 'name-tree' | 'catalog-af' | 'object-
 export type AssetStream = Readonly<{ locator: PartLocator; efKeys: readonly string[]; state: 'present' | 'invalid'; subtype: AssetValue;
   parameters: AssetValue; declaredSize: AssetValue; declaredChecksum: AssetValue }>;
 export type AssetFile = Readonly<{ locator: PartLocator; filename: AssetValue; unicodeFilename: AssetValue; description: AssetValue;
-  relationship: AssetValue; embedding: 'present' | 'missing' | 'invalid'; streams: readonly AssetStream[]; origins: readonly AssetOrigin[] }>;
+  relationship: AssetValue; embedding: 'present' | 'missing' | 'invalid'; streams: readonly AssetStream[]; origins: readonly AssetOrigin[];
+  collectionText?: Readonly<Record<string, string>> }>;
 export type AssetMetadata = Readonly<{ locator: PartLocator; owners: readonly PartLocator[]; state: 'present' | 'unavailable'; text: string | null }>;
 export type AssetFolder = Readonly<{ locator: PartLocator; parent: string | null; children: readonly string[]; number: AssetValue; name: AssetValue }>;
 export type AssetLimits = Readonly<{ maxObjects: number; maxDepth: number; maxFiles: number; maxMetadataBytes: number; maxStreamBytes: number }>;
@@ -21,7 +22,7 @@ declare module 'pdfjs-dist/types/src/display/api.js' {
     getDocumentAssets(options: {embeddedTarget:{page:number;annotation:number|string}}): Promise<{target:string}>;
     getDocumentAssets(options: {folderThumbnail:string}): Promise<{thumbnail:{width:number;height:number;data:Uint8Array}}>;
     getDocumentAssets(options: {presentationOnly:true}): Promise<{presentation:PortfolioData}>;
-    getDocumentAssets(options?: Partial<AssetLimits>): Promise<DocumentAssets>;
+    getDocumentAssets(options?: Partial<AssetLimits> & {collectionTextKeys?: readonly string[]}): Promise<DocumentAssets>;
     getAssociatedFileBytes(request: {documentId:string;metadataId:string;maxBytes:number}): Promise<Uint8Array>;
     getAssociatedFileBytes(request: FileBytesRequest): Promise<Uint8Array>;
   }

@@ -1,19 +1,12 @@
 import type {InspectionResult,AssociatedFile} from './domain/inspection.js';
 import {fileLabel} from './navigation.js';
 import type {Scalar,PortfolioField,PortfolioEntry,PortfolioFolder,PortfolioData} from './collection-data.js';
+import {pdfDate} from './message-order.js';
+export {pdfDate} from './message-order.js';
 export type {Scalar,Values,PortfolioField,PortfolioEntry,PortfolioFolder,PortfolioData} from './collection-data.js';
 export {detectDocument} from './document-kind.js';
 export type PortfolioRow={id:string;folder:string|null;kind:'file'|'folder';name:string;file?:AssociatedFile;entry?:PortfolioEntry;directory?:PortfolioFolder};
 const defaults:PortfolioField[]=[{key:'F',label:'Name',subtype:'F',order:0,visible:true},{key:'Desc',label:'Description',subtype:'Desc',order:1,visible:true},{key:'Size',label:'Size',subtype:'Size',order:2,visible:true},{key:'ModDate',label:'Modified',subtype:'ModDate',order:3,visible:true}];
-export function pdfDate(value:Scalar):number|null {
-  if(typeof value!=='string')return null;
-  const m=/^(?:D:)?(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(Z|[+-])?(\d{2})?'?(\d{2})?'?$/.exec(value);if(!m)return null;
-  const month=Number(m[2]??1),day=Number(m[3]??1),hour=Number(m[4]??0),minute=Number(m[5]??0),second=Number(m[6]??0);
-  if(month<1||month>12||day<1||day>31||hour>23||minute>59||second>59||Number(m[8]??0)>23||Number(m[9]??0)>59||(m[7]==='Z'&&m[8]!==undefined))return null;
-  const d=new Date(0);d.setUTCFullYear(Number(m[1]),month-1,day);d.setUTCHours(hour,minute,second,0);
-  if(d.getUTCMonth()!==month-1||d.getUTCDate()!==day)return null;
-  return d.getTime()+(m[7]==='+'?-1:m[7]==='-'?1:0)*(Number(m[8]??0)*60+Number(m[9]??0))*60000;
-}
 export class PortfolioModel {
   readonly fields:PortfolioField[];readonly rows:PortfolioRow[]=[];readonly notices:string[];readonly root:string|null;
   constructor(readonly data:PortfolioData,inspection:InspectionResult){

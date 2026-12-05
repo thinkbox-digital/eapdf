@@ -726,9 +726,6 @@ final class MetadataChecks {
         : !source.nativeCore().addresses().getOrDefault(header, List.of()).isEmpty()
           || source.nativeCore().rawAddresses().containsKey(header) && !source.nativeCore().rawAddresses().get(header).display().isEmpty());
   }
-  boolean sourceHasSentTime() {
-    return sourceHasDate(true) || sourceBindings.values().stream().anyMatch(source -> source.nativeCore() != null && source.nativeCore().sent() != null);
-  }
   boolean sourceHasDate(boolean valid) {
     for (Source source : sourceBindings.values()) {
       String raw = header(source.message(), "Date");
@@ -1452,17 +1449,17 @@ final class MetadataChecks {
     boolean attachment = "attachment".equalsIgnoreCase(part.getDisposition()) || Set.of("message/rfc822", "message/global").contains(base)
         || part.getFileName() != null && !Set.of("text/plain", "text/html").contains(base);
     if (attachment) {
-      List<String> names = new ArrayList<>();
-      if (part.getFileName() != null) names.add(part.getFileName());
+      Set<String> names = new java.util.LinkedHashSet<>();
+      addAttachmentName(names, part.getFileName());
       try {
         var type = new jakarta.mail.internet.ContentType(contentType);
-        if (type.getParameter("name") != null && !names.contains(type.getParameter("name"))) names.add(type.getParameter("name"));
+        addAttachmentName(names, type.getParameter("name"));
       } catch (jakarta.mail.internet.ParseException malformed) {
         // Preserve a complete quoted name preceding a malformed parameter; keep the raw type for comparison.
         var parameter = java.util.regex.Pattern.compile("(?i);[ \\t]*name[ \\t]*=[ \\t]*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(contentType);
         if (parameter.find()) {
           String name = parameter.group(1).replaceAll("\\\\(.)", "$1");
-          if (!names.contains(name)) names.add(name);
+          addAttachmentName(names, name);
         }
       }
       var digest = java.security.MessageDigest.getInstance("MD5");
@@ -1489,11 +1486,21 @@ final class MetadataChecks {
     }
   }
 
+  private static void addAttachmentName(Set<String> names, String name) {
+    if (name == null) return;
+    names.add(name);
+    if (name.contains("=?")) {
+      try { names.add(SourceHeaders.decoded(MimeUtility.unfold(name))); }
+      catch (IllegalArgumentException malformed) { /* Keep the original value when it cannot be decoded. */ }
+    }
+  }
+
   static boolean sameMedia(String left, String right) {
     if (left == null || right == null) return false;
     if (left.equals(right)) return true;
     try {
-      var a = new jakarta.mail.internet.ContentType(left); var b = new jakarta.mail.internet.ContentType(right);
+      var a = new jakarta.mail.internet.ContentType(MimeUtility.unfold(left));
+      var b = new jakarta.mail.internet.ContentType(MimeUtility.unfold(right));
       if (!a.getBaseType().equalsIgnoreCase(b.getBaseType())) return false;
       Map<String, String> ap = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER), bp = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
       if (a.getParameterList() != null) for (var names = a.getParameterList().getNames(); names.hasMoreElements();) { String name = names.nextElement(); ap.put(name, a.getParameter(name)); }

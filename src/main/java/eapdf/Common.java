@@ -482,7 +482,7 @@ static String portablePdfFilename(String filename) {
 }
 
 static String sourceContentType(AssociatedFile file) {
-  return nz(file.rawContentType).isBlank() ? nz(file.mime) : file.rawContentType;
+  return MimeUtility.unfold(nz(file.rawContentType).isBlank() ? nz(file.mime) : file.rawContentType);
 }
 
 static String sourceDerivation(EmailRecord record) {
@@ -532,8 +532,9 @@ static String filenameCaseKey(String filename) {
 
 static boolean sameContentType(String first, String second) {
   try {
-    var expected = new jakarta.mail.internet.ContentType(first);
-    var actual = new jakarta.mail.internet.ContentType(second);
+    // XMP normalizes CRLF to LF. Unfold both representations before comparing MIME parameters.
+    var expected = new jakarta.mail.internet.ContentType(MimeUtility.unfold(first));
+    var actual = new jakarta.mail.internet.ContentType(MimeUtility.unfold(second));
     if (!expected.getBaseType().equalsIgnoreCase(actual.getBaseType())) return false;
     var expectedParameters = expected.getParameterList();
     var actualParameters = actual.getParameterList();

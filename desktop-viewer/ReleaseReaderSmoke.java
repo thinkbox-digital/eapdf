@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -110,6 +111,7 @@ public final class ReleaseReaderSmoke extends Application {
         checkOrientationAndAssociatedFiles();
         runAttachmentImageChecks();
         checkLargeArchiveOpen(open);
+        checkLargeCollectionFilter(open, first);
         checkImageWindowLifecycle(open, Path.of(documents.getAsJsonObject("1s").get("path").getAsString()));
         for (var entry : documents.entrySet()) {
             String profile = entry.getKey();
@@ -454,6 +456,171 @@ public final class ReleaseReaderSmoke extends Application {
         double rowHeight = last.getLayoutBounds().getHeight();
         double gap = flow.getViewportLength() - last.getLayoutY() - rowHeight;
         return rowHeight > 0 && gap <= rowHeight;
+    }
+
+    private void checkLargeCollectionFilter(Method open, Path message) throws Exception {
+        var fixture = Files.createTempFile("viewer-collection-filter-", ".pdf");
+        String filename = "late-archive-filename.pdf";
+        String localDateFile = "local-date.pdf";
+        try {
+            try (var document = new PDDocument(); var input = Files.newInputStream(message)) {
+                document.addPage(new PDPage());
+                var catalog = document.getDocumentCatalog();
+                var collection = new COSDictionary();
+                collection.setName(COSName.getPDFName("View"), "H");
+                var folders = new COSDictionary();
+                folders.setInt(COSName.getPDFName("ID"), 0);
+                var zulu = new COSDictionary();
+                zulu.setInt(COSName.getPDFName("ID"), 1);
+                zulu.setString(COSName.NAME, "Zulu");
+                var alpha = new COSDictionary();
+                alpha.setInt(COSName.getPDFName("ID"), 2);
+                alpha.setString(COSName.NAME, "alpha");
+                folders.setItem(COSName.getPDFName("Child"), zulu);
+                zulu.setItem(COSName.NEXT, alpha);
+                collection.setItem(COSName.getPDFName("Folders"), folders);
+                catalog.getCOSObject().setItem(COSName.COLLECTION, collection);
+                var embedded = new PDEmbeddedFile(document, input);
+                embedded.setSubtype("application/pdf");
+                var members = new LinkedHashMap<String, PDComplexFileSpecification>();
+                for (int i = 0; i < 128; i++) {
+                    String name = "earlier-" + i + ".pdf";
+                    var spec = new PDComplexFileSpecification();
+                    spec.setFile(name);
+                    spec.setEmbeddedFile(embedded);
+                    members.put(name, spec);
+                }
+                var target = new PDComplexFileSpecification();
+                target.setFile(filename);
+                target.setEmbeddedFile(embedded);
+                var item = new COSDictionary();
+                item.setString(COSName.SUBJECT, "Late catalog subject ordering test");
+                item.setString(COSName.getPDFName("From"), "Catalog sender");
+                item.setString(COSName.getPDFName("Sent"), "D:20261130233000-06'00'");
+                target.getCOSObject().setItem(COSName.getPDFName("CI"), item);
+                members.put(filename, target);
+                members.put("second-folder-alias.pdf", target);
+                var local = new PDComplexFileSpecification();
+                local.setFile(localDateFile);
+                local.setEmbeddedFile(embedded);
+                var localItem = new COSDictionary();
+                localItem.setString(COSName.SUBJECT, "Local date entry ordering test");
+                localItem.setString(COSName.getPDFName("Message-ID"), "<local-date@example.test>");
+                local.getCOSObject().setItem(COSName.getPDFName("CI"), localItem);
+                members.put(localDateFile, local);
+                var metadata = new PDMetadata(document);
+                metadata.importXMPMetadata("""
+                        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                                 xmlns:mail="http://www.pdfa.org/eapdf/ns/meta/">
+                          <rdf:Description><mail:email><rdf:Bag>
+                            <rdf:li rdf:parseType="Resource">
+                              <mail:messageid>&lt;local-date@example.test&gt;</mail:messageid>
+                              <mail:Raw-From>Local sender</mail:Raw-From>
+                              <mail:Sent>2026-12-01T07:15:00</mail:Sent>
+                            </rdf:li>
+                          </rdf:Bag></mail:email></rdf:Description>
+                        </rdf:RDF>
+                        """.getBytes(StandardCharsets.UTF_8));
+                catalog.setMetadata(metadata);
+                var names = new PDDocumentNameDictionary(catalog);
+                var fileTree = new PDEmbeddedFilesNameTreeNode();
+                fileTree.setNames(members);
+                names.setEmbeddedFiles(fileTree);
+                catalog.setNames(names);
+                document.save(fixture.toFile());
+            }
+            fx(() -> open.invoke(viewer, fixture));
+            await(() -> showing(fixture) && rendered(), "collection filter fixture");
+            int browseRows = fx(() -> {
+                var rows = tree().getRoot().getChildren();
+                check(rowValue(rows.get(0), "title").equals("alpha") && rowValue(rows.get(1), "title").equals("Zulu"),
+                        "Sibling folders use alphabetical order");
+                check(rowValue(rows.get(2), "title").equals(filename)
+                        && rowValue(rows.get(3), "title").equals(localDateFile)
+                        && rowValue(rows.get(4), "sent").equals(""),
+                        "Opening members use sent date with unavailable dates last");
+                scrollToCollectionRow(filename);
+                return tree().getRoot().getChildren().size();
+            });
+            await(() -> showsCollectionDetails(filename, "Catalog sender", "2026-11-30"),
+                    "sender and sent date in the opening collection list");
+            fx(() -> {
+                scrollToCollectionRow(localDateFile);
+                return null;
+            });
+            await(() -> showsCollectionDetails(localDateFile, "Local sender", "2026-12-01"),
+                    "catalog sender and zone-free date in the opening collection list");
+            fx(() -> {
+                var filter = (TextField) field("filter");
+                var clear = (Button) filter.getParent().lookup(".filter-clear");
+                check(clear != null && !clear.isVisible(), "Clear button is hidden for an empty filter");
+                filter.setText("catalog subject");
+                check(clear.isVisible(), "Clear button appears for an active filter");
+                return null;
+            });
+            await(() -> !Boolean.TRUE.equals(field("scanningMail")), "collection metadata scan");
+            await(() -> showsCollectionDetails("Late catalog subject ordering test", "Catalog sender", "2026-11-30"),
+                    "sender and sent date in filtered results");
+            fx(() -> {
+                ((TextField) field("filter")).setText("local sender 2026-12-01");
+                return null;
+            });
+            await(() -> showsCollectionDetails("Local date entry ordering test", "Local sender", "2026-12-01"),
+                    "catalog sender and zone-free date in filtered results");
+            fx(() -> {
+                var tree = tree();
+                var filter = (TextField) field("filter");
+                filter.setText("ordering test");
+                var sorted = tree.getRoot().getChildren();
+                check(sorted.size() == 2 && rowValue(sorted.get(0), "title").equals("Late catalog subject ordering test")
+                        && rowValue(sorted.get(1), "title").equals("Local date entry ordering test"),
+                        "Filtered collection messages use the same oldest-first order");
+                for (String query : List.of("catalog subject", "catalog sender 2026-11-30", "archive filename")) {
+                    filter.setText(query);
+                    var results = tree.getRoot().getChildren();
+                    check(results.size() == 1 && rowValue(results.getFirst(), "asset") instanceof PdfNavigation.Asset asset
+                            && asset.name().equals(filename), "Missing or duplicate collection match for " + query);
+                }
+                filter.setText("atalog");
+                var results = tree.getRoot().getChildren();
+                check(results.size() == 1 && rowValue(results.getFirst(), "title").equals("Nothing to show"),
+                        "The Messages filter requires whole words");
+                var clear = (Button) filter.getParent().lookup(".filter-clear");
+                clear.fire();
+                check(filter.getText().isEmpty() && !clear.isVisible() && filter.getScene().getFocusOwner() == filter
+                        && tree.getRoot().getChildren().size() == browseRows, "Clear restores browsing and input focus");
+                filter.setText("archive filename");
+                select(tree, tree.getRoot().getChildren().getFirst());
+                return null;
+            });
+            await(() -> current() != null && current().parent != null && current().parent.path.equals(fixture)
+                    && current().name.equals(filename) && rendered(), "filtered collection member open");
+        } finally {
+            Files.deleteIfExists(fixture);
+        }
+        System.out.println("PASS: collection browse and filtered rows show sender and date beyond the metadata scan limit.");
+    }
+
+    private void scrollToCollectionRow(String title) throws ReflectiveOperationException {
+        var tree = tree();
+        for (var row : tree.getRoot().getChildren()) {
+            if (title.equals(rowValue(row, "title"))) {
+                tree.scrollTo(tree.getRow(row));
+                return;
+            }
+        }
+        throw new AssertionError("Collection member was absent from the opening list");
+    }
+
+    private boolean showsCollectionDetails(String title, String sender, String date) throws ReflectiveOperationException {
+        for (var node : tree().lookupAll(".message-title")) {
+            if (node instanceof Label label && title.equals(label.getText())) {
+                var details = label.getParent().lookupAll(".message-detail").stream()
+                        .map(Label.class::cast).map(Label::getText).toList();
+                return details.contains(sender) && details.contains(date);
+            }
+        }
+        return false;
     }
 
     private void checkImageWindowLifecycle(Method open, Path other) throws Exception {

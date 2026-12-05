@@ -1,6 +1,7 @@
 package eapdf;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
@@ -9,11 +10,42 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 
 public class EmailToPDFA {
+  enum InputKind { EML, MSG, PST, MBOX, UNSUPPORTED }
+
+  private static final String USAGE = """
+      Convert EML, MSG, PST, MBOX, or a folder of supported files to EA-PDF.
+
+      Usage: java -jar emailtopdfa-<version>.jar [options] <input>
+
+        --out <folder>                   Output folder (default: out).
+        --omit-source                    Create one isolated PDF per message (1si).
+        --archive-profile <m|mi|c|ci>    Combine 2+ messages (m/mi) or create a collection (c/ci).
+                                         mi and ci omit source emails and attachment contents.
+        --archive-output <file.pdf>      Explicit archive path. May replace an existing PDF.
+        -j, --jobs <number>              Worker limit for separate PDFs (default: 1).
+        -g, --global-id <id>             Set the archive's global identifier.
+        -e, --email <address>            Add an archive email address. Repeat for more addresses.
+        --debug                          Write conversion diagnostics.
+        --debug-dir <folder>             Diagnostic folder when using --debug (default: <out>/_debug).
+        -h, --help                       Show this help.
+
+      By default the Creator writes one PDF per message with source emails and attachments (1s).
+      Isolated PDFs can still contain names, addresses, message text, metadata, and inline images.
+      Use the printed Published PDF paths to locate the finished files.
+      """;
   static final byte[] OLE2_SIGNATURE = new byte[] {
       (byte)0xD0, (byte)0xCF, 0x11, (byte)0xE0, (byte)0xA1, (byte)0xB1, 0x1A, (byte)0xE1
   };
 
   public static void main(String[] args) throws Exception {
+    if (args.length == 1 && ("--help".equals(args[0]) || "-h".equals(args[0]))) {
+      System.out.print(USAGE);
+      return;
+    }
+    if (args.length == 0) {
+      Common.exitWithError("missing input path. Run with --help for usage.");
+      return;
+    }
     if (ConversionSupervisor.run(EmailToPDFA.class, args)) return;
     try (Common.JobReport job = Common.beginJob()) {
       Map<String,Object> opt = parseArgs(args);
@@ -104,9 +136,9 @@ public class EmailToPDFA {
       int accepted = 0;
       for (int index = 0; index < files.size(); index++) {
         String candidate = files.get(index);
-        if (!isSupportedInput(candidate)) {
+        if (inputKind(Path.of(candidate)) == InputKind.UNSUPPORTED) {
           Common.inputState(candidate, "skipped");
-          System.out.println("skipped input: " + candidate + " (unsupported extension)");
+          System.out.println("skipped input: " + candidate + " (unrecognized email format)");
           continue;
         }
         if (!shouldCollectInput(Path.of(candidate))) {
@@ -124,9 +156,30 @@ public class EmailToPDFA {
     return files;
   }
 
-  static boolean isSupportedInput(String path) {
-    String p = path.toLowerCase(Locale.ROOT);
-    return p.endsWith(".pst") || p.endsWith(".msg") || p.endsWith(".eml") || p.endsWith(".mbox");
+  static InputKind inputKind(Path path) {
+    String name = path.toString().toLowerCase(Locale.ROOT);
+    if (name.endsWith(".eml")) return InputKind.EML;
+    if (name.endsWith(".msg")) return InputKind.MSG;
+    if (name.endsWith(".pst")) return InputKind.PST;
+    if (name.endsWith(".mbox")) return InputKind.MBOX;
+    if (!Files.isRegularFile(path)) return InputKind.UNSUPPORTED;
+    try {
+      // Only inspect the first separator. The mailbox reader verifies the remaining framing.
+      byte[] head = readHead(path, 4096);
+      int start = UnicodeBom.utf8PrefixLength(head);
+      int end = start;
+      while (end < head.length && head[end] != '\r' && head[end] != '\n') end++;
+      if (end < head.length && MboxParser.ENVELOPE.matcher(new String(head, start, end - start,
+          StandardCharsets.ISO_8859_1)).matches()) return InputKind.MBOX;
+    } catch (IOException ignored) {
+      // No supported filename or readable mailbox separator identified this file.
+    }
+    return InputKind.UNSUPPORTED;
+  }
+
+  static String inputStem(String input) {
+    String name = Path.of(input).getFileName().toString();
+    return Common.safeFileStem(name.replaceFirst("(?i)\\.(eml|msg|pst|mbox)$", ""));
   }
 
   static boolean shouldCollectInput(Path path) {
@@ -196,7 +249,7 @@ public class EmailToPDFA {
     if (requestedOutput != null) {
       out = requestedOutput;
     } else {
-      String inputStem = Common.safeFileStem(Paths.get(inputs.get(0)).getFileName().toString().replaceFirst("\\.[^.]+$", ""));
+      String inputStem = inputStem(inputs.get(0));
       if (inputs.size() > 1) inputStem = inputStem + "_archive";
       out = Common.availableArchivePath(Paths.get(outDir).resolve(inputStem + "_1" + archiveProfile + ".pdf"));
     }
@@ -366,7 +419,7 @@ public class EmailToPDFA {
     if (recs.isEmpty()) throw Common.fail("no messages found in input: " + input);
     System.out.println("input: " + input + " messages: " + recs.size());
     Common.JobReport job = Common.ACTIVE_JOB.get();
-    if (!multiInput && input.toLowerCase(Locale.ROOT).endsWith(".mbox")
+    if (!multiInput && "mbox".equals(recs.get(0).sourceType)
         && MboxProcesses.convert(input, recs, outDir, fontPath, iccPath, debug, debugDir, omitSource)) {
       if (job != null) {
         for (EmailRecord record : recs) job.release(record);
@@ -386,7 +439,7 @@ public class EmailToPDFA {
 
   static void processRecord(String input, EmailRecord r, String outDir, String fontPath, String iccPath,
                             boolean debug, String debugDir, int localIndex, int globalIndex, boolean multiInput, boolean omitSource) throws Exception {
-    String inputStem = Common.safeFileStem(Paths.get(input).getFileName().toString().replaceFirst("\\.[^.]+$", ""));
+    String inputStem = inputStem(input);
     r.embedSourceMessage = !omitSource;
     String subjectStem = Common.safeFileStem((r.subject != null && !r.subject.isBlank()) ? r.subject : "message");
     String fn = uniqueFileName(outDir, inputStem, subjectStem, localIndex, globalIndex, multiInput);
@@ -424,18 +477,18 @@ public class EmailToPDFA {
 
   private static List<EmailRecord> readAnyInput(String path, String globalId, List<String> archiveEmails, boolean debug) throws Exception {
     Common.inputState(path, "started");
-    String p = path.toLowerCase(Locale.ROOT);
-    if (p.endsWith(".pst")) return PstReader.readPst(path, globalId, archiveEmails, debug);
-    if (p.endsWith(".msg")) {
+    InputKind inputKind = inputKind(Path.of(path));
+    if (inputKind == InputKind.PST) return PstReader.readPst(path, globalId, archiveEmails, debug);
+    if (inputKind == InputKind.MSG) {
       String kind = detectMsgInputKind(Paths.get(path));
       if ("application/vnd.ms-outlook".equals(kind)) return List.of(Common.stageRecord(MsgReader.readMsg(path, globalId, archiveEmails, debug)));
       if ("message/rfc822".equals(kind)) return List.of(Common.stageRecord(EmlReader.readEml(path, globalId, archiveEmails, debug)));
       throw Common.fail("input has .msg extension but is not a valid Outlook MSG file"
           + (kind.isBlank() ? "" : " (detected " + kind + ")") + ": " + path);
     }
-    if (p.endsWith(".eml")) return List.of(Common.stageRecord(EmlReader.readEml(path, globalId, archiveEmails, debug)));
-    if (p.endsWith(".mbox")) return MboxReader.readMbox(path, globalId, archiveEmails, debug);
-    throw Common.fail("unsupported input (expected .pst .msg .eml .mbox): " + path);
+    if (inputKind == InputKind.EML) return List.of(Common.stageRecord(EmlReader.readEml(path, globalId, archiveEmails, debug)));
+    if (inputKind == InputKind.MBOX) return MboxReader.readMbox(path, globalId, archiveEmails, debug);
+    throw Common.fail("unsupported input (expected PST, MSG, EML or MBOX): " + path);
   }
 
   static void rethrowTaskFailure(ExecutionException e) throws Exception {

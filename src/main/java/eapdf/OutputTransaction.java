@@ -170,7 +170,7 @@ final class OutputTransaction implements AutoCloseable {
         Path staged = stage(destination);
         if (staged.equals(destination)) throw new IOException("Child destination is inside working storage");
         Files.move(source, staged);
-        queue(destination, new Entry(entry.destination(), staged.toString(), entry.size(), entry.sha256(), entry.createOnly()));
+        queue(destination, new Entry(entry.destination(), staged.toString(), entry.size(), entry.sha256(), true));
         Files.delete(receipt);
       }
     }
@@ -567,18 +567,19 @@ final class OutputTransaction implements AutoCloseable {
       Path prepared = Path.of(file.prepared());
       Path backup = file.backup() == null ? null : Path.of(file.backup());
       if (!committed) {
+        String preparedIdentity = file.preparedIdentity();
         boolean exists = Files.exists(destination, LinkOption.NOFOLLOW_LINKS);
         boolean linked = backup == null && Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)
             && Files.isRegularFile(prepared, LinkOption.NOFOLLOW_LINKS) && Files.isSameFile(destination, prepared);
-        if (linked && (file.preparedIdentity() == null || file.preparedIdentity().equals(fileIdentity(destination)))) {
+        if (linked && (preparedIdentity == null || preparedIdentity.equals(fileIdentity(destination)))) {
           Files.delete(destination);
-        } else if (file.preparedIdentity() == null) {
+        } else if (preparedIdentity == null) {
           if (exists && !Files.exists(prepared, LinkOption.NOFOLLOW_LINKS))
             throw new IOException("Publication recovery cannot prove ownership of " + destination);
           if (!exists && backup != null && Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) replaceOutput(backup, destination);
-        } else if (file.preparedIdentity() != null && !file.preparedIdentity().isEmpty()
+        } else if (!preparedIdentity.isEmpty()
             && !Files.exists(prepared, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(destination, LinkOption.NOFOLLOW_LINKS)
-            && file.preparedIdentity().equals(fileIdentity(destination))) {
+            && preparedIdentity.equals(fileIdentity(destination))) {
           if (backup == null) Files.delete(destination);
           else replaceOutput(backup, destination);
         }

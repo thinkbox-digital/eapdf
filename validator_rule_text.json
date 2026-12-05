@@ -7531,43 +7531,8 @@
     },
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
-  "XMP_CREATEDATE_SEMANTICS": {
-    "rule_number": 162,
-    "spec_section": "EA-PDF 1.0 section 9.8 printed p84",
-    "spec_excerpt": "EA-PDF 1.0 section 9.8 identifies xmp:CreateDate as the EA-PDF file creation date. Actual attribution requires independent creation provenance: a valid timestamp, filesystem time, or equality, ordering or difference relative to source Sent cannot establish the creation event. Without such evidence report provenance unavailable; required field presence and XMP date validity remain separate checks.",
-    "requirements_review": {
-      "requirement_ids": [
-        "XMP-CREATEDATE"
-      ],
-      "assertions": [
-        {
-          "id": "XMP-CREATEDATE",
-          "strength": "SHALL",
-          "scope": "file",
-          "applies_when": "all profiles",
-          "assertion": "EA-PDF requires xmp:CreateDate to record the EA-PDF creation date with the standard XMP Date type. XMP creation time need not equal filesystem time; unknown provenance or equality with a source email date does not establish a violation.",
-          "evidence_needed": "PDF objects and XMP",
-          "authority": "reviewed_requirement_or_guidance"
-        }
-      ]
-    },
-    "validation_scope": {
-      "decision": "split_custom_and_verapdf",
-      "prerequisite": "verapdf_pdfa_pass",
-      "source_order": {
-        "printed_page": 84,
-        "pdf_page": 91,
-        "section": "9.8",
-        "table": null,
-        "requirement_id": "XMP-CREATEDATE",
-        "predicate_order": 157,
-        "basis": "Earliest applicable linked source page; ties by section, table, source requirement and stable predicate order."
-      }
-    },
-    "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
-  },
   "XMP_CREATOR": {
-    "rule_number": 163,
+    "rule_number": 162,
     "spec_section": "EA-PDF 1.0 section 9.8 printed p84",
     "spec_excerpt": "EA-PDF 9.8 requires the first dc:creator item to be recorded. dc:creator is an ordered array of creator names (person, organization or service), not a field reserved for a software product. Preserve its standard XMP type; do not infer invalidity from an email-like value. A later nonempty sequence member does not populate an empty or missing first creator item. The array must be rdf:Seq and every supplied member must be normal ProperName Text.",
     "requirements_review": {
@@ -7602,7 +7567,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "XMP_CREATOR_SEMANTICS": {
-    "rule_number": 164,
+    "rule_number": 163,
     "spec_section": "EA-PDF 1.0 section 9.8 printed p84",
     "spec_excerpt": "dc:creator identifies the entity primarily responsible for the resource, as an ordered array of names. EA-PDF requires its first item; neither EA-PDF nor the reviewed XMP definition requires a software-name pattern. Actual incorrect attribution requires provenance evidence; punctuation, address-like text or equality to an email sender alone is insufficient. Mailbox-like spelling or equality with an email sender is not evidence of incorrect attribution. Without independent creation provenance, report attribution as unavailable rather than assert PASS or FAIL.",
     "requirements_review": {
@@ -7637,7 +7602,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "XMP_PRODUCER": {
-    "rule_number": 165,
+    "rule_number": 164,
     "spec_section": "EA-PDF 1.0 section 9.8 printed p84",
     "spec_excerpt": "EA-PDF requires pdf:Producer to be recorded; the XMP PDF schema defines it as the name of the tool that created the PDF. No product-name grammar, version suffix or ban on address-like text is specified. The supplied field must be normal AgentName Text; URI, array and structured substitutions cannot satisfy it.",
     "requirements_review": {
@@ -7672,7 +7637,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "XMP_PRODUCER_SEMANTICS": {
-    "rule_number": 166,
+    "rule_number": 165,
     "spec_section": "EA-PDF 1.0 section 9.8 printed p84",
     "spec_excerpt": "pdf:Producer denotes the PDF creation tool. Evaluate contradictions only with reliable provenance; a lexical heuristic alone cannot establish an incorrect tool identity. Mailbox-like spelling or equality with an email sender is not evidence of incorrect attribution. Without independent creation provenance, report attribution as unavailable rather than assert PASS or FAIL.",
     "requirements_review": {
@@ -7707,7 +7672,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "XMP_TITLE": {
-    "rule_number": 167,
+    "rule_number": 166,
     "spec_section": "EA-PDF 1.0 section 9.8 printed p84",
     "spec_excerpt": "For all profiles: Set the dc:title x-default Text item. Localized items alone do not satisfy this recommendation; Text may be empty. Failure to follow this recommendation is not a mandatory violation.",
     "requirements_review": {
@@ -7742,7 +7707,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "EAPDF_CONFORMANCE_I_LAST": {
-    "rule_number": 168,
+    "rule_number": 167,
     "spec_section": "EA-PDF 1.0 section 9.8.1 Table 15 printed p84",
     "spec_excerpt": "For all profiles: pdfmailid:conformance is lowercase text with value s si m mi c ci; i is last if present.",
     "requirements_review": {
@@ -7777,7 +7742,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_MATCH": {
-    "rule_number": 169,
+    "rule_number": 168,
     "spec_section": "EA-PDF 1.0 section 9.8.2 printed p85",
     "spec_excerpt": "When source asset descriptions are supplied: Each description describes the corresponding source asset; path-bearing XMP names and sanitized PDF names need not be literally equal, and an ambiguous match does not prove correspondence.",
     "requirements_review": {
@@ -7812,7 +7777,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "SOURCE_WITHOUT_XMP": {
-    "rule_number": 170,
+    "rule_number": 169,
     "spec_section": "EA-PDF 1.0 section 9.8.2 printed p85",
     "spec_excerpt": "When non-isolated files including source email assets: Use pdfmailmeta:assets as an unordered set of one or more descriptions under Table 16; isolated retained modified assets need explicit interpretation.",
     "requirements_review": {
@@ -7847,7 +7812,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_XMP": {
-    "rule_number": 171,
+    "rule_number": 170,
     "spec_section": "EA-PDF 1.0 section 9.8.2 printed p85",
     "spec_excerpt": "When non-isolated files including source email assets: Use pdfmailmeta:assets as an unordered set of one or more descriptions under Table 16; isolated retained modified assets need explicit interpretation.",
     "requirements_review": {
@@ -7882,7 +7847,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_XMP_FIELDS": {
-    "rule_number": 172,
+    "rule_number": 171,
     "spec_section": "EA-PDF 1.0 section 9.8.2 printed p85; EA-PDF 1.0 section 9.8.2 Table 16 printed p85",
     "spec_excerpt": "Source asset records require canonical Table 16 Filename, SizeInBytes, ContentType and Checksum fields. Text fields are normal XMP strings, not URI, array or structure values; aliases such as Format or CheckSum do not replace required properties.",
     "requirements_review": {
@@ -7927,7 +7892,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_CHECKSUM_FORM": {
-    "rule_number": 173,
+    "rule_number": 172,
     "spec_section": "EA-PDF 1.0 section 9.8.2 Table 16 printed p85",
     "spec_excerpt": "Each source asset record requires Checksum as normal text containing exactly 32 ASCII hexadecimal characters, either case. This check establishes representation only. Matching the actual source bytes is a separate MD5 comparison.",
     "requirements_review": {
@@ -7962,7 +7927,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_MD5_MATCH": {
-    "rule_number": 174,
+    "rule_number": 173,
     "spec_section": "EA-PDF 1.0 section 9.8.2 Table 16 printed p85",
     "spec_excerpt": "The source asset Checksum must equal the MD5 digest of the independently associated stored source bytes. Valid hexadecimal syntax alone does not establish a match. Unavailable or ambiguous byte association leaves this comparison unverified.",
     "requirements_review": {
@@ -7997,7 +7962,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "SOURCE_MIME_TYPE": {
-    "rule_number": 175,
+    "rule_number": 174,
     "spec_section": "EA-PDF 1.0 section 9.8.2 Table 16 printed p85; EA-PDF 1.0 section 9.8.2 Table 17 printed p86",
     "spec_excerpt": "Each embedded Source associated file must declare its media type. This check concerns the embedded Source declaration; source-asset XMP ContentType has its own check. Bare Subtype presence and syntax are covered by the veraPDF PDF/A prerequisite. Table 17 gives common examples, not a closed list; a filename extension does not prove the actual media type.",
     "requirements_review": {
@@ -8082,7 +8047,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_CONTENTTYPE": {
-    "rule_number": 176,
+    "rule_number": 175,
     "spec_section": "EA-PDF 1.0 section 9.8.2 Table 16 printed p85; EA-PDF 1.0 section 9.8.2 Table 17 printed p86",
     "spec_excerpt": "Each applicable source-asset XMP record requires ContentType as normal text containing the IANA media type and required parameters. This check concerns the XMP field representation and presence. Comparison with the independently associated embedded Source and preservation of original parameters are separate checks. Table 17 gives common examples, not a closed list of permitted formats.",
     "requirements_review": {
@@ -8167,7 +8132,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_CONTENTTYPE_GENERIC": {
-    "rule_number": 177,
+    "rule_number": 176,
     "spec_section": "EA-PDF 1.0 section 9.8.2 Table 16 printed p85",
     "spec_excerpt": "When source asset ContentType: Avoid generic application/octet-stream, application/zip and text/plain; source media type absence and generic values are not the same condition.",
     "requirements_review": {
@@ -8202,7 +8167,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_NUMBERMESSAGES_TYPE": {
-    "rule_number": 178,
+    "rule_number": 177,
     "spec_section": "EA-PDF 1.0 section 9.8.2 Table 16 printed p85",
     "spec_excerpt": "A supplied source-asset NumberMessages value must be a normal nonnegative XMP integer. This checks representation only; successfully rendered message count accuracy has its own rule.",
     "requirements_review": {
@@ -8243,7 +8208,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_NUMBERMESSAGES_MATCH_RENDERED": {
-    "rule_number": 179,
+    "rule_number": 178,
     "spec_section": "EA-PDF 1.0 section 9.8.2 Table 16 printed p85",
     "spec_excerpt": "NumberMessages must equal the successfully rendered emails attributable to that particular source-asset occurrence. Do not count every message in the original asset. Unassignable duplicate source occurrences, unsupported companions or incomplete child evidence leave the comparison unavailable; do not invent zero or merge distinct occurrences.",
     "requirements_review": {
@@ -8284,7 +8249,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_SIZE_TYPE": {
-    "rule_number": 180,
+    "rule_number": 179,
     "spec_section": "EA-PDF 1.0 section 9.8.2 Table 16 printed p85",
     "spec_excerpt": "Source asset SizeInBytes is a non-negative decimal integer. Signed and zero-padded lexical values are allowed; negative values, URI/array values, non-ASCII digits and Python-only underscore syntax cannot satisfy this type.",
     "requirements_review": {
@@ -8319,7 +8284,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "EMAIL_XMP_CONTAINER": {
-    "rule_number": 181,
+    "rule_number": 180,
     "spec_section": "EA-PDF 1.0 section 9.8.3 printed p86 and Table 18 pp86-88",
     "spec_excerpt": "Email metadata must use structured document-level XMP email containers in an unordered set with the required metadata namespace and prefix. The recorded local serialization uses pdfmailmeta:email with rdf:Bag. Record cardinality, source-field inclusion and original-value fidelity are separate rules.",
     "requirements_review": {
@@ -8360,7 +8325,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_CORE_FIELDS_SOURCE_REQUIRED": {
-    "rule_number": 182,
+    "rule_number": 181,
     "spec_section": "EA-PDF 1.0 section 7.3.1 printed pp36-37; section 9.8.3 printed p86 and Table 18 pp86-88",
     "spec_excerpt": "Email XMP must include each applicable nonempty original Core Field and the attachment count when the original has attachments. Preserve Table 18 optional SizeInBytes and separate Raw-* conditions. Sent remains internally required. This checks conditional inclusion, not value accuracy.",
     "requirements_review": {
@@ -8411,7 +8376,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_BCC_XMP": {
-    "rule_number": 183,
+    "rule_number": 182,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Bcc value must be an ordered sequence of FOAF Agent containers. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8452,7 +8417,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_BCC_FOAF": {
-    "rule_number": 184,
+    "rule_number": 183,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Bcc value must contain an ordered sequence of FOAF Agent containers, each with required foaf:mbox and optional foaf:name or other permitted FOAF properties. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8493,7 +8458,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_CC_XMP": {
-    "rule_number": 185,
+    "rule_number": 184,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Cc value must be an ordered sequence of FOAF Agent containers. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8534,7 +8499,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_CC_FOAF": {
-    "rule_number": 186,
+    "rule_number": 185,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Cc value must contain an ordered sequence of FOAF Agent containers, each with required foaf:mbox and optional foaf:name or other permitted FOAF properties. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8575,7 +8540,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_FROM_XMP": {
-    "rule_number": 187,
+    "rule_number": 186,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied From value must be an ordered sequence of FOAF Agent containers. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8616,7 +8581,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_FROM_FOAF": {
-    "rule_number": 188,
+    "rule_number": 187,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied From value must contain an ordered sequence of FOAF Agent containers, each with required foaf:mbox and optional foaf:name or other permitted FOAF properties. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8657,7 +8622,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_INREPLYTO_XMP": {
-    "rule_number": 189,
+    "rule_number": 188,
     "spec_section": "EA-PDF 9.8.3 Table 18, printed p88",
     "spec_excerpt": "A supplied In-Reply-To must be an unordered rdf:Bag of normal free-text identifiers under the recorded local interpretation; Seq/Alt, scalar or URI members do not satisfy it. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8698,7 +8663,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MAIL_GUID_XMP": {
-    "rule_number": 190,
+    "rule_number": 189,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "Each represented email requires Mail_GUID as a normal non-URI XMP simple string. No canonical UUID lexical form is required. Preserve exact Unicode text without trimming, case-folding or normalization. This check establishes presence and representation; uniqueness is checked separately.",
     "requirements_review": {
@@ -8733,7 +8698,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MAIL_GUID_UNIQUE": {
-    "rule_number": 191,
+    "rule_number": 190,
     "spec_section": "EA-PDF 9.8.3 Table 18, printed p87; XMP GUID definition",
     "spec_excerpt": "Mail_GUID must identify one email uniquely among the represented email records. Compare exact decoded Unicode strings without trimming, case-folding or normalization. Supplied-value presence and type are checked separately; an unreadable identity inventory cannot prove uniqueness.",
     "requirements_review": {
@@ -8768,7 +8733,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_ID_XMP": {
-    "rule_number": 192,
+    "rule_number": 191,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied messageid must be a normal XMP free-text string; it is an identifier, not a FOAF mailbox. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8809,7 +8774,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_ATTACHMENT_COUNT_XMP": {
-    "rule_number": 193,
+    "rule_number": 192,
     "spec_section": "EA-PDF 9.8.3 Table 18, printed p88",
     "spec_excerpt": "A supplied NumberAttachments must be a normal nonnegative XMP integer. Independently owned attachment metadata requires its presence and a positive value, while establishing only a positive lower bound rather than the original total. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8850,7 +8815,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_RAW_BCC_XMP": {
-    "rule_number": 194,
+    "rule_number": 193,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Raw-Bcc value must be a normal XMP free-text string rather than an RDF URI, array or structure. Empty text is permitted. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8891,7 +8856,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_RAW_CC_XMP": {
-    "rule_number": 195,
+    "rule_number": 194,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Raw-Cc value must be a normal XMP free-text string rather than an RDF URI, array or structure. Empty text is permitted. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8932,7 +8897,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_RAW_FROM_XMP": {
-    "rule_number": 196,
+    "rule_number": 195,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Raw-From value must be a normal XMP free-text string rather than an RDF URI, array or structure. Empty text is permitted. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -8973,7 +8938,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_RAW_SENT_REQUIRED_IF_INVALID": {
-    "rule_number": 197,
+    "rule_number": 196,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "When s si m mi; conditional; nonempty source-field inclusion is a distinct source-dependent check: Raw-Sent: required if original date cannot be represented as valid XMP dateTime; otherwise SHOULD NOT be present; free text reflecting source date. Supplied free text must be a normal simple string, not an RDF URI or container, independently of source availability. Empty strings remain permitted by this type; conditional presence and original-source fidelity remain separate.",
     "requirements_review": {
@@ -9008,7 +8973,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_RAW_SENT_OMIT_IF_VALID": {
-    "rule_number": 198,
+    "rule_number": 197,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "When s si m mi; conditional; nonempty source-field inclusion is a distinct source-dependent check: Raw-Sent: required if original date cannot be represented as valid XMP dateTime; otherwise SHOULD NOT be present; free text reflecting source date.",
     "requirements_review": {
@@ -9043,7 +9008,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_RAW_TO_XMP": {
-    "rule_number": 199,
+    "rule_number": 198,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Raw-To value must be a normal XMP free-text string rather than an RDF URI, array or structure. Empty text is permitted. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9084,7 +9049,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_SENT_XMP": {
-    "rule_number": 200,
+    "rule_number": 199,
     "spec_section": "EA-PDF 9.8.3 Table 18, printed p87",
     "spec_excerpt": "For each email in s/si/m/mi, Sent is required and has xsd:dateTime type. The creator may normalize an erroneous source date; mandatory internal presence does not depend on source availability.",
     "requirements_review": {
@@ -9119,7 +9084,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_SENT_FORMAT": {
-    "rule_number": 201,
+    "rule_number": 200,
     "spec_section": "EA-PDF 9.8.3 Table 18, printed p87",
     "spec_excerpt": "Sent is required for each applicable email and must be a valid xsd:dateTime; it is not an optional field. Sent is a normal simple value rather than an RDF URI/container. Use the XML Schema 1.0 dateTime lexical/value rules: timezone is optional, legal end-of-day and extended/negative years are permitted, and Python datetime limits are not schema limits. Instant comparison is separate from lexical validity.",
     "requirements_review": {
@@ -9154,7 +9119,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_SIZE_XMP": {
-    "rule_number": 202,
+    "rule_number": 201,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied email SizeInBytes must be a normal nonnegative XMP integer; omission remains permitted by Table 18. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9195,7 +9160,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_SUBJECT_XMP": {
-    "rule_number": 203,
+    "rule_number": 202,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied Subject must be a normal XMP free-text string; URI, array and structure values do not satisfy this representation. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9236,7 +9201,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_TO_XMP": {
-    "rule_number": 204,
+    "rule_number": 203,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied To value must be an ordered sequence of FOAF Agent containers. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9277,7 +9242,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_TO_FOAF": {
-    "rule_number": 205,
+    "rule_number": 204,
     "spec_section": "EA-PDF 1.0 section 9.8.3 Table 18 printed p86,87,88",
     "spec_excerpt": "A supplied To value must contain an ordered sequence of FOAF Agent containers, each with required foaf:mbox and optional foaf:name or other permitted FOAF properties. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9318,7 +9283,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_INVENTORY_RECOMMENDED": {
-    "rule_number": 206,
+    "rule_number": 205,
     "spec_section": "EA-PDF 1.0 section 9.8.4 printed p89",
     "spec_excerpt": "Document-level attachment metadata should describe all original email attachments, including those removed for policy reasons. Complete original inventory is a source-dependent recommendation, not a mandatory PDF-only requirement. Mandatory attachment-container structure is separate.",
     "requirements_review": {
@@ -9359,7 +9324,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_CONTAINER": {
-    "rule_number": 207,
+    "rule_number": 206,
     "spec_section": "EA-PDF 1.0 section 9.8.4 printed p89",
     "spec_excerpt": "Document-level XMP must include pdfmailmeta:attachments as an unordered set of zero or more Table 19 attachment descriptions. Recording the complete original attachment inventory is a separate recommendation; this rule checks the container/schema.",
     "requirements_review": {
@@ -9400,7 +9365,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_CHECKSUM_FORM": {
-    "rule_number": 208,
+    "rule_number": 207,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p89,90",
     "spec_excerpt": "Table 19 CheckSum is optional. When present it must be a normal string of exactly 32 ASCII hexadecimal characters (either case). Empty, URI, array or malformed values fail; the property remains optional when absent.",
     "requirements_review": {
@@ -9435,7 +9400,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_CHECKSUM_MATCH": {
-    "rule_number": 209,
+    "rule_number": 208,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p90",
     "spec_excerpt": "A supplied attachment XMP CheckSum must equal the MD5 digest of its independently associated native bytes stored in the EA-PDF. Checksum presence remains optional. Representation and PDF Params binary encoding are separate; ambiguous byte association remains unavailable.",
     "requirements_review": {
@@ -9476,7 +9441,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_CONTENTTYPE": {
-    "rule_number": 210,
+    "rule_number": 209,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p89,90",
     "spec_excerpt": "Each attachment description must supply canonical Content-Type as normal XMP free text; ContentType or Format aliases cannot supply it. Malformed media-type text is permitted. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9517,7 +9482,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_CONTENTTYPE_MATCH": {
-    "rule_number": 211,
+    "rule_number": 210,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p90",
     "spec_excerpt": "Attachment XMP Content-Type must faithfully preserve the original attachment media-type field, including parameters and potential original errors. Known absence of an original MSG media declaration is N/A. Malformed original text is not rejected merely for lacking MIME syntax. Reconstructed PDF/XMP agreement is checked by EMBEDDED_MEDIA_TYPE_MATCH_XMP.",
     "requirements_review": {
@@ -9558,7 +9523,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_FILENAME": {
-    "rule_number": 212,
+    "rule_number": 211,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p89,90",
     "spec_excerpt": "Each attachment description must supply Filename as a nonempty normal XMP text string; RDF URI or array values cannot supply it. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9599,7 +9564,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_FILENAME_MATCH_SOURCE": {
-    "rule_number": 213,
+    "rule_number": 212,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p89",
     "spec_excerpt": "Attachment XMP Filename must preserve the exact original case-sensitive filename when supplied; otherwise a suitable generated filename is permitted. The embedded PDF filename may differ. Internal text presence/type remain separate; filename cleanup does not independently prove source association.",
     "requirements_review": {
@@ -9640,7 +9605,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_MAIL_GUID_IF_NO_MESSAGE_ID": {
-    "rule_number": 214,
+    "rule_number": 213,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p89,90",
     "spec_excerpt": "Attachment Mail_GUID is normal text identifying the containing email and is required when Message-ID is absent. A supplied GUID must match an email GUID in document XMP; an incomplete email GUID inventory leaves correspondence unavailable.",
     "requirements_review": {
@@ -9675,7 +9640,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_MESSAGE_ID_MATCH": {
-    "rule_number": 215,
+    "rule_number": 214,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p89",
     "spec_excerpt": "A supplied attachment Message-ID must identify its containing original email. Preserve identifier case and punctuation. Ambiguous Message-ID-only owners remain unavailable; GUID presence and correspondence have their existing rule.",
     "requirements_review": {
@@ -9716,7 +9681,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_SIZE_MATCH": {
-    "rule_number": 216,
+    "rule_number": 215,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p89",
     "spec_excerpt": "Attachment XMP SizeInBytes must equal the decoded byte length of its independently associated native payload stored in the EA-PDF. Permitted zero-byte placeholders remain valid. Presence and integer representation are separate rules; ambiguous payload association leaves this comparison unavailable.",
     "requirements_review": {
@@ -9757,7 +9722,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_SIZE_PRESENT": {
-    "rule_number": 217,
+    "rule_number": 216,
     "spec_section": "EA-PDF 1.0 section 9.8.4 Table 19 printed p89,90",
     "spec_excerpt": "Each attachment description must supply the canonical SizeInBytes property. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9798,7 +9763,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ATTACHMENT_XMP_SIZE_TYPE": {
-    "rule_number": 218,
+    "rule_number": 217,
     "spec_section": "EA-PDF 9.8.4 Table 19, printed p89",
     "spec_excerpt": "Each supplied attachment SizeInBytes must be a normal nonnegative XMP integer; zero-byte placeholders are permitted. Conditional original-field inclusion and source-value fidelity are separate rules; this check does not claim an original-source comparison.",
     "requirements_review": {
@@ -9839,7 +9804,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "FONTS_NONE": {
-    "rule_number": 219,
+    "rule_number": 218,
     "spec_section": "Operational font-discovery diagnostic; applicable PDF/A font clauses",
     "spec_excerpt": "No fonts discovered is an observation, not an EA-PDF requirement that every PDF contain fonts. Actual text/font use and the applicable PDF/A font rules determine conformance.",
     "requirements_review": {
@@ -9874,7 +9839,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "XMP_KEYWORDS_UNCHECKED": {
-    "rule_number": 220,
+    "rule_number": 219,
     "spec_section": "EA-PDF 1.0 section 9.1 printed p62",
     "spec_excerpt": "For all profiles: XMP pdf:Keywords includes EA-PDF.",
     "requirements_review": {
@@ -9909,7 +9874,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "STRUCTTREE_PRESENT": {
-    "rule_number": 221,
+    "rule_number": 220,
     "spec_section": "EA-PDF 1.0 section 9.7 printed p74",
     "spec_excerpt": "For all profiles: Logical structure and the custom EA-PDF tag set are optional; absence alone is not an EA-PDF failure.",
     "requirements_review": {
@@ -9944,7 +9909,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "PDFA_XMP_UNCHECKED": {
-    "rule_number": 222,
+    "rule_number": 221,
     "spec_section": "Application validation-result policy; no added EA-PDF document requirement",
     "spec_excerpt": "When relevant underlying feature or diagnostic condition: Missing or unreadable XMP prevents identification/asset checks; report dependency failure without calling it a legitimate N/A.",
     "requirements_review": {
@@ -9979,7 +9944,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "EAPDF_XMP_UNCHECKED": {
-    "rule_number": 223,
+    "rule_number": 222,
     "spec_section": "Application validation-result policy; no added EA-PDF document requirement",
     "spec_excerpt": "When relevant underlying feature or diagnostic condition: Missing or unreadable XMP prevents identification/asset checks; report dependency failure without calling it a legitimate N/A.",
     "requirements_review": {
@@ -10014,7 +9979,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "SOURCE_MIME_NONE": {
-    "rule_number": 224,
+    "rule_number": 223,
     "spec_section": "Application validation-result policy; no added EA-PDF document requirement",
     "spec_excerpt": "When relevant underlying feature or diagnostic condition: Missing source MIME evidence is a diagnostic dependency of the actual embedded Subtype and asset ContentType requirements, not an independent new source format rule.",
     "requirements_review": {
@@ -10049,7 +10014,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "ASSET_XMP_SKIPPED": {
-    "rule_number": 225,
+    "rule_number": 224,
     "spec_section": "Application validation-result policy; no added EA-PDF document requirement",
     "spec_excerpt": "When relevant underlying feature or diagnostic condition: Missing or unreadable XMP prevents identification/asset checks; report dependency failure without calling it a legitimate N/A.",
     "requirements_review": {
@@ -10084,7 +10049,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "MESSAGE_METADATA_SKIPPED": {
-    "rule_number": 226,
+    "rule_number": 225,
     "spec_section": "Application validation-result policy; no added EA-PDF document requirement",
     "spec_excerpt": "When relevant underlying feature or diagnostic condition: Unavailable source evidence prevents source comparisons, but does not waive mandatory PDF/XMP-internal checks.",
     "requirements_review": {
@@ -10119,7 +10084,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "OPEN": {
-    "rule_number": 227,
+    "rule_number": 226,
     "spec_section": "Application validation-result policy; no added EA-PDF document requirement",
     "spec_excerpt": "When relevant underlying feature or diagnostic condition: File readability is a validation prerequisite rather than an additional EA-PDF file-format clause.",
     "requirements_review": {
@@ -10154,7 +10119,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "PROFILE_RULES_SKIPPED": {
-    "rule_number": 228,
+    "rule_number": 227,
     "spec_section": "Application validation-result policy; no added EA-PDF document requirement",
     "spec_excerpt": "When relevant underlying feature or diagnostic condition: Profile-specific checks require an interpretable conformance declaration; unavailable profile prevents a complete result.",
     "requirements_review": {
@@ -10189,7 +10154,7 @@
     "spec_excerpt_kind": "Reviewed paraphrase, not a verbatim specification quotation"
   },
   "VALIDATION_INCOMPLETE": {
-    "rule_number": 229,
+    "rule_number": 228,
     "spec_section": "Application validation-result policy; no added EA-PDF document requirement",
     "spec_excerpt": "When relevant underlying feature or diagnostic condition: An unevaluated applicable check cannot establish conformance; this is validation result policy, not a new document field.",
     "requirements_review": {

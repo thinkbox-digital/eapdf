@@ -7,7 +7,7 @@ export class VirtualList<T> {
   private bottom=document.createElement('li');
   private frame=0;
   private listening=()=>{if(!this.frame)this.frame=requestAnimationFrame(()=>{this.frame=0;this.follow();});};
-  constructor(private list:HTMLElement,private panel:HTMLElement,private values:readonly T[],private create:(value:T,index:number)=>HTMLElement,estimate:number){
+  constructor(private list:HTMLElement,private panel:HTMLElement,private values:readonly T[],private create:(value:T,index:number)=>HTMLElement,private readonly estimate:number){
     this.heights=new RowHeights(values.length,estimate);
     for(const spacer of [this.top,this.bottom]){spacer.style.margin='0';spacer.style.padding='0';spacer.setAttribute('aria-hidden','true');}
     panel.addEventListener('scroll',this.listening,{passive:true});this.mount(0);
@@ -19,9 +19,9 @@ export class VirtualList<T> {
     while(low<high){const mid=(low+high)>>>1;if(this.offset(mid+1)<=position)low=mid+1;else high=mid;}
     this.mount(low);
   }
-  private mount(index:number):void{
+  private mount(index:number,force=false):void{
     const first=Math.max(0,index-24),last=Math.min(this.values.length,index+48);
-    if(this.rows.has(first)&&this.rows.has(last-1)&&this.rows.size===last-first)return;
+    if(!force&&this.rows.has(first)&&this.rows.has(last-1)&&this.rows.size===last-first)return;
     const next=new Map<number,HTMLElement>();
     for(let i=first;i<last;i++){
       let row=this.rows.get(i);if(!row){row=this.create(this.values[i]!,i);row.style.marginTop='0';row.style.marginBottom='3px';row.setAttribute('aria-posinset',String(i+1));row.setAttribute('aria-setsize',String(this.values.length));}
@@ -37,6 +37,23 @@ export class VirtualList<T> {
     for(const [i,row] of next){const h=row.getBoundingClientRect().height;if(h>0)this.heights.set(i,h+3);}
     this.top.style.height=`${this.offset(first)}px`;this.bottom.style.height=`${this.offset(this.values.length)-this.offset(last)}px`;
     if(anchor&&before!==undefined)this.panel.scrollTop+=anchor.getBoundingClientRect().top-before;
+  }
+  reorder(values:readonly T[],indexOf:(value:T)=>number):void{
+    const focused=document.activeElement,panelTop=this.panel.getBoundingClientRect().top;
+    const mounted=[...this.rows];
+    const anchor=mounted.find(([,row])=>row.contains(focused)) ??
+      mounted.find(([,row])=>row.getBoundingClientRect().bottom>panelTop) ?? mounted[0];
+    const anchorTop=anchor?.[1].getBoundingClientRect().top;
+    const index=anchor?indexOf(this.values[anchor[0]]!):0;
+    this.rows=new Map(mounted.map(([previous,row])=>{
+      const next=indexOf(this.values[previous]!);
+      row.setAttribute('aria-posinset',String(next+1));
+      return [next,row];
+    }));
+    this.values=values;
+    this.heights=new RowHeights(values.length,this.estimate);
+    this.mount(index,true);
+    if(anchorTop!==undefined&&anchor?.[1].isConnected)this.panel.scrollTop+=anchor[1].getBoundingClientRect().top-anchorTop;
   }
   rowAt(index:number):HTMLElement|undefined{if(index<0||index>=this.values.length)return;this.mount(index);return this.rows.get(index);}
   invalidateRow(index:number,row:HTMLElement):void{const previous=this.rows.get(index);if(previous){previous.replaceWith(row);this.rows.set(index,row);}}

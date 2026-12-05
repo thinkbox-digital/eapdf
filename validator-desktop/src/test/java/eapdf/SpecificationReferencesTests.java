@@ -58,13 +58,14 @@ class SpecificationReferencesTests {
   @Test void everyReviewedRuleHasAReferenceWithoutInventingPagesForPolicy() throws Exception {
     try (var stream = getClass().getResourceAsStream("/validator/validator_rule_text.json")) {
       var rules = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-      assertEquals(229, rules.size());
+      assertEquals(228, rules.size());
       for (String code : rules.keySet()) assertFalse(SpecificationReferences.text(code).startsWith("No reviewed"), code);
     }
     String open = SpecificationReferences.text("OPEN");
     assertTrue(open.contains("no direct specification section or page"));
     assertFalse(open.contains("── Printed page"));
     assertTrue(SpecificationReferences.text("PDFA_FIRST_PASS").contains("PDF/A-3a"));
+    assertTrue(SpecificationReferences.text("XMP_CREATEDATE_SEMANTICS").startsWith("No reviewed"));
     assertTrue(SpecificationReferences.text("UNKNOWN").startsWith("No reviewed"));
   }
 }

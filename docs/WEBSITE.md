@@ -13,9 +13,11 @@ Releases and Packages. Pages serves documentation only, not an email-processing 
   docs/ARCHITECTURE.md for architectural decisions. docs/README.md maps ownership.
 - Edit the original Markdown files for reference and developer guides.
   `SOURCES` in `scripts/build_documentation.py` is the explicit publication list.
-- Edit the root `README.md` for the website homepage. The build serves the linked
-  manuals, project screenshots, architecture diagram, featured archive and examples ZIP on Pages.
-- Edit `docs/site/` for downloads, privacy and the stylesheet.
+- Edit `docs/site/index.md` for the website homepage and quick start. The build
+  serves the linked manuals, project screenshots, architecture diagram, featured
+  archive and examples ZIP on Pages.
+- Edit `docs/site/` for downloads, privacy and the stylesheet. The repository
+  landing page uses the root `README.md`.
 - Edit `mkdocs.yml` for navigation and theme settings. Change
   `--eapdf-content-width` in `docs/site/stylesheets/extra.css` to adjust width.
 
