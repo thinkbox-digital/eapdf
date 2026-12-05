@@ -231,13 +231,13 @@ public class EmailToPDFA {
     }
     Path debugBase = Paths.get(debugDir, "archive_1" + archiveProfile);
     if (debug) Files.createDirectories(debugBase);
+    var skipped = PdfConversionFindings.skippedInputs();
     if ("c".equals(archiveProfile) || "ci".equals(archiveProfile)) {
-      PdfMailWriter.writeEaPdfCollection(out, all, fontPath, iccPath, debug, debugBase, archiveProfile);
+      PdfMailWriter.writeEaPdfCollection(out, all, fontPath, iccPath, debug, debugBase, archiveProfile, skipped);
     } else {
-      PdfMailWriter.writeEaPdfArchive(out, all, fontPath, iccPath, debug, debugBase, archiveProfile);
+      PdfMailWriter.writeEaPdfArchive(out, all, fontPath, iccPath, debug, debugBase, archiveProfile, skipped);
     }
     System.out.println("wrote archive: " + out);
-    var skipped = PdfConversionFindings.skippedInputs();
     for (String input : inputs) if (!skipped.containsKey(input)) Common.inputState(input, "completed");
   }
 

@@ -578,6 +578,11 @@ private static void consumeArchivePart(RenderedPartConsumer consumer, RenderedMe
 }
 
 static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile) throws Exception {
+  writeEaPdfArchive(out, records, fontPath, iccPath, debug, debugDir, archiveProfile, Map.of());
+}
+
+static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPath, String iccPath,
+    boolean debug, Path debugDir, String archiveProfile, Map<String, String> skippedInputs) throws Exception {
   PerFileLog.capture(out, () -> {
   if (records == null || records.size() < 2) throw Common.fail("PDF/mail-1m and PDF/mail-1mi require at least two emails; use a single-message profile for one email.");
   ProcessingLimits.checkCount(records.size());
@@ -593,7 +598,7 @@ static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPa
   ConversionProgress.stage("preparing_archive");
   List<PdfConversionFindings.Finding> publishedFindings = new ArrayList<>();
   Common.writeOuterPdfAtomically(out, temporary -> saveArchiveDocument(
-      temporary, out, records, fontPath, iccPath, debug, debugDir, archiveProfile, publishedFindings), expected);
+      temporary, out, records, fontPath, iccPath, debug, debugDir, archiveProfile, skippedInputs, publishedFindings), expected);
   for (EmailRecord record : records) Common.recordWarnings(record);
   PdfConversionFindings.reportPublished(out, records.size(), publishedFindings);
   });
@@ -602,7 +607,7 @@ static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPa
 
 private static void saveArchiveDocument(Path temporary, Path out, List<EmailRecord> records,
     String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile,
-    List<PdfConversionFindings.Finding> publishedFindings) throws Exception {
+    Map<String, String> skippedInputs, List<PdfConversionFindings.Finding> publishedFindings) throws Exception {
   List<MessageSegment> segments = new ArrayList<>();
   try (PDDocument archive = new PDDocument(CompactStreamCache::new)) {
     try {
@@ -623,7 +628,7 @@ private static void saveArchiveDocument(Path temporary, Path out, List<EmailReco
       ConversionProgress.stage("assembling");
       Map<String, Integer> messagePages = new HashMap<>();
       for (MessageSegment segment : segments) messagePages.put(segment.record.mailGuid, segment.startPage);
-      var findings = PdfConversionFindings.collect(records, messagePages, true);
+      var findings = PdfConversionFindings.collect(records, messagePages, skippedInputs);
       ArchiveFindingsCover cover = findings.isEmpty() ? new ArchiveFindingsCover(0, null)
           : prependArchiveFindings(archive, records, findings, messagePages, archiveProfile, fontPath, debug);
       int frontPages = cover.pages();
@@ -633,7 +638,7 @@ private static void saveArchiveDocument(Path temporary, Path out, List<EmailReco
           segment.endPage += frontPages;
           messagePages.put(segment.record.mailGuid, segment.startPage);
         }
-        findings = PdfConversionFindings.collect(records, messagePages, true);
+        findings = PdfConversionFindings.collect(records, messagePages, skippedInputs);
       }
       setDocumentInfo(archive, records.get(0));
       configureArchiveCatalog(archive, archiveProfile);
@@ -726,6 +731,11 @@ private static AppendedPages appendClonedPagesWithLast(PDDocument target, PDDocu
 }
 
 static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir, String collectionProfile) throws Exception {
+  writeEaPdfCollection(out, records, fontPath, iccPath, debug, debugDir, collectionProfile, Map.of());
+}
+
+static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fontPath, String iccPath,
+    boolean debug, Path debugDir, String collectionProfile, Map<String, String> skippedInputs) throws Exception {
   PerFileLog.capture(out, () -> {
   try (PayloadStore memberStore = new PayloadStore()) {
   if (records == null || records.isEmpty()) throw new IllegalArgumentException("records must not be empty");
@@ -738,7 +748,7 @@ static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fon
   List<CollectionMember> members = PdfCollectionSupport.buildFolderCollectionMembers(sections, folders, fontPath, iccPath, debug, debugDir, collectionProfile, memberStore, archiveRenderWorkers(records));
   ConversionProgress.stage("assembling");
   if (members.isEmpty()) throw new IllegalArgumentException("collection requires at least one embedded EA-PDF member");
-  var findings = PdfConversionFindings.collect(records, Map.of(), true);
+  var findings = PdfConversionFindings.collect(records, Map.of(), skippedInputs);
   try (PayloadStore cover = new PayloadStore(); PDDocument archive = PdfCollectionSupport.buildCollectionStartPage(records,
       collectionProfile, fontPath, debug, cover.createPdf(), findings)) {
     archive.setVersion(2.0f);
@@ -1126,7 +1136,7 @@ static void setPdfA3Metadata(PDDocument doc, String iccPath, EmailRecord r, Stri
 
 
 static void setPdfA3Metadata(PDDocument doc, String iccPath, List<EmailRecord> records, String archiveProfile) throws Exception {
-  setPdfA3Metadata(doc, iccPath, records, archiveProfile, PdfConversionFindings.collect(records, Map.of(), true));
+  setPdfA3Metadata(doc, iccPath, records, archiveProfile, PdfConversionFindings.collect(records, Map.of()));
 }
 
 static void setPdfA3Metadata(PDDocument doc, String iccPath, List<EmailRecord> records, String archiveProfile,

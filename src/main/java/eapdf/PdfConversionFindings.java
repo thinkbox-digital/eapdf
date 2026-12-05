@@ -66,14 +66,18 @@ final class PdfConversionFindings {
     return findings;
   }
 
-  static List<Finding> collect(List<EmailRecord> records, Map<String, Integer> pages, boolean archive) {
+  static List<Finding> collect(List<EmailRecord> records, Map<String, Integer> pages) {
+    return collect(records, pages, Map.of());
+  }
+
+  static List<Finding> collect(List<EmailRecord> records, Map<String, Integer> pages, Map<String, String> skippedInputs) {
     List<Finding> findings = new ArrayList<>();
-    if (archive) for (var skipped : skippedInputs().entrySet()) {
+    for (var skipped : skippedInputs.entrySet()) {
       String basename = java.nio.file.Path.of(skipped.getKey()).getFileName().toString();
       findings.add(new Finding("INPUT_SKIPPED", "", clean(basename), skipped.getValue(),
           "The input produced no messages in this archive.", "Review the source and convert it separately if needed.", 1));
     }
-    for (EmailRecord record : records) findings.addAll(message(record, pages.getOrDefault(record.mailGuid, archive ? 0 : 1)));
+    for (EmailRecord record : records) findings.addAll(message(record, pages.getOrDefault(record.mailGuid, 0)));
     return findings;
   }
 

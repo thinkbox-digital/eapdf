@@ -44,7 +44,7 @@ final class PdfMetadataWriter {
         PdfConversionFindings.message(record, 1));
   }
   String buildXmpMetadata(List<EmailRecord> records, String profile) throws Exception {
-    return buildXmpMetadata(records, profile, PdfConversionFindings.collect(records, java.util.Map.of(), true));
+    return buildXmpMetadata(records, profile, PdfConversionFindings.collect(records, java.util.Map.of()));
   }
 
   String buildXmpMetadata(List<EmailRecord> records, String profile,

@@ -56,7 +56,7 @@ final class PdfCollectionSupport {
   static PDDocument buildCollectionStartPage(List<EmailRecord> records, String profile,
       String fontPath, boolean debug, Path rendered) throws Exception {
     return buildCollectionStartPage(records, profile, fontPath, debug, rendered,
-        PdfConversionFindings.collect(records, Map.of(), true));
+        PdfConversionFindings.collect(records, Map.of()));
   }
 
   static PDDocument buildCollectionStartPage(List<EmailRecord> records, String profile,
@@ -493,7 +493,7 @@ final class PdfCollectionSupport {
       addCollectionLogicalStructure(doc);
       var bindings = embedCollectionFiles(doc, records, members, debug, false);
       Map<String, String> childKeys = bindings.keysByMessage();
-      var findings = PdfConversionFindings.collect(records, Map.of(), true).stream()
+      var findings = PdfConversionFindings.collect(records, Map.of()).stream()
           .map(finding -> finding.atCollectionKey(childKeys)).toList();
       PdfMailWriter.setPdfA3Metadata(doc, iccPath, records, collectionProfile, findings);
       bindings.embedIndex(doc, members);
