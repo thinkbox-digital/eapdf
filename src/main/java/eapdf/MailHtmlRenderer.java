@@ -27,9 +27,9 @@ final class MailHtmlRenderer {
        border-left: 3px solid #99491d;
        color: #522a15;
        font-size: 10pt;
-       line-height: 1.4;
-       margin: 0 0 12px;
-       padding: 8px 12px;
+       line-height: 1.35;
+       margin: 0 0 10px;
+       padding: 6px 12px;
      }
      .validation-warning {
        background-color: #fff5ce;

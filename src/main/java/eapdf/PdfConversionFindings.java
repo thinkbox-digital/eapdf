@@ -201,14 +201,11 @@ final class PdfConversionFindings {
     if (plainTextFallback) {
       html.append("<div class='finding'>The HTML body could not be rendered. Images, formatting, and links may be missing.</div>");
     }
-    html.append("<p>").append(sourceAvailability(record)).append("</p>")
-        .append("<p>Open Conversion Findings in the EA-PDF Viewer for technical details.</p></div>");
-    return html.toString();
-  }
-
-  static String sourceAvailability(EmailRecord record) {
-    return record.embedSourceMessage ? "See the embedded source message for the available original content."
+    String sourceNotice = record.embedSourceMessage ? "See the embedded source for original content."
         : "This isolated copy omits the source message and native attachment contents.";
+    html.append("<p>").append(sourceNotice)
+        .append(" Open Conversion Findings for technical details.</p></div>");
+    return html.toString();
   }
 
   static String archiveSummary(List<EmailRecord> records, List<Finding> findings,
