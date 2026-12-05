@@ -287,7 +287,7 @@ class CreatorAccuracyTests {
         Assertions.assertTrue(text.contains("WARNING — Validation requires review"), text);
         Assertions.assertTrue(text.contains("Review <initial> and final reports."));
         Assertions.assertTrue(text.contains("Original body"));
-        Assertions.assertFalse(text.contains("INCOMPLETE SOURCE"));
+        Assertions.assertFalse(text.contains("Conversion notice"));
         Assertions.assertFalse(TestSupport.metadataXml(document).contains("<conversion:status>INCOMPLETE</conversion:status>"));
       }
       Assertions.assertTrue(record.sourceProblems.isEmpty());
@@ -326,7 +326,7 @@ class CreatorAccuracyTests {
         }
         Assertions.assertTrue(embeddedBold, "The warning page must use real embedded bold text");
         String text = new PDFTextStripper().getText(document);
-        Assertions.assertTrue(text.contains("INCOMPLETE SOURCE"));
+        Assertions.assertTrue(text.contains("Conversion notice"));
         Assertions.assertTrue(text.contains("Original body"));
         String xml = TestSupport.metadataXml(document);
         Assertions.assertFalse(xml.contains("<pdfmailmeta:Sent>"));
@@ -349,8 +349,10 @@ class CreatorAccuracyTests {
     var record = EmlReader.readRfc822Bytes(original, "control.eml", "control.eml", "", List.of(), false);
     try (PDDocument document = Loader.loadPDF(create(record, "s"))) {
       String text = new PDFTextStripper().getText(document).replaceAll("\\s+", " ");
-      Assertions.assertTrue(text.contains("INCOMPLETE SOURCE"));
-      Assertions.assertTrue(text.contains("unsupported header characters"));
+      Assertions.assertTrue(text.contains("Conversion notice"));
+      Assertions.assertTrue(text.contains("Some characters were removed from the message headers."));
+      Assertions.assertFalse(text.contains("unsupported header characters"));
+      Assertions.assertTrue(TestSupport.metadataXml(document).contains("unsupported header characters"));
       Assertions.assertTrue(TestSupport.metadataXml(document).contains("<conversion:status>INCOMPLETE</conversion:status>"));
       boolean preserved = false;
       for (var spec : document.getDocumentCatalog().getNames().getEmbeddedFiles().getNames().values()) {
@@ -379,7 +381,7 @@ class CreatorAccuracyTests {
       try (PDDocument document = Loader.loadPDF(output.toFile())) {
         String xml = TestSupport.metadataXml(document);
         Assertions.assertTrue(xml.contains("<conversion:status>INCOMPLETE</conversion:status>"));
-        Assertions.assertTrue(new PDFTextStripper().getText(document).contains("INCOMPLETE"));
+        Assertions.assertTrue(new PDFTextStripper().getText(document).contains("Archive incomplete"));
         Assertions.assertTrue(xml.contains("<conversion:findings>"), "The PDF must carry a structured conversion finding");
         Assertions.assertTrue(xml.contains("SOURCE_INCOMPLETE"));
         if (profile.startsWith("m")) {

@@ -229,8 +229,8 @@ class RemainingWorkflowTests {
       Assertions.assertTrue(text.contains("Messages 2"), text);
       Assertions.assertTrue(text.contains("Folders 2"), text);
       Assertions.assertTrue(text.contains("Attachments 2"), text);
-      Assertions.assertTrue(text.contains("INCOMPLETE SOURCE"), text);
-      Assertions.assertTrue(text.contains("1 message(s) have source-data warnings"), text);
+      Assertions.assertTrue(text.contains("Archive incomplete"), text);
+      Assertions.assertTrue(text.contains("1 archived message has a conversion notice"), text);
       Assertions.assertFalse(text.contains(first.subject));
       Assertions.assertFalse(text.contains(second.subject));
       Assertions.assertEquals(1, document.getNumberOfPages());

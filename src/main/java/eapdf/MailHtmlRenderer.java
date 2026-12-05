@@ -90,6 +90,8 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
   d.outputSettings().charset(StandardCharsets.UTF_8);
   d.outputSettings().prettyPrint(false);
 
+  boolean messagePage = !Common.nz(r.headerTagMarker).isBlank();
+  String initialNotice = messagePage ? PdfConversionFindings.messageNotice(r) : "";
   for (Element e : d.select("img")) {
     if (!e.hasAttr("alt")) {
       e.attr("alt", pdfUaFeaturesEnabled() ? "Image from the original email" : "");
@@ -97,6 +99,8 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
     }
   }
 
+  String firstNotice = messagePage ? PdfConversionFindings.messageNotice(r) : "";
+  if (!firstNotice.equals(initialNotice)) replaceMessageNotice(d, firstNotice);
   String finalXhtml = d.outerHtml();
   if (debug) {
     Common.dbg(r, "final xhtml len=" + finalXhtml.length());
@@ -112,14 +116,14 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
   try {
     try {
       T rendered = renderer.render(finalXhtml, baseUri, fontPath);
-      if (r.remoteRenderAssetBlocked && !Common.nz(r.headerTagMarker).isBlank()
+      if (messagePage && r.remoteRenderAssetBlocked
           && !r.diagnosticCodes.containsValue(ConversionDiagnostic.Code.REMOTE_ASSET_BLOCKED)) {
         Common.warn(r, ConversionDiagnostic.Code.REMOTE_ASSET_BLOCKED,
             "External resources were blocked. Images or styling may be missing.");
-        // Replace the prior notice when an additional finding was detected during layout.
-        var prior = d.body().children().stream().filter(element -> element.hasAttr("data-eapdf-findings")).findFirst();
-        if (prior.isPresent()) prior.get().after(PdfConversionFindings.messageNotice(r)).remove();
-        else d.body().prepend(PdfConversionFindings.messageNotice(r));
+      }
+      String discoveredNotice = messagePage ? PdfConversionFindings.messageNotice(r) : "";
+      if (!discoveredNotice.equals(firstNotice)) {
+        replaceMessageNotice(d, discoveredNotice);
         RENDERED_IMAGES.set(new RenderedImages());
         rendered = renderer.render(d.outerHtml(), baseUri, fontPath);
       }
@@ -155,6 +159,12 @@ private <T> T renderWithFallback(String html, String baseUri, String fontPath, E
     if (previousRecord == null) ACTIVE_RENDER_RECORD.remove();
     else ACTIVE_RENDER_RECORD.set(previousRecord);
   }
+}
+
+private static void replaceMessageNotice(Document document, String notice) {
+  var prior = document.body().children().stream().filter(element -> element.hasAttr("data-eapdf-findings")).findFirst();
+  if (prior.isPresent()) prior.get().after(notice).remove();
+  else document.body().prepend(notice);
 }
 
 private static boolean allowsPlainTextFallback(Exception error) {
@@ -429,12 +439,6 @@ String buildRenderHtml(EmailRecord r, boolean debug, Path assetDir, String profi
     s.append("<div class='conversion-warning validation-warning'>")
         .append("<p class='warning-title'><strong>WARNING — Validation requires review</strong></p><p>")
         .append(Common.escapeHtml(EapdfConfig.get().validationWarning)).append("</p></div>");
-  }
-  if (!r.sourceProblems.isEmpty()) {
-    s.append("<div class='conversion-warning'>")
-        .append("<p class='warning-title'><strong>INCOMPLETE SOURCE — conversion warnings</strong></p><ul>");
-    for (String problem : r.sourceProblems) s.append("<li>").append(Common.escapeHtml(problem)).append("</li>");
-    s.append("</ul><p>").append(PdfConversionFindings.sourceAvailability(r)).append("</p></div>");
   }
   s.append(PdfConversionFindings.messageNotice(r));
 

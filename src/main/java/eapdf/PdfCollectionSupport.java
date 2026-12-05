@@ -93,12 +93,7 @@ final class PdfCollectionSupport {
           .append("<p class=\"warning-title\"><strong>WARNING — Validation requires review</strong></p><p>")
           .append(Common.escapeHtml(warning)).append("</p></div>");
     }
-    long incomplete = records.stream().filter(record -> !record.sourceProblems.isEmpty()).count();
-    if (incomplete > 0) html.append("<div class='conversion-warning'>")
-        .append("<p class='warning-title'><strong>INCOMPLETE SOURCE — conversion warnings</strong></p><p>")
-        .append(incomplete).append(" message(s) have source-data warnings. Review the warnings in the embedded messages.</p></div>");
-    if (findings.stream().anyMatch(finding -> !"SOURCE_INCOMPLETE".equals(finding.code())))
-      html.append(PdfConversionFindings.archiveSummary(records, findings, Map.of(), true));
+    html.append(PdfConversionFindings.archiveSummary(records, findings, Map.of(), true));
     html.append("</body></html>");
     return renderCollectionCover(html.toString(), fontPath, debug, rendered);
   }

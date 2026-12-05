@@ -175,12 +175,7 @@ public final class ViewerApplication extends Application {
     private final Map<MailNavigation.Message, TreeItem<NavigationRow>> messageRows = new HashMap<>();
     private final java.util.Set<Integer> expandedCollectionFolders = new java.util.HashSet<>();
     private VBox leftPanel;
-    private final Button conversionButton = button("Conversion history", "Show conversion findings", this::showConversionFindings);
-    private final Label conversionStatus = styled(new Label(), "sidebar-subtitle");
-    private final ListView<ConversionHistory.Finding> conversionFindings = styled(new ListView<>(), "sidebar-list");
-    private VBox filePane;
-    private VBox conversionPane;
-    private boolean showingConversion;
+    private final Button conversionButton = button("Conversion Findings", "Show conversion findings", this::showConversionFindings);
     private VBox rightPanel;
     private VBox welcome;
     private HBox paneRestorers;
@@ -509,24 +504,8 @@ public final class ViewerApplication extends Application {
             }
         });
         VBox.setVgrow(files, Priority.ALWAYS);
-        filePane = new VBox(10, sidebarHeader(filesTitle, fileCount, "›", "Hide files pane", this::toggleFiles),
-                fileScope, files);
-        Label conversionTitle = styled(new Label("Conversion findings"), "sidebar-title");
-        conversionStatus.setWrapText(true);
-        conversionFindings.setPlaceholder(new Label("No findings to show."));
-        conversionFindings.setCellFactory(list -> new ListCell<>() {
-            @Override protected void updateItem(ConversionHistory.Finding finding, boolean empty) {
-                super.updateItem(finding, empty);
-                setText(null);
-                setGraphic(empty || finding == null ? null : conversionRow(finding));
-            }
-        });
-        VBox.setVgrow(conversionFindings, Priority.ALWAYS);
-        conversionPane = new VBox(10, sidebarHeader(conversionTitle, new Label(), "›", "Hide findings pane", this::toggleFiles),
-                conversionStatus, conversionFindings, button("Show files", "Return to the files pane", this::showFilePane));
-        VBox.setVgrow(filePane, Priority.ALWAYS);
-        VBox.setVgrow(conversionPane, Priority.ALWAYS);
-        rightPanel = styled(new VBox(filePane), "viewer-sidebar", "viewer-right");
+        rightPanel = styled(new VBox(10, sidebarHeader(filesTitle, fileCount, "›", "Hide files pane", this::toggleFiles),
+                fileScope, files), "viewer-sidebar", "viewer-right");
         workspace.setSkin(new SplitPaneSkin(workspace) {
             private double previousWidth;
 
@@ -1103,62 +1082,99 @@ public final class ViewerApplication extends Application {
 
     private void updateConversionHistory(ViewerSession session) {
         var history = session == null ? ConversionHistory.UNAVAILABLE : session.mail.conversionHistory();
-        conversionStatus.setText(history.description());
-        conversionFindings.getItems().setAll(history.findings());
-        conversionButton.setText(history.findings().isEmpty() ? "Conversion history"
-                : "Conversion findings (" + history.findings().size() + ")");
+        conversionButton.setText(history.findings().isEmpty() ? "Conversion Findings"
+                : "Conversion Findings (" + history.findings().size() + ")");
         conversionButton.getStyleClass().remove("conversion-findings-button");
         if (!history.findings().isEmpty()) conversionButton.getStyleClass().add("conversion-findings-button");
-        if (session == null) showingConversion = false;
-        rightPanel.getChildren().setAll(showingConversion ? conversionPane : filePane);
     }
 
     private void showConversionFindings() {
         if (current == null || busy) return;
-        saveDividers();
-        showingConversion = true;
-        rightPanel.getChildren().setAll(conversionPane);
-        if ("Portfolio".equals(navigationMode.getValue())) navigationMode.set("Messages");
-        updatePanels();
+        var session = current;
+        var history = session.mail.conversionHistory();
+        int documentPages = session.pdf.document().getNumberOfPages();
+        var rows = new ListView<ConversionHistory.Finding>();
+        rows.getItems().setAll(history.findings());
+        rows.setPlaceholder(new Label("No findings to show."));
+        rows.setCellFactory(list -> new ListCell<>() {
+            @Override protected void updateItem(ConversionHistory.Finding finding, boolean empty) {
+                super.updateItem(finding, empty);
+                setText(null);
+                setGraphic(empty || finding == null ? null : conversionRow(session, documentPages, finding, rows));
+            }
+        });
+        var detail = new TextArea();
+        detail.setEditable(false);
+        detail.setWrapText(true);
+        detail.setPrefRowCount(5);
+        rows.getSelectionModel().selectedItemProperty().addListener((obs, before, finding) -> {
+            detail.setText(finding == null ? "" : finding.technicalDescription());
+            detail.positionCaret(0);
+        });
+        rows.getSelectionModel().selectFirst();
+        var technical = new VBox(5, new Label("Technical description"), detail);
+        VBox.setVgrow(detail, Priority.ALWAYS);
+        var split = new SplitPane(rows, technical);
+        split.setOrientation(Orientation.VERTICAL);
+        split.setDividerPositions(0.65);
+        var info = new Label(history.description());
+        info.setWrapText(true);
+        var download = button("Download…", "Save a text report of these findings",
+                () -> downloadConversionFindings(session));
+        var close = button("Close", "Close Conversion Findings", () -> rows.getScene().getWindow().hide());
+        var actions = new HBox(8, download, close);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        var content = new VBox(8, info, split, actions);
+        content.setPadding(new javafx.geometry.Insets(12));
+        VBox.setVgrow(split, Priority.ALWAYS);
+        showWindow("Conversion Findings", content, 730, 530);
     }
 
-    private void showFilePane() {
-        showingConversion = false;
-        showFiles = true;
-        filesVisibilityChosen = true;
-        rightPanel.getChildren().setAll(filePane);
-        updatePanels();
+    private void downloadConversionFindings(ViewerSession session) {
+        Path destination = savePath("Download conversion findings", "conversion-findings.txt");
+        if (destination == null) return;
+        if (!destination.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".txt"))
+            destination = destination.resolveSibling(destination.getFileName() + ".txt");
+        try {
+            ViewerTools.saveConversionFindings(session, destination);
+        } catch (IOException failure) {
+            error("Could not save conversion findings", failure);
+        }
     }
 
-    private Node conversionRow(ConversionHistory.Finding finding) {
+    private Node conversionRow(ViewerSession session, int documentPages, ConversionHistory.Finding finding,
+                               ListView<ConversionHistory.Finding> rows) {
         Label label = styled(new Label(finding.label().isBlank() ? "Conversion finding" : finding.label()), "asset-name");
         label.setWrapText(true);
-        Label description = styled(new Label(finding.details()), "asset-meta");
+        Label description = styled(new Label(finding.summary()), "asset-meta");
         description.setWrapText(true);
         var row = new VBox(5, label, description);
-        row.maxWidthProperty().bind(conversionFindings.widthProperty().subtract(30));
-        if (current != null) {
-            var message = current.mail.messages().stream()
-                    .filter(item -> !finding.guid().isBlank() && item.guid().equals(finding.guid()))
-                    .findFirst().orElse(null);
-            int page = message != null && message.firstPage() >= 0 ? message.firstPage() + 1 : finding.page();
-            var children = current.mail.collection() && !finding.guid().isBlank()
-                    ? current.assets.stream().filter(asset -> asset.isCollectionPdf()
-                            && (finding.collectionKey().isBlank() ? asset.owners().contains(finding.guid())
-                                : asset.nameTreeKeys().contains(finding.collectionKey()))).limit(2).toList()
-                    : List.<PdfNavigation.Asset>of();
-            if (children.size() == 1) row.getChildren().add(button("Open message", "Open this embedded message",
-                    () -> openAsset(children.getFirst(), null)));
-            if (children.size() != 1 && page > 0 && page <= pageCount())
-                row.getChildren().add(button("Page " + page, "Go to the page with this finding", () -> goPage(page - 1)));
-        }
+        row.maxWidthProperty().bind(rows.widthProperty().subtract(30));
+        var message = session.mail.messages().stream()
+                .filter(item -> !finding.guid().isBlank() && item.guid().equals(finding.guid()))
+                .findFirst().orElse(null);
+        int page = message != null && message.firstPage() >= 0 ? message.firstPage() + 1 : finding.page();
+        var children = session.mail.collection() && !finding.guid().isBlank()
+                ? session.assets.stream().filter(asset -> asset.isCollectionPdf()
+                        && (finding.collectionKey().isBlank() ? asset.owners().contains(finding.guid())
+                            : asset.nameTreeKeys().contains(finding.collectionKey()))).limit(2).toList()
+                : List.<PdfNavigation.Asset>of();
+        if (children.size() == 1) row.getChildren().add(button("Open message", "Open this embedded message", () -> {
+            if (current != session || busy) return;
+            rows.getScene().getWindow().hide();
+            openAsset(children.getFirst(), null);
+        }));
+        if (children.size() != 1 && page > 0 && page <= documentPages)
+            row.getChildren().add(button("Page " + page, "Go to the page with this finding", () -> {
+                if (current != session || busy) return;
+                rows.getScene().getWindow().hide();
+                goPage(page - 1);
+            }));
         return row;
     }
 
     private void toggleFiles() {
         saveDividers();
-        showingConversion = false;
-        rightPanel.getChildren().setAll(filePane);
         showFiles = !workspace.getItems().contains(rightPanel);
         filesVisibilityChosen = true;
         updatePanels();
@@ -1176,7 +1192,7 @@ public final class ViewerApplication extends Application {
         var portfolio = "Portfolio".equals(navigationMode.getValue()) ? portfolioDocument(current) : null;
         boolean left = current != null && portfolio == null && showMessages;
         boolean right = current != null && portfolio == null
-                && (showingConversion || (filesVisibilityChosen ? showFiles : shell.getWidth() >= 1200));
+                && (filesVisibilityChosen ? showFiles : shell.getWidth() >= 1200);
         if (portfolio != null) panels.add(portfolioBrowsers.computeIfAbsent(portfolio, owner ->
                 PortfolioView.build(owner, asset -> openPortfolioMember(owner, asset),
                         asset -> saveAsset(owner, asset), () -> {

@@ -252,7 +252,7 @@ final class EaPdfChecks {
           message = JavaValidation.text(finding, "details");
           if (!code.matches("[A-Z][A-Z0-9_]{0,63}") || message.isBlank())
             throw new IllegalArgumentException("Invalid conversion finding");
-          for (String key : List.of("label", "mail_guid", "effect", "action", "collection_key")) {
+          for (String key : List.of("label", "mail_guid", "summary", "effect", "action", "collection_key")) {
             var text = finding.get(key);
             if (text != null && text.isJsonPrimitive() && text.getAsJsonPrimitive().isString())
               details.put(key, text.getAsString());

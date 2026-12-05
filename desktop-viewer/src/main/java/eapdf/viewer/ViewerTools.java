@@ -273,6 +273,21 @@ final class ViewerTools {
         });
     }
 
+    static void saveConversionFindings(ViewerSession session, Path target) throws IOException {
+        var history = session.mail.conversionHistory();
+        withOutput(session, target, staging -> {
+            try (var writer = Files.newBufferedWriter(staging)) {
+                writer.write("Conversion Findings\n" + session.name + "\n" + history.description() + "\n\n");
+                for (var finding : history.findings()) {
+                    writer.write(finding.summary() + "\n");
+                    if (!finding.label().isBlank()) writer.write(finding.label() + "\n");
+                    if (finding.page() > 0) writer.write("Page " + finding.page() + "\n");
+                    writer.write("Technical description\n" + finding.technicalDescription() + "\n\n");
+                }
+            }
+        });
+    }
+
     static void savePdfCopy(ViewerSession session, Path target) throws IOException {
         withOutput(session, target, staging -> Files.copy(session.path, staging, StandardCopyOption.REPLACE_EXISTING));
     }

@@ -60,6 +60,8 @@ public class EapdfGui {
   private final Timer progressRefresh = new Timer(GuiLog.PROGRESS_REFRESH_MILLIS, event -> refreshProgress());
   private final JButton stopButton = new JButton("Stop");
   private final JButton openOutputButton = new JButton("Open output folder");
+  private final JButton findingsButton = new JButton("Conversion Findings");
+  private final GuiConversionFindings findings = new GuiConversionFindings();
   private final JLabel outputLabel = new JLabel(" ");
   private Path lastOutputDirectory;
   private final List<JButton> runButtons = new ArrayList<>();
@@ -183,6 +185,9 @@ public class EapdfGui {
     openOutputButton.setEnabled(false);
     openOutputButton.addActionListener(e -> openOutputFolder());
     actions.add(openOutputButton);
+    findingsButton.setEnabled(false);
+    findingsButton.addActionListener(event -> findings.show(frame));
+    actions.add(findingsButton);
     progressBar.setPreferredSize(new Dimension(120, 18));
     progressBar.setStringPainted(true);
     progressBar.setString("0/?");
@@ -534,6 +539,7 @@ public class EapdfGui {
     // The GUI decodes the merged process log as UTF-8, including supervisor output.
     command.add("-Dstdout.encoding=UTF-8");
     command.add("-Dstderr.encoding=UTF-8");
+    command.add("-Deapdf.guiConversionFindings=true");
     command.add("-cp");
     command.add(System.getProperty("java.class.path"));
     command.add(mainClass);
@@ -558,6 +564,7 @@ public class EapdfGui {
         gmailTokenPassword == null ? null : gmailTokenPassword.clone(), runLog, logHeader);
     conversionProcess = run;
     lastRunError = null;
+    findings.clear();
     conversionLimitations = false;
     outputLabel.setText(" ");
     summaryArea.setText("Converting " + label + "..." + System.lineSeparator());
@@ -583,17 +590,20 @@ public class EapdfGui {
             outputLabel.setToolTipText(outputDirectory.toString());
           }
           setRunning(false, status.label);
-          appendSummary(status == RunStatus.FAILED && lastRunError != null
-              ? "Could not finish: " + lastRunError : status.summary);
+          appendSummary(status.summary);
           if (status == RunStatus.FAILED) {
-            showError(lastRunError == null ? status.summary : lastRunError);
+            findings.failed(Objects.toString(lastRunError, "The conversion process returned exit code " + exitCode + "."));
+            showError(status.summary);
           }
         } catch (Exception ex) {
           appendLog("Error: " + ex.getMessage());
           if(runLog!=null)appendSummary(logNotice);
           setRunning(false, stopRequested() ? "Stopped" : "Failed");
-          appendSummary(stopRequested() ? "Stopped." : "The conversion did not finish. See Details for the error.");
-          if (!stopRequested()) showError(Objects.toString(ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage(), "Conversion failed."));
+          appendSummary(stopRequested() ? RunStatus.STOPPED.summary : RunStatus.FAILED.summary);
+          if (!stopRequested()) {
+            findings.failed(Objects.toString(ex.getCause() != null ? ex.getCause().getMessage() : ex.getMessage(), "Conversion failed."));
+            showError(RunStatus.FAILED.summary);
+          }
         } finally {
           run.close();
           conversionProcess = null;
@@ -612,7 +622,7 @@ public class EapdfGui {
     SOURCE_EXCEPTIONS("Created with limitations",
         "Created with limitations. Review the conversion findings and validate the PDFs before accepting them."),
     STOPPED("Stopped", "Stopped."),
-    FAILED("Failed", "The conversion did not finish. See Details for the error.");
+    FAILED("Failed", "The conversion could not finish. Open Conversion Findings for details.");
 
     final String label;
     final String summary;
@@ -654,6 +664,7 @@ public class EapdfGui {
     progressBar.setValue(running ? 0 : lastOutputDirectory == null ? 0 : 100);
     if (running) progressBar.setString("0/?");
     openOutputButton.setEnabled(!running && lastOutputDirectory != null);
+    findingsButton.setEnabled(!running);
     for (JButton button : runButtons) button.setEnabled(!running);
   }
 
@@ -674,6 +685,15 @@ public class EapdfGui {
   private void appendLogLines(List<String> lines) {
     var detail=new StringBuilder();var summary=new StringBuilder();
     for(String line:lines){
+      if (line.startsWith(PdfConversionFindings.GUI_PREFIX)) {
+        try {
+          findings.read(line);
+          conversionLimitations = true;
+        } catch (RuntimeException malformed) {
+          GuiLog.tail(detail, "A recorded conversion finding could not be read." + System.lineSeparator(), GuiLog.DISPLAY_CHARACTERS);
+        }
+        continue;
+      }
       if (line.startsWith(GuiLog.PROGRESS_PREFIX)) {
         GuiLog.Progress progress = GuiLog.Progress.parse(line);
         if (running && !stopRequested()) progressStatus.accept(progress, System.nanoTime());
@@ -688,12 +708,16 @@ public class EapdfGui {
           message = "Converted: " + published.getFileName();
         } catch (java.nio.file.InvalidPathException ex) {message=line;}
       } else if (error != null && (!line.startsWith("Caused by: ") || lastRunError == null)) {
-        lastRunError = error;if (!stopRequested()) message="Error: " + lastRunError;
-      } else if (line.startsWith("PDF conversion findings: ") || line.startsWith("Skipped email inputs: ")
-          || line.startsWith("Skipped email: ")) {
+        lastRunError = error;
+      } else if (line.startsWith("Skipped email: ")) {
+        conversionLimitations = true;
+        String[] input = line.substring("Skipped email: ".length()).split(" — ", 2);
+        findings.skipped(input[0], input.length == 2 ? input[1] : "");
+        message = "Skipped " + input[0] + ". This file could not be included.";
+      } else if (line.startsWith("PDF conversion findings: ") || line.startsWith("Skipped email inputs: ")) {
         conversionLimitations = true;
         message = line;
-      } else if (line.startsWith("  PDF finding: ") || line.startsWith("warning: ")) message=line;
+      } else if (line.startsWith("  PDF finding: ")) message=line;
       if(message!=null)GuiLog.tail(summary,message+System.lineSeparator(),GuiLog.SUMMARY_CHARACTERS);
     }
     GuiLog.append(logArea,detail.toString(),GuiLog.DISPLAY_CHARACTERS);

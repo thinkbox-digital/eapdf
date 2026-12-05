@@ -36,6 +36,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.BorderFactory;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -128,37 +129,116 @@ public final class ValidatorGui {
     }
   }
 
-  private final JTabbedPane resultTabs = new JTabbedPane();
-  private final JLabel conversionStatus = new JLabel("Run validation to read the conversion history.");
-  private final DefaultTableModel conversionRows = new DefaultTableModel(
-      new String[]{"Finding", "Affected input or message", "Impact", "Page"}, 0) {
-    @Override public boolean isCellEditable(int row, int column) { return false; }
-  };
+  private final JButton conversionButton = new JButton("Conversion Findings");
+  private List<FindingGroup> conversionGroups = List.of();
 
-  private void showConversionFindings(List<FindingGroup> conversionGroups) {
-    int total = conversionGroups.stream().mapToInt(FindingGroup::count).sum();
-    int limit = 2000;
-    for (FindingGroup group : conversionGroups) {
-      for (Finding finding : group.occurrences()) {
-        if (conversionRows.getRowCount() == limit) break;
-        var fields = finding.details().isBlank() ? new JsonObject()
-            : com.google.gson.JsonParser.parseString(finding.details()).getAsJsonObject();
-        String impact = JavaValidation.text(fields, "effect");
-        String page = JavaValidation.text(fields, "page");
-        conversionRows.addRow(new Object[]{finding.message(), JavaValidation.text(fields, "label"), impact, page});
-      }
-      if (conversionRows.getRowCount() == limit) break;
-    }
-    String text = switch (result.conversionHistory()) {
+  private record ConversionRow(String summary, String affected, String location, String technical) {}
+
+  private static ConversionRow conversionRow(Finding finding) {
+    var fields = finding.details().isBlank() ? new JsonObject() : JsonParser.parseString(finding.details()).getAsJsonObject();
+    String plain = JavaValidation.text(fields, "summary");
+    if (plain.isBlank()) plain = JavaValidation.text(fields, "effect");
+    if (plain.isBlank()) plain = "Some details in this conversion need review.";
+    String page = JavaValidation.text(fields, "page");
+    return new ConversionRow(plain, JavaValidation.text(fields, "label"), page.isBlank() ? "" : "Page " + page,
+        finding.code().substring("CONVERSION_".length()) + "\n" + finding.message());
+  }
+
+  private String conversionDescription() {
+    return switch (result.conversionHistory()) {
       case "RECORDED" -> "The Creator recorded no conversion limitations.";
       case "INCOMPLETE" -> "The Creator recorded missing input or source information.";
       case "LIMITATIONS" -> "The Creator recorded conversion limitations.";
       case "PARTIAL" -> "Part of the conversion history could not be read.";
       default -> "Conversion history unavailable.";
     };
-    if (total > limit) text += " Showing the first " + limit + " findings. Save the report for the full list.";
-    conversionStatus.setText(text);
-    resultTabs.setTitleAt(1, total == 0 ? "Conversion findings" : "Conversion findings (" + total + ")");
+  }
+
+  private void showConversionFindings() {
+    if (result == null || running) return;
+    int total = conversionGroups.stream().mapToInt(FindingGroup::count).sum();
+    List<ConversionRow> displayed = conversionGroups.stream().flatMap(group -> group.occurrences().stream())
+        .limit(2000).map(ValidatorGui::conversionRow).toList();
+    var rows = new DefaultTableModel(new String[]{"What happened", "Affected message or input", "Location"}, 0) {
+      @Override public boolean isCellEditable(int row, int column) { return false; }
+    };
+    for (var finding : displayed) rows.addRow(new Object[]{finding.summary, finding.affected, finding.location});
+    var table = new JTable(rows);
+    table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    table.getColumnModel().getColumn(0).setPreferredWidth(460);
+    var technical = new JTextArea(5, 60);
+    technical.setEditable(false);
+    technical.setLineWrap(true);
+    technical.setWrapStyleWord(true);
+    technical.setMargin(new Insets(6, 8, 6, 8));
+    table.getSelectionModel().addListSelectionListener(event -> {
+      if (event.getValueIsAdjusting()) return;
+      int selected = table.getSelectedRow();
+      technical.setText(selected < 0 ? "" : displayed.get(selected).technical);
+      technical.setCaretPosition(0);
+    });
+    var technicalPane = new JScrollPane(technical);
+    technicalPane.setBorder(BorderFactory.createTitledBorder("Technical description"));
+    var split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(table), technicalPane);
+    split.setResizeWeight(0.65);
+    var dialog = new JDialog(frame, "Conversion Findings", true);
+    var download = new JButton("Download…");
+    download.addActionListener(event -> downloadConversionFindings(dialog));
+    var close = new JButton("Close");
+    close.addActionListener(event -> dialog.dispose());
+    var actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+    actions.add(download);
+    actions.add(close);
+    var content = new JPanel(new BorderLayout(8, 8));
+    content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    String guidance = conversionDescription();
+    if (total > displayed.size()) guidance += " The download contains all " + total + " findings.";
+    content.add(new JLabel(guidance), BorderLayout.NORTH);
+    content.add(split, BorderLayout.CENTER);
+    content.add(actions, BorderLayout.SOUTH);
+    content.setPreferredSize(new Dimension(900, 530));
+    dialog.setContentPane(content);
+    dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+    dialog.getRootPane().setDefaultButton(close);
+    if (!displayed.isEmpty()) table.setRowSelectionInterval(0, 0);
+    dialog.pack();
+    dialog.setLocationRelativeTo(frame);
+    dialog.setVisible(true);
+  }
+
+  private void downloadConversionFindings(JDialog owner) {
+    var chooser = new JFileChooser();
+    chooser.setDialogTitle("Download conversion findings");
+    chooser.setSelectedFile(new java.io.File("conversion-findings.txt"));
+    if (chooser.showSaveDialog(owner) != JFileChooser.APPROVE_OPTION) return;
+    Path file = chooser.getSelectedFile().toPath().toAbsolutePath();
+    if (!file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".txt"))
+      file = file.resolveSibling(file.getFileName() + ".txt");
+    try {
+      if (Files.exists(file) && Files.isSameFile(file, checkedInput))
+        throw new IOException("Choose a different file for the findings report.");
+      if (Files.exists(file) && JOptionPane.showConfirmDialog(owner, "Replace the existing report?",
+          "Download conversion findings", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+      Path temporary = Files.createTempFile(file.getParent(), ".conversion-findings-", ".txt");
+      try {
+        try (var writer = Files.newBufferedWriter(temporary)) {
+          writer.write("Conversion Findings\n" + checkedInput.getFileName() + "\n" + conversionDescription() + "\n\n");
+          for (var group : conversionGroups) for (var entry : group.occurrences()) {
+            var finding = conversionRow(entry);
+            writer.write(finding.summary + "\n");
+            if (!finding.affected.isBlank()) writer.write(finding.affected + "\n");
+            if (!finding.location.isBlank()) writer.write(finding.location + "\n");
+            writer.write("Technical description\n" + finding.technical + "\n\n");
+          }
+        }
+        ValidationSession.replace(temporary, file);
+      } finally {
+        Files.deleteIfExists(temporary);
+      }
+    } catch (IOException error) {
+      JOptionPane.showMessageDialog(owner, "Could not save the conversion findings.\n" + error.getMessage(),
+          "Download conversion findings", JOptionPane.ERROR_MESSAGE);
+    }
   }
 
   private void showOutcome() {
@@ -323,6 +403,9 @@ public final class ValidatorGui {
     input.add(file, BorderLayout.CENTER);
     JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
     actions.add(browse); actions.add(validate); actions.add(stop); actions.add(save);
+    conversionButton.setEnabled(false);
+    conversionButton.addActionListener(event -> showConversionFindings());
+    actions.add(conversionButton);
     input.add(actions, BorderLayout.EAST);
     validate.setIcon(new ResultIcon("PASS")); stop.setIcon(new ResultIcon("STOP"));
     save.setIcon(UIManager.getIcon("FileView.floppyDriveIcon"));
@@ -405,19 +488,7 @@ public final class ValidatorGui {
     JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, findings, information);
     split.setResizeWeight(0.55);
     split.setContinuousLayout(true); split.setDividerSize(9);
-    var conversionTable = new JTable(conversionRows);
-    conversionTable.setFillsViewportHeight(true);
-    conversionTable.getColumnModel().getColumn(0).setPreferredWidth(450);
-    conversionTable.getColumnModel().getColumn(1).setPreferredWidth(230);
-    conversionTable.getColumnModel().getColumn(2).setPreferredWidth(280);
-    conversionTable.getColumnModel().getColumn(3).setMaxWidth(65);
-    JPanel conversionPanel = new JPanel(new BorderLayout(8, 8));
-    conversionPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-    conversionPanel.add(conversionStatus, BorderLayout.NORTH);
-    conversionPanel.add(new JScrollPane(conversionTable), BorderLayout.CENTER);
-    resultTabs.addTab("Validation checks", split);
-    resultTabs.addTab("Conversion findings", conversionPanel);
-    content.add(resultTabs, BorderLayout.CENTER);
+    content.add(split, BorderLayout.CENTER);
     JPanel footer = new JPanel(new BorderLayout(8, 8));
     footer.add(new JLabel("Version " + projectVersion()), BorderLayout.WEST);
     progress.setPreferredSize(new Dimension(0, 8));
@@ -530,9 +601,9 @@ public final class ValidatorGui {
     status.setOpaque(false);
     status.setForeground(UIManager.getColor("Label.foreground"));
     rows.setRowCount(0);
-    conversionRows.setRowCount(0);
-    conversionStatus.setText("Run validation to read the conversion history.");
-    if (resultTabs.getTabCount() > 1) resultTabs.setTitleAt(1, "Conversion findings");
+    conversionGroups = List.of();
+    conversionButton.setText("Conversion Findings");
+    conversionButton.setEnabled(false);
     filterRules();
     detail.setText("");
     save.setEnabled(false);
@@ -567,7 +638,10 @@ public final class ValidatorGui {
             checkedInput = input;
             List<FindingGroup> allGroups = groupFindings(result.findings());
             groups = allGroups.stream().filter(group -> !group.code().startsWith("CONVERSION_")).toList();
-            showConversionFindings(allGroups.stream().filter(group -> group.code().startsWith("CONVERSION_")).toList());
+            conversionGroups = allGroups.stream().filter(group -> group.code().startsWith("CONVERSION_")).toList();
+            int total = conversionGroups.stream().mapToInt(FindingGroup::count).sum();
+            if (total > 0) conversionButton.setText("Conversion Findings (" + total + ")");
+            conversionButton.setEnabled(true);
             for (FindingGroup finding : groups) rows.addRow(new Object[]{finding.level(), finding.ruleNumber(), finding.code(), finding.message()});
             filterRules();
             detail.setText(result.scope());

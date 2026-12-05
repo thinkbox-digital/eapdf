@@ -16,6 +16,7 @@ final class PdfConversionFindings {
   static final String NAMESPACE = "https://thinkbox.digital/ns/eapdf/conversion/1.0/";
   private static final String LINK_BASE = "https://eapdf.invalid/conversion-page/";
   private static final int MAX_DETAILS = 1600;
+  static final String GUI_PREFIX = "[conversion-finding] ";
 
   record Finding(String code, String messageGuid, String label, String details,
                  String effect, String action, int page, String collectionKey) {
@@ -27,18 +28,63 @@ final class PdfConversionFindings {
       return new Finding(code, messageGuid, label, details, effect, action, page, keys.getOrDefault(messageGuid, ""));
     }
 
-    String metadata() {
+    String metadata() { return json().toString(); }
+
+    JsonObject json() {
       JsonObject value = new JsonObject();
       value.addProperty("code", code);
       value.addProperty("mail_guid", messageGuid);
       value.addProperty("label", label);
+      value.addProperty("summary", summary());
       value.addProperty("details", details);
       value.addProperty("effect", effect);
       value.addProperty("action", action);
       if (page > 0) value.addProperty("page", page);
       if (!collectionKey.isBlank()) value.addProperty("collection_key", collectionKey);
-      return value.toString();
+      return value;
     }
+
+    String summary() {
+      return switch (code) {
+        case "INPUT_SKIPPED" -> "This file could not be included in the archive.";
+        case "SOURCE_INCOMPLETE" -> incompleteSummary(details);
+        case "TEXT_RECOVERED" -> "Some characters in the PDF may differ from the original email.";
+        case "DATE_PRECISION_REDUCED" -> "The time is shown in whole seconds. The original may be more precise.";
+        case "REMOTE_ASSET_BLOCKED" -> "Some images or formatting from the internet may be missing.";
+        case "BODY_FALLBACK" -> details.contains("plain-text") || details.contains("plain text")
+            ? "This copy shows plain text. Images and formatting may be missing."
+            : "The Creator used another version of the email body. It may look different.";
+        case "SIGNATURE_UNVERIFIED" -> "The Creator did not verify the email signature.";
+        case "ATTACHMENT_REFERENCE_UNRESOLVED" -> "An image or attachment may be missing from where it appeared in the email.";
+        case "ATTACHMENT_TYPE_RECOVERED" -> "An attachment’s file type differs from what the email says.";
+        case "HEADER_CONFLICT" -> "The original email gives conflicting values for a message detail.";
+        case "RENDERING_REDUCED" -> "Some of the email’s appearance could not be reproduced.";
+        default -> generalSummary(details);
+      };
+    }
+  }
+
+  private static String incompleteSummary(String details) {
+    if (details.contains("sent date is missing")) return "The Creator could not determine when this email was sent.";
+    if (details.contains("unsupported header characters")) return "Some characters were removed from the message headers.";
+    if (details.contains("transfer encoding")) return "Part of the email or an attachment could not be read and is missing from this copy.";
+    if (details.contains("attachment") || details.contains("Attachment")) return "An attachment could not be fully recovered.";
+    if (details.contains("Attached email") || details.contains("Embedded PST email")) return "An attached email could not be fully recovered.";
+    if (details.contains("complete boundary")) return "The Creator recovered the parts of the email after repairing how they were separated.";
+    if (details.contains("malformed Content-")) return "Some information describing part of the email could not be read.";
+    return "Some content could not be recovered from the original email.";
+  }
+
+  private static String generalSummary(String details) {
+    if (details.startsWith("Missing font glyph")) return "Some characters could not be displayed and were replaced.";
+    if (details.startsWith("Reduced CSS rendering")) return "Some of the original styling may be missing.";
+    if (details.startsWith("Skipped malformed inline data image")) return "An image in the email could not be displayed.";
+    if (details.startsWith("Could not apply photo orientation")) return "An image may appear rotated.";
+    if (details.startsWith("Email content was wider")) return "Some content may be cut off at the right edge.";
+    if (details.contains("no source alternative text")) return "A generic description was added to an image.";
+    if (details.contains("Encrypted email body")) return "The email body is encrypted and could not be displayed.";
+    if (details.contains("Unsupported email body")) return "The Creator could not display the email body.";
+    return "This copy may differ from the original email.";
   }
 
   private PdfConversionFindings() {}
@@ -50,9 +96,7 @@ final class PdfConversionFindings {
       var code = record.diagnosticCodes.getOrDefault(warning, ConversionDiagnostic.Code.REVIEW_REQUIRED);
       if (code == ConversionDiagnostic.Code.SEARCH_INDEX_UNAVAILABLE) continue;
       if (code == ConversionDiagnostic.Code.SOURCE_INCOMPLETE) sourceWarnings.add(warning);
-      String details = code == ConversionDiagnostic.Code.BODY_FALLBACK && warning.startsWith("Reduced rendering: HTML failed (")
-          ? "The HTML body could not be rendered. The plain-text version may omit images, formatting, and links."
-          : ConversionDiagnostics.redactInfrastructure(record, warning);
+      String details = ConversionDiagnostics.redactInfrastructure(record, warning);
       findings.add(new Finding(code.name(), clean(record.mailGuid), label(record),
           clean(details), code.effect, code.action, page));
     }
@@ -87,11 +131,16 @@ final class PdfConversionFindings {
         + (messages == 1 ? " archived message, " : " archived messages, ")
         + findings.size() + (findings.size() == 1 ? " finding." : " findings."));
     for (Finding finding : findings.stream().limit(20).toList()) {
-      String line = finding.label + " — " + finding.details;
+      String line = finding.label + " — " + finding.summary();
       String location = finding.page > 0 ? " (page " + finding.page + ")" : "";
       System.out.println("  PDF finding: " + singleLine(line) + location);
     }
-    if (findings.size() > 20) System.out.println("  PDF finding: See the PDF for all findings.");
+    if (findings.size() > 20) System.out.println("  PDF finding: More findings are recorded in the PDF.");
+    if (Boolean.getBoolean("eapdf.guiConversionFindings")) for (Finding finding : findings) {
+      JsonObject result = finding.json();
+      result.addProperty("pdf", output.getFileName().toString());
+      System.out.println(GUI_PREFIX + result);
+    }
   }
 
   private static String singleLine(String text) {
@@ -106,13 +155,12 @@ final class PdfConversionFindings {
   static String messageNotice(EmailRecord record) {
     List<Finding> findings = message(record, 1);
     if (findings.isEmpty()) return "";
-    boolean onlySource = findings.stream().allMatch(finding -> finding.code.equals("SOURCE_INCOMPLETE"));
-    if (onlySource) return ""; // The existing incomplete-source notice already presents these findings.
     StringBuilder html = new StringBuilder("<div class='conversion-warning' data-eapdf-findings='true'><p class='warning-title'>"
-        + "<strong>Conversion limitations</strong></p><ul>");
-    for (Finding finding : findings) if (!finding.code.equals("SOURCE_INCOMPLETE"))
-      html.append("<li>").append(Common.escapeHtml(finding.details)).append("</li>");
-    html.append("</ul><p>").append(sourceAvailability(record)).append("</p></div>");
+        + "<strong>Conversion notice</strong></p><ul>");
+    for (String summary : findings.stream().map(Finding::summary).distinct().toList())
+      html.append("<li>").append(Common.escapeHtml(summary)).append("</li>");
+    html.append("</ul><p>").append(sourceAvailability(record)).append("</p>")
+        .append("<p>Open Conversion Findings in the EA-PDF Viewer for technical details.</p></div>");
     return html.toString();
   }
 
@@ -140,7 +188,7 @@ final class PdfConversionFindings {
     for (Finding finding : findings) {
       if (collection && !finding.code.equals("INPUT_SKIPPED")) continue;
       html.append("<li><strong>").append(Common.escapeHtml(finding.label)).append("</strong> ")
-          .append(Common.escapeHtml(finding.details));
+          .append(Common.escapeHtml(finding.summary()));
       Integer messagePage = messagePages.get(finding.messageGuid);
       if (messagePage != null) html.append(" <a href='").append(LINK_BASE).append(messagePage)
           .append("'>Open message</a>");
