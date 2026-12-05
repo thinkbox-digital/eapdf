@@ -80,6 +80,24 @@ class MetadataLimitTests {
             System.setProperty("java.io.tmpdir", previousTemp);
         }
     }
+    @Test void containedDepthLimitStopsBeforeOpeningAnotherMember() throws Exception {
+        var children = new JavaValidation.Children();
+        int maximum = ContainedPdfDepth.MAX_CONTAINED_DEPTH;
+        Path leaf = Path.of("../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf");
+        var accepted = JavaValidation.validateChild(leaf, children, maximum, XmpStreams.limit());
+        assertEquals("PASS", accepted.report().getAsJsonObject("summary").get("status").getAsString());
+
+        Path collection = Path.of("../examples/eml/eml_Agenda_and_timeline_slides_archive_1c.pdf");
+        var rejected = JavaValidation.validate(collection, children, maximum);
+        assertEquals("FAIL", rejected.getAsJsonObject("summary").get("status").getAsString());
+        assertTrue(rejected.getAsJsonArray("items").asList().stream()
+            .anyMatch(item -> ContainedPdfDepth.EXCEEDS_DEPTH.equals(item.getAsJsonObject().get("message").getAsString())));
+        assertEquals(0, children.count);
+
+        var tooDeep = JavaValidation.validateChild(leaf, children, 2000, XmpStreams.limit());
+        assertEquals("FAIL", tooDeep.report().getAsJsonObject("summary").get("status").getAsString());
+        assertFalse(tooDeep.report().getAsJsonObject("pdfa").get("ran").getAsBoolean());
+    }
     @Test void upstreamFailureReportsItsUnderlyingCause() {
         var failure = new RuntimeException("upstream", new java.io.IOException("File too large"));
         assertTrue(JavaValidation.failureReason(failure).contains("File too large"));

@@ -468,8 +468,10 @@ final class PdfCreationValidator {
       if (listedFiles != null && !listedFiles.contains(file))
         throw new IOException("Preservation inventory mismatch: Contained EA-PDF is absent from the collection member listing");
       ProcessingLimits.checkCancelled();
+      ContainedPdfDepth.check(depth + 1);
       ProcessingLimits.checkCount(++context.count);
-      Path temporary = java.nio.file.Files.createTempFile("eapdf-contained-", ".pdf");
+      Path temporary = org.apache.pdfbox.io.IOUtils.createProtectedTempFile(
+          Path.of(System.getProperty("java.io.tmpdir")), "eapdf-contained-", ".pdf");
       try {
         try (var input = ((COSStream) stream).createInputStream();
              var output = java.nio.file.Files.newOutputStream(temporary)) {
@@ -484,7 +486,11 @@ final class PdfCreationValidator {
         try (PDDocument child = IndexedPdfLoader.load(temporary, org.apache.pdfbox.io.IOUtils.createTempFileOnlyStreamCache())) {
           // Reopen and check the bytes actually embedded in the final parent.
           // Identification alone cannot establish child creation consistency.
-          validate(child, depth + 1, context);
+          try {
+            validate(child, depth + 1, context);
+          } catch (StackOverflowError error) {
+            throw new IOException(ContainedPdfDepth.EXCEEDS_DEPTH, error);
+          }
         }
       } finally { java.nio.file.Files.deleteIfExists(temporary); }
     });

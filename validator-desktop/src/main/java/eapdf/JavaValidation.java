@@ -159,8 +159,11 @@ public final class JavaValidation {
     return validate(path, new Children(), 0);
   }
 
+  record ChildKey(String hash, int depth) {}
+
   static final class Children {
-    private final long maxDepth = Math.min(32, ValidationRuntime.setting("VALIDATOR_MAX_CHILD_DEPTH", 8));
+    private final long maxDepth = Math.min(ContainedPdfDepth.MAX_CONTAINED_DEPTH,
+        ValidationRuntime.setting("VALIDATOR_MAX_CHILD_DEPTH", ContainedPdfDepth.MAX_CONTAINED_DEPTH));
     private final long maxCount = ValidationRuntime.setting("VALIDATOR_MAX_CHILDREN", 10000);
     private final long maxBytes = byteLimit();
     Path sharedBudget;
@@ -169,8 +172,10 @@ public final class JavaValidation {
 
     static long byteLimit() { return ValidationRuntime.setting("VALIDATOR_MAX_CHILD_BYTES", ValidationRuntime.scratchLimit()); }
 
-    boolean accepts(long size, int depth) throws IOException {
-      if (size < 0 || depth < 0 || depth >= maxDepth) return false;
+    boolean exceedsDepth(int depth) { return depth < 0 || depth > maxDepth; }
+
+    boolean accepts(long size, int parentDepth) throws IOException {
+      if (size < 0 || parentDepth < 0 || parentDepth >= maxDepth) return false;
       if (sharedBudget == null) return charge(size, count, bytes);
       try (var channel = java.nio.channels.FileChannel.open(sharedBudget, StandardOpenOption.READ, StandardOpenOption.WRITE);
            var lock = channel.lock()) {
@@ -197,8 +202,8 @@ public final class JavaValidation {
       return true;
     }
     final Set<String> active = new LinkedHashSet<>();
-    final Map<String, ChildReport> cache = new LinkedHashMap<>(32, 0.75f, true) {
-      @Override protected boolean removeEldestEntry(Map.Entry<String, ChildReport> eldest) { return size() > 32; }
+    final Map<ChildKey, ChildReport> cache = new LinkedHashMap<>(32, 0.75f, true) {
+      @Override protected boolean removeEldestEntry(Map.Entry<ChildKey, ChildReport> eldest) { return size() > 32; }
     };
   }
 
@@ -215,9 +220,25 @@ public final class JavaValidation {
 
   static ChildReport validateChild(Path path, Children children, int depth, long identificationLimit) throws Exception {
     initialise();
-    MemberProbe member = inspectMember(path, identificationLimit);
-    try (Report report = inspect(path, children, depth, false, member.isoApplicable())) {
-      return new ChildReport(report.result(), member.identified());
+    if (children.exceedsDepth(depth)) return childDepthFailure(path, false);
+    boolean identified = false;
+    try {
+      MemberProbe member = inspectMember(path, identificationLimit);
+      identified = member.identified();
+      try (Report report = inspect(path, children, depth, false, member.isoApplicable())) {
+        return new ChildReport(report.result(), identified);
+      }
+    } catch (StackOverflowError error) {
+      return childDepthFailure(path, identified);
+    }
+  }
+
+  private static ChildReport childDepthFailure(Path path, boolean identified) throws IOException {
+    try (Report report = new Report(path.toAbsolutePath().toString(), false)) {
+      report.pdfa = upstreamResult(path);
+      report.check("COLLECTION_CHILD_VALIDATION", false, ContainedPdfDepth.EXCEEDS_DEPTH, null);
+      report.finishCoverage();
+      return new ChildReport(report.result(), identified);
     }
   }
 

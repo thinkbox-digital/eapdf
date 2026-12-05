@@ -831,9 +831,15 @@ final class EaPdfChecks {
     Set<COSStream> seen = identitySet(); Set<COSDictionary> sourceIdentities = identitySet(); sourceIdentities.addAll(sourceSpecs);
     for (Embedded file : files) {
       if (!nameTreeSpecs.contains(file.spec()) || sourceIdentities.contains(file.spec()) || "RF".equals(file.relationship()) || "Supplement".equals(file.relationship()) || !seen.add(file.stream())) continue;
+      if (children.exceedsDepth(depth + 1)) {
+        report.check("COLLECTION_CHILD_VALIDATION", false, ContainedPdfDepth.EXCEEDS_DEPTH, null);
+        countEvidenceComplete = false;
+        limited = true;
+        break;
+      }
       // Check measured decoded size before allocating or opening an embedded PDF.
       if (!children.accepts(file.size(), depth)) {
-        report.unavailable("COLLECTION_CHILD_VALIDATION", "Collection child depth, count, or decoded bytes exceed the job budget.");
+        report.unavailable("COLLECTION_CHILD_VALIDATION", "Collection child count or decoded bytes exceed the job budget.");
         report.unavailable("COLLECTION_CONTENT_TYPES", "Some collection members could not be inspected within the child budget.");
         limited = true; break;
       }
@@ -857,10 +863,11 @@ final class EaPdfChecks {
         if (eligible && !recursive) {
           activeAdded = children.active.add(hash);
           try {
-            checked = children.cache.get(hash);
+            var key = new JavaValidation.ChildKey(hash, depth + 1);
+            checked = children.cache.get(key);
             if (checked == null) {
               checked = JavaValidation.validateChild(temporary, children, depth + 1, BoundedPdfStreams.metadataLimit());
-              children.cache.put(hash, checked);
+              children.cache.put(key, checked);
             }
           } catch (Exception error) {
             validationError = error;
@@ -911,7 +918,7 @@ final class EaPdfChecks {
       boolean eligible = get(file.spec(), "CI") != null || pdf, recursive = children.active.contains(hash);
       java.util.concurrent.Future<CollectionValidationPool.Result> future = null;
       if (eligible && !recursive) {
-        var cached = children.cache.get(hash);
+        var cached = children.cache.get(new JavaValidation.ChildKey(hash, depth + 1));
         if (cached != null) future = java.util.concurrent.CompletableFuture.completedFuture(new CollectionValidationPool.Result(cached, 0, 0));
         else {
           Set<String> lineage = new LinkedHashSet<>(children.active); lineage.add(hash);
@@ -940,7 +947,7 @@ final class EaPdfChecks {
         while (!limited && next < members.size() && pending.size() < CollectionValidationPool.WINDOW) {
           Embedded file = members.get(next++);
           if (!children.accepts(file.size(), depth)) {
-            report.unavailable("COLLECTION_CHILD_VALIDATION", "Collection child depth, count, or decoded bytes exceed the job budget.");
+            report.unavailable("COLLECTION_CHILD_VALIDATION", "Collection child count or decoded bytes exceed the job budget.");
             report.unavailable("COLLECTION_CONTENT_TYPES", "Some collection members could not be inspected within the child budget.");
             limited = true; break;
           }
@@ -968,7 +975,8 @@ final class EaPdfChecks {
           }
           if (validationError != null) throw validationError;
           children.count = Math.addExact(children.count, checked.descendants()); children.bytes = Math.addExact(children.bytes, checked.bytes());
-          var result = checked.report(); children.cache.put(work.hash(), checked.member());
+          var result = checked.report();
+          children.cache.put(new JavaValidation.ChildKey(work.hash(), depth + 1), checked.member());
           String status = JavaValidation.text(result.getAsJsonObject("summary"), "status");
           if (metadataChecks != null) metadataChecks.childCounts(result);
           if ("INCOMPLETE".equals(status)) report.unavailable("COLLECTION_CHILD_VALIDATION", "Contained email validation is incomplete: " + work.file().name());
