@@ -60,8 +60,6 @@ public class EapdfGui {
   private final Timer progressRefresh = new Timer(GuiLog.PROGRESS_REFRESH_MILLIS, event -> refreshProgress());
   private final JButton stopButton = new JButton("Stop");
   private final JButton openOutputButton = new JButton("Open output folder");
-  private final JButton openPdfButton = new JButton("Open PDF");
-  private Path lastPublishedPdf;
   private final JLabel outputLabel = new JLabel(" ");
   private Path lastOutputDirectory;
   private final List<JButton> runButtons = new ArrayList<>();
@@ -185,10 +183,6 @@ public class EapdfGui {
     openOutputButton.setEnabled(false);
     openOutputButton.addActionListener(e -> openOutputFolder());
     actions.add(openOutputButton);
-    openPdfButton.setToolTipText("Open the most recent PDF from this conversion.");
-    openPdfButton.setEnabled(false);
-    openPdfButton.addActionListener(event -> openPublishedPdf());
-    actions.add(openPdfButton);
     progressBar.setPreferredSize(new Dimension(120, 18));
     progressBar.setStringPainted(true);
     progressBar.setString("0/?");
@@ -559,7 +553,6 @@ public class EapdfGui {
     logArea.setToolTipText(logNotice);
     appendLogLines(logHeader);
     lastOutputDirectory = null;
-    lastPublishedPdf = null;
     final GuiConversionProcess run = new GuiConversionProcess(command,
         Paths.get(System.getProperty("user.dir")), tempConfigPath, signingPassword,
         gmailTokenPassword == null ? null : gmailTokenPassword.clone(), runLog, logHeader);
@@ -615,7 +608,7 @@ public class EapdfGui {
   }
 
   enum RunStatus {
-    FINISHED("Finished", "Finished. Validate the PDFs before accepting them."),
+    FINISHED("Finished", "No conversion findings recorded. Validate the PDFs before accepting them."),
     SOURCE_EXCEPTIONS("Created with limitations",
         "Created with limitations. Review the conversion findings and validate the PDFs before accepting them."),
     STOPPED("Stopped", "Stopped."),
@@ -661,7 +654,6 @@ public class EapdfGui {
     progressBar.setValue(running ? 0 : lastOutputDirectory == null ? 0 : 100);
     if (running) progressBar.setString("0/?");
     openOutputButton.setEnabled(!running && lastOutputDirectory != null);
-    openPdfButton.setEnabled(!running && lastPublishedPdf != null);
     for (JButton button : runButtons) button.setEnabled(!running);
   }
 
@@ -674,18 +666,6 @@ public class EapdfGui {
       Desktop.getDesktop().open(lastOutputDirectory.toFile());
     } catch (Exception ex) {
       showError("Could not open the folder. Your files are in: " + lastOutputDirectory);
-    }
-  }
-
-  private void openPublishedPdf() {
-    if (lastPublishedPdf == null) return;
-    try {
-      if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-        throw new java.io.IOException("File opening is unavailable on this desktop.");
-      }
-      Desktop.getDesktop().open(lastPublishedPdf.toFile());
-    } catch (Exception ex) {
-      showError("Could not open the PDF. The file is in " + lastPublishedPdf);
     }
   }
 
@@ -704,8 +684,8 @@ public class EapdfGui {
       String error = conversionError(line),message=null;
       if (line.startsWith("Published PDF: ")) {
         try {
-          lastPublishedPdf = launchDirectory.resolve(Paths.get(line.substring("Published PDF: ".length()).trim())).normalize();
-          message = "Converted: " + lastPublishedPdf.getFileName();
+          Path published = Path.of(line.substring("Published PDF: ".length()).trim());
+          message = "Converted: " + published.getFileName();
         } catch (java.nio.file.InvalidPathException ex) {message=line;}
       } else if (error != null && (!line.startsWith("Caused by: ") || lastRunError == null)) {
         lastRunError = error;if (!stopRequested()) message="Error: " + lastRunError;
