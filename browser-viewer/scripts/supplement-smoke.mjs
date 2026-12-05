@@ -10,7 +10,7 @@ try{
  page.on('console',m=>{if(m.text().startsWith('SUPPLEMENT TEST:'))console.log(m.text());});
  await page.goto(`chrome-extension://${new URL(worker.url()).host}/viewer.html`);
  await page.evaluate(()=>{const i=document.createElement('input');i.id='source-fixture';i.type='file';document.body.append(i);});
- await page.locator('#source-fixture').setInputFiles(resolve('../examples/pst/pst_quality-attached-message_1c.pdf'));
+ await page.locator('#source-fixture').setInputFiles(resolve('tests/attachments/source/pst_attached_message_1c_legacy.pdf'));
  const results=await page.evaluate(async()=>{
   const {BrowserSession}=await import('./browser-session.js');const input=document.querySelector('#source-fixture').files[0],results=[];
   for(const mode of ['success','failure','cancel','budget']){

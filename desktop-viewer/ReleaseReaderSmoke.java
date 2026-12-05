@@ -426,25 +426,33 @@ public final class ReleaseReaderSmoke extends Application {
     private void checkLargeArchiveOpen(Method open) throws Exception {
         Path path = Path.of("examples/mbox/mbox_enron_1m.pdf").toAbsolutePath();
         check(Files.isRegularFile(path), "Missing large archive fixture " + path);
+        var manifest = JsonParser.parseString(Files.readString(path.resolveSibling("manifest.json"))).getAsJsonObject();
+        var sample = manifest.getAsJsonArray("additional_samples").asList().stream()
+                .map(row -> row.getAsJsonObject())
+                .filter(row -> row.get("file").getAsString().equals(path.getFileName().toString()))
+                .findFirst().orElseThrow();
+        int pages = sample.get("pages").getAsInt();
+        int messages = sample.get("messages").getAsInt();
+        int files = sample.get("embedded_files").getAsInt();
         long started = System.nanoTime();
         fx(() -> open.invoke(viewer, path));
-        await(() -> showing(path) && rendered() && archiveMessagePaneFilled(),
+        await(() -> showing(path) && rendered() && archiveMessagePaneFilled(messages),
                 "Enron archive first page and populated message pane");
         long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
         fx(() -> {
             var viewport = (ContinuousReader) field("viewport");
             var session = current();
-            check(viewport.getPage() == 0 && viewport.getPageCount() == 1839, "Unexpected Enron archive pages");
-            check(session.mail.messages().size() == 1433, "Unexpected Enron archive message count");
-            check(session.assets.size() == 1433, "Unexpected Enron archive file count");
+            check(viewport.getPage() == 0 && viewport.getPageCount() == pages, "Unexpected Enron archive pages");
+            check(session.mail.messages().size() == messages, "Unexpected Enron archive message count");
+            check(session.assets.size() == files, "Unexpected Enron archive file count");
             return null;
         });
         System.out.println("PASS: desktop opened and rendered the Enron archive in " + elapsedMillis + " ms.");
     }
 
-    private boolean archiveMessagePaneFilled() throws ReflectiveOperationException {
+    private boolean archiveMessagePaneFilled(int messages) throws ReflectiveOperationException {
         var tree = tree();
-        if (tree.getExpandedItemCount() != 1434 || !(tree.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) {
+        if (tree.getExpandedItemCount() != messages + 1 || !(tree.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) {
             return false;
         }
         var first = flow.getFirstVisibleCell();

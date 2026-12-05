@@ -128,7 +128,8 @@
       "selected_iso_structure": "PASS",
       "source_sha256": {
         "in/enron.mbox": "ac91b223f9eaeb57f7498bc08b8eb190ef4624b7c88bb5534e3fd4934ac2dfd4"
-      }
+      },
+      "embedded_files": 1434
     }
   ]
 }
