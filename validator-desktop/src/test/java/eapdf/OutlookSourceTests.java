@@ -165,7 +165,7 @@ class OutlookSourceTests {
   }
 
   @ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(strings = {
-      "test_internal.msg", "sample.eml"})
+      "message.msg", "sample.eml"})
   void unsupportedEvidenceDoesNotBecomeAPass(String name) throws Exception {
     assertNull(OutlookSource.inspect(source(name)));
   }
@@ -218,7 +218,7 @@ class OutlookSourceTests {
     assertFalse(core.addresses().containsKey("From"), "An unresolved represented author must not borrow the delegate mailbox");
     assertNull(OutlookSource.inspect(nativeReplyFixture()));
     assertNull(OutlookSource.nativeCore(source("TxtSampleEmail.msg")));
-    assertEquals(1, OutlookSource.nativeCore(source("test_internal.msg")).attachments().size());
+    assertEquals(1, OutlookSource.nativeCore(source("message.msg")).attachments().size());
   }
 
   @ParameterizedTest @CsvSource({"Subject,Wrong,MESSAGE_METADATA_MATCH_SOURCE", "SizeInBytes,1,MESSAGE_METADATA_MATCH_SOURCE",

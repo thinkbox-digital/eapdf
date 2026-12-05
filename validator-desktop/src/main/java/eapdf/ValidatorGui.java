@@ -51,6 +51,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTabbedPane;
 import javax.swing.Icon;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.ListSelectionModel;
 import javax.swing.KeyStroke;
 import javax.swing.SwingWorker;
@@ -89,6 +90,10 @@ public final class ValidatorGui {
     }
   }
   public static void main(String[] args) {
+    if (JavaValidation.helpRequested(args)) {
+      System.out.print(JavaValidation.CLI_USAGE);
+      return;
+    }
     if (java.awt.GraphicsEnvironment.isHeadless()) {
       System.err.println("EA-PDF Validator needs a graphical desktop.");
       System.exit(1);
@@ -125,12 +130,18 @@ public final class ValidatorGui {
 
   private void showOutcome() {
     String state = result.status();
-    outcome.setText(switch (state) { case "PASS" -> "Validation complete"; case "FAIL" -> "Validation failed"; default -> "Validation incomplete"; });
-    outcome.setBackground(switch (state) { case "PASS" -> new Color(49, 118, 51); case "FAIL" -> new Color(172, 49, 39); default -> new Color(143, 99, 15); });
-    outcome.setForeground(Color.WHITE); outcome.setVisible(true);
+    status.setText("Result: " + state + "    PDF/A: " + result.pdfaStatus()
+        + (result.profile().isBlank() ? "" : "    EA-PDF: " + result.profile()));
+    status.setBackground(switch (state) {
+      case "PASS" -> new Color(49, 118, 51);
+      case "FAIL" -> new Color(172, 49, 39);
+      default -> new Color(143, 99, 15);
+    });
+    status.setForeground(Color.WHITE);
+    status.setOpaque(true);
     long count = groups.stream().filter(group -> "WARN".equals(group.level())).mapToLong(FindingGroup::count).sum();
-    warnings.setText(count + (count == 1 ? " warning found" : " warnings found"));
-    warnings.setBackground(new Color(246, 215, 101)); warnings.setForeground(new Color(45, 39, 15)); warnings.setVisible(count > 0);
+    warnings.setText("Show warnings (" + count + ")");
+    warnings.setVisible(count > 0);
   }
 
   interface Engine {
@@ -151,12 +162,11 @@ public final class ValidatorGui {
       StringBuilder text = new StringBuilder(ruleNumber() == null ? "" : "Rule " + ruleNumber() + " — ")
           .append(code).append(" — ").append(level).append("\n\n")
           .append(switch (level) {
-            case "PASS" -> "Observed result: this reported check was satisfied. Other occurrences of this rule may have separate results.";
-            case "FAIL" -> "Observed result: this reported check found a violation.";
-            case "WARN" -> "Observed result: a recommendation was not met, or the check could not be completed; the finding and evidence below state which.";
-            default -> "Observed result: this reported check was not applicable; the reason is given below.";
-          }).append("\n\nFinding / checked condition:\n").append(message)
-          .append("\n\nOccurrences: ").append(count());
+            case "PASS" -> "This check passed. Other occurrences of this rule may have separate results.\n\n";
+            case "FAIL" -> "This check found a violation.\n\n";
+            case "WARN" -> "";
+            default -> "This check did not apply.\n\n";
+          }).append(message).append("\n\nOccurrences: ").append(count());
       var details = new LinkedHashMap<String, Integer>();
       int displayed = 0, characters = 0;
       for (Finding occurrence : occurrences) {
@@ -171,7 +181,7 @@ public final class ValidatorGui {
           .append(" occurrences. Save the report for every occurrence.");
       int index = 0;
       for (var entry : details.entrySet()) {
-        text.append("\n\nDetails ").append(++index);
+        text.append("\n\nReport details ").append(++index);
         if (entry.getValue() > 1) text.append(" (").append(entry.getValue()).append(" occurrences)");
         text.append(":\n").append(entry.getKey());
       }
@@ -235,8 +245,7 @@ public final class ValidatorGui {
   private final JLabel status = new JLabel("Ready. Choose a PDF to validate.");
   private final JProgressBar progress = new JProgressBar();
   private final JProgressBar groupProgress = new JProgressBar();
-  private final JLabel outcome = new JLabel();
-  private final JLabel warnings = new JLabel();
+  private final JToggleButton warnings = new JToggleButton();
   private final JTextField ruleFilter = new JTextField();
   private final JLabel visibleCount = new JLabel();
   private final DefaultTableModel rows = new DefaultTableModel(new String[]{"Result", "Rule #", "Rule", "Finding"}, 0) {
@@ -288,9 +297,17 @@ public final class ValidatorGui {
     validate.setToolTipText("Run EA-PDF, PDF/A and applicable ISO 32005 checks locally.");
     stop.setToolTipText("Stop validation and retain the available findings.");
     save.setToolTipText("Save the complete validation report as JSON.");
-    ruleFilter.setToolTipText("Filter rule names with case-insensitive keywords. Press Escape to clear.");
+    ruleFilter.setToolTipText("Filter rule names with case-insensitive keywords. Press Escape to clear filters.");
+    warnings.setToolTipText("Toggle warnings-only view. Rule keywords still apply.");
+    warnings.setVisible(false);
+    status.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+    status.setFont(status.getFont().deriveFont(Font.BOLD, GUI_FONT_SIZE));
+    JPanel validationSummary = new JPanel(new BorderLayout(8, 0));
+    validationSummary.add(status, BorderLayout.CENTER);
+    validationSummary.add(warnings, BorderLayout.EAST);
     JPanel header = new JPanel(new BorderLayout(0, 10));
     header.add(input, BorderLayout.NORTH);
+    header.add(validationSummary, BorderLayout.CENTER);
     header.add(new JLabel("EA-PDF, PDF/A and applicable ISO 32005 checks run locally."), BorderLayout.SOUTH);
     content.add(header, BorderLayout.NORTH);
     table.setRowSorter(sorter);
@@ -354,12 +371,6 @@ public final class ValidatorGui {
     content.add(split, BorderLayout.CENTER);
     JPanel footer = new JPanel(new BorderLayout(8, 8));
     footer.add(new JLabel("Version " + projectVersion()), BorderLayout.WEST);
-    footer.add(status, BorderLayout.CENTER);
-    JPanel badges = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-    for (JLabel badge : List.of(outcome, warnings)) {
-      badge.setOpaque(true); badge.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8)); badge.setVisible(false);
-    }
-    badges.add(outcome); badges.add(warnings); footer.add(badges, BorderLayout.EAST);
     progress.setPreferredSize(new Dimension(0, 8));
     footer.add(progress, BorderLayout.SOUTH);
     content.add(footer, BorderLayout.SOUTH);
@@ -379,6 +390,10 @@ public final class ValidatorGui {
     });
     stop.addActionListener(event -> requestStop());
     save.addActionListener(event -> save());
+    warnings.addActionListener(event -> {
+      filterRules();
+      if (table.getRowCount() > 0) table.setRowSelectionInterval(0, 0);
+    });
     table.getSelectionModel().addListSelectionListener(event -> {
       if (!event.getValueIsAdjusting()) selectedFinding();
     });
@@ -390,7 +405,9 @@ public final class ValidatorGui {
     var escape = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
     var clearFilter = new AbstractAction() {
       @Override public void actionPerformed(ActionEvent event) {
-        ruleFilter.setText("");
+        warnings.setSelected(false);
+        if (ruleFilter.getText().isEmpty()) filterRules();
+        else ruleFilter.setText("");
         ruleFilter.requestFocusInWindow();
       }
     };
@@ -426,9 +443,11 @@ public final class ValidatorGui {
   }
 
   private void filterRules() {
+    boolean warningsOnly = warnings.isSelected();
     sorter.setRowFilter(new RowFilter<DefaultTableModel, Integer>() {
       @Override public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> entry) {
-        return matchesRule(entry.getStringValue(2), ruleFilter.getText());
+        return (!warningsOnly || "WARN".equals(entry.getStringValue(0)))
+            && matchesRule(entry.getStringValue(2), ruleFilter.getText());
       }
     });
     visibleCount.setText(running && result == null ? "Validating…" : table.getRowCount() + " / " + rows.getRowCount() + " groups");
@@ -457,11 +476,14 @@ public final class ValidatorGui {
     result = null;
     groups = List.of();
     checkedInput = null;
+    warnings.setSelected(false);
+    warnings.setVisible(false);
+    status.setOpaque(false);
+    status.setForeground(UIManager.getColor("Label.foreground"));
     rows.setRowCount(0);
     filterRules();
     detail.setText("");
     save.setEnabled(false);
-    outcome.setVisible(false); warnings.setVisible(false);
     progress.setValue(0); groupProgress.setValue(0);
   }
 
@@ -494,8 +516,6 @@ public final class ValidatorGui {
             groups = groupFindings(result.findings());
             for (FindingGroup finding : groups) rows.addRow(new Object[]{finding.level(), finding.ruleNumber(), finding.code(), finding.message()});
             filterRules();
-            status.setText("Result: " + result.status() + "    PDF/A: " + result.pdfaStatus()
-                + (result.profile().isBlank() ? "" : "    EA-PDF: " + result.profile()));
             detail.setText(result.scope());
             save.setEnabled(true);
             showOutcome();
@@ -528,7 +548,7 @@ public final class ValidatorGui {
     validate.setEnabled(!value);
     stop.setEnabled(value);
     progress.setIndeterminate(value); groupProgress.setIndeterminate(value);
-    if (value) { visibleCount.setText("Validating…"); outcome.setVisible(false); warnings.setVisible(false); }
+    if (value) visibleCount.setText("Validating…");
     else {
       progress.setValue(result == null ? 0 : 100); filterRules();
       if (result != null && table.getRowCount() > 0 && table.getSelectedRow() < 0) table.setRowSelectionInterval(0, 0);

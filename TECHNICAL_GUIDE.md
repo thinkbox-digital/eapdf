@@ -5,16 +5,10 @@ includes the Creator, Validator, Desktop Viewer 0.12.0, and Full browser reader 
 
 ## From the command line
 
-Download the [Creator CLI JAR](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.5/emailtopdfa-2.7.0-beta.5.jar).
-
-```sh
-java -Xmx2g -jar emailtopdfa-2.7.0-beta.5.jar --jobs 2 --out /tmp/eapdf-output message.eml
-```
-
-For a collection, add `--archive-profile c --archive-output /tmp/eapdf-output/archive_1c.pdf`.
-Use `m`, `mi` or `ci` for the other archive formats. See
-[conversion instructions](docs/CONVERSION_OPERATIONS.md), [Gmail setup](docs/GMAIL.md)
-and [configuration](config/README.md).
+The [command-line guide](https://thinkbox-digital.github.io/eapdf/manual/command-line/)
+has download links, commands to convert and validate an email, and the Validator
+exit codes. See [conversion operations](docs/CONVERSION_OPERATIONS.md),
+[Gmail setup](docs/GMAIL.md), and [configuration](config/README.md) for batch work.
 
 ## Reload local readers
 
@@ -56,6 +50,8 @@ Xvfb, `xwininfo`, the browser viewer's Node dependencies, and Playwright Chromiu
 For Firefox set `FIREFOX_PATH`
 and `GECKODRIVER_PATH` if the executables are outside PATH. Place the Creator GUI
 JAR alongside the Creator CLI JAR with the same stem followed by `-gui.jar`.
+If a workspace sandbox prevents Xvfb from binding its local display socket,
+run the acceptance check on a private Xvfb display outside that sandbox.
 
 ```sh
 xvfb-run -a python3 -B scripts/check_release_packages.py \

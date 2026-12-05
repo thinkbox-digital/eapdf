@@ -1,7 +1,9 @@
 package eapdf;
 
 import static eapdf.EaPdfChecks.*;
+import static eapdf.SourceHeaders.header;
 
+import eapdf.MessageSourceMatcher.Source;
 import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -631,7 +633,7 @@ final class MetadataChecks {
     report.check("EMAIL_XMP_CARDINALITY", Set.of("s", "si").contains(profile) ? emails.size() == 1 : emails.size() >= 2,
         "Profile 1" + profile + " requires " + (Set.of("s", "si").contains(profile) ? "exactly one" : "at least two") + " XMP email records.", Map.of("count", emails.size()));
     Set<String> guids = new HashSet<>();
-    SourceIndex remaining = new SourceIndex(sources);
+    MessageSourceMatcher matcher = new MessageSourceMatcher(sources);
     NativeSource nativeSource = nativeSource();
     boolean nativeInventory = nativeSource != null && nativeSource.core().attachments() != null && attachments.stream().allMatch(attachment -> {
       var owners = attachmentOwners(attachment);
@@ -677,14 +679,9 @@ final class MetadataChecks {
       for (String field : List.of("SizeInBytes", "NumberAttachments")) if (fieldElement(email, field) != null) checkInteger(email, field,
           "SizeInBytes".equals(field) ? "MESSAGE_SIZE_XMP" : "MESSAGE_ATTACHMENT_COUNT_XMP");
       for (String field : List.of("To", "From", "Cc", "Bcc")) foaf(email, field);
-      List<Source> candidates = remaining.candidates(email, emails.isEmpty());
-      if (candidates.size() > 1 && candidates.stream().map(source -> source.file().md5()).distinct().count() == 1)
-        candidates = List.of(candidates.getFirst());
-      if (candidates.size() == 1 && (sourceSpecs.size() > 1 || incomplete(candidates.getFirst()))
-          && !candidateFailures(email, candidates.getFirst()).isEmpty()) candidates = List.of();
-      if (candidates.size() == 1) {
-        Source source = candidates.getFirst();
-        remaining.remove(source);
+      Source source = matcher.takeMatch(email, emails.isEmpty(), candidate ->
+          (sourceSpecs.size() <= 1 && !incomplete(candidate)) || candidateFailures(email, candidate).isEmpty());
+      if (source != null) {
         sourceBindings.put(email, source);
         if (!emails.isEmpty()) report.check("MESSAGE_SOURCE_COVERAGE", true, "The email has one uniquely matched preserved source.",
             Map.of("Mail_GUID", guid, "source", source.file().name(), "source_md5", source.file().md5(), "source_size", source.file().size(),
@@ -728,9 +725,6 @@ final class MetadataChecks {
         : "In-Reply-To".equals(header) ? !source.nativeCore().reply().isEmpty()
         : !source.nativeCore().addresses().getOrDefault(header, List.of()).isEmpty()
           || source.nativeCore().rawAddresses().containsKey(header) && !source.nativeCore().rawAddresses().get(header).display().isEmpty());
-  }
-  boolean sourceHasSentTime() {
-    return sourceHasDate(true) || sourceBindings.values().stream().anyMatch(source -> source.nativeCore() != null && source.nativeCore().sent() != null);
   }
   boolean sourceHasDate(boolean valid) {
     for (Source source : sourceBindings.values()) {
@@ -875,9 +869,7 @@ final class MetadataChecks {
     } else types.add(part.getContentType());
   }
 
-  private record Source(EaPdfChecks.Embedded file, MimeMessage message, OutlookSource.Evidence outlook, OutlookSource.Core nativeCore) {}
   private static String stripId(String value) { return value.strip().replaceAll("^<|>$", ""); }
-  private static String header(MimeMessage message, String field) { try { String value = message.getHeader(field, " "); return value == null ? "" : value; } catch (Exception error) { return ""; } }
 
   private boolean incomplete(Source source) {
     return incompleteSources.computeIfAbsent(source, selected -> {
@@ -1407,56 +1399,6 @@ final class MetadataChecks {
     return value.substring(value.lastIndexOf('/') + 1);
   }
 
-  private static final class SourceIndex {
-    final java.util.LinkedHashSet<Source> active;
-    final Map<String, List<Source>> byId, bySize;
-    final Map<Source, Integer> order = new java.util.IdentityHashMap<>();
-    SourceIndex(List<Source> sources) {
-      active = new java.util.LinkedHashSet<>(sources);
-      byId = index(sources, source -> normal(source.nativeCore() == null ? header(source.message(), "Message-ID")
-          : source.nativeCore().text().getOrDefault("messageid", "")));
-      bySize = index(sources, source -> Long.toString(source.file().size()));
-      for (int i = 0; i < sources.size(); i++) order.put(sources.get(i), i);
-    }
-    void remove(Source source) { active.remove(source); }
-    List<Source> candidates(Element email, boolean legacy) {
-      if (legacy) return active.isEmpty() ? List.of() : List.of(active.getFirst());
-      Set<Source> eligible = new HashSet<>();
-      String id = normal(field(email, "messageid")), size = field(email, "SizeInBytes");
-      if (!field(email, "messageid").isEmpty()) eligible.addAll(byId.getOrDefault(id, List.of()));
-      if (nonnegative(size)) eligible.addAll(bySize.getOrDefault(new BigInteger(size.strip()).toString(), List.of()));
-      int best = 39;
-      List<Source> matches = new ArrayList<>();
-      for (Source source : eligible) if (active.contains(source)) {
-        int score = sourceScore(email, source);
-        if (score > best) { best = score; matches.clear(); }
-        if (score == best) matches.add(source);
-      }
-      matches.sort(java.util.Comparator.comparingInt(order::get));
-      return matches;
-    }
-  }
-
-  private static int sourceScore(Element email, Source source) {
-    int score = 0;
-    if (source.nativeCore() != null) {
-      String id = field(email, "messageid");
-      if (!id.isEmpty() && normal(id).equals(normal(source.nativeCore().text().getOrDefault("messageid", "")))) score += 100;
-      if (integerEquals(field(email, "SizeInBytes"), source.file().size())) score += 50;
-      return score;
-    }
-    String id = normal(field(email, "messageid"));
-    if (!id.isEmpty() && id.equals(normal(header(source.message(), "Message-ID")))) score += 100;
-    if (integerEquals(field(email, "SizeInBytes"), source.file().size())) score += 50;
-    try {
-      if (!field(email, "Subject").isEmpty() && normal(SourceHeaders.decoded(field(email, "Subject"))).equals(
-          normal(SourceHeaders.decoded(SourceHeaders.originalText(header(source.message(), "Subject")))))) score += 10;
-      if (source.message().getSentDate() != null && java.time.OffsetDateTime.parse(field(email, "Sent")).toInstant().equals(source.message().getSentDate().toInstant())) score += 10;
-    } catch (Exception ignored) { /* Unknown normalization supplies no match evidence. */ }
-    if (!field(email, "Raw-From").isEmpty() && normal(field(email, "Raw-From")).equals(normal(header(source.message(), "From")))) score += 5;
-    return score;
-  }
-
   private record NativeAttachment(List<String> names, String contentType, long size, String md5, Map<String, String> nestedContent) {
     NativeAttachment(List<String> names, String contentType, long size, String md5) { this(names, contentType, size, md5, Map.of()); }
   }
@@ -1507,17 +1449,17 @@ final class MetadataChecks {
     boolean attachment = "attachment".equalsIgnoreCase(part.getDisposition()) || Set.of("message/rfc822", "message/global").contains(base)
         || part.getFileName() != null && !Set.of("text/plain", "text/html").contains(base);
     if (attachment) {
-      List<String> names = new ArrayList<>();
-      if (part.getFileName() != null) names.add(part.getFileName());
+      Set<String> names = new java.util.LinkedHashSet<>();
+      addAttachmentName(names, part.getFileName());
       try {
         var type = new jakarta.mail.internet.ContentType(contentType);
-        if (type.getParameter("name") != null && !names.contains(type.getParameter("name"))) names.add(type.getParameter("name"));
+        addAttachmentName(names, type.getParameter("name"));
       } catch (jakarta.mail.internet.ParseException malformed) {
         // Preserve a complete quoted name preceding a malformed parameter; keep the raw type for comparison.
         var parameter = java.util.regex.Pattern.compile("(?i);[ \\t]*name[ \\t]*=[ \\t]*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(contentType);
         if (parameter.find()) {
           String name = parameter.group(1).replaceAll("\\\\(.)", "$1");
-          if (!names.contains(name)) names.add(name);
+          addAttachmentName(names, name);
         }
       }
       var digest = java.security.MessageDigest.getInstance("MD5");
@@ -1544,11 +1486,21 @@ final class MetadataChecks {
     }
   }
 
+  private static void addAttachmentName(Set<String> names, String name) {
+    if (name == null) return;
+    names.add(name);
+    if (name.contains("=?")) {
+      try { names.add(SourceHeaders.decoded(MimeUtility.unfold(name))); }
+      catch (IllegalArgumentException malformed) { /* Keep the original value when it cannot be decoded. */ }
+    }
+  }
+
   static boolean sameMedia(String left, String right) {
     if (left == null || right == null) return false;
     if (left.equals(right)) return true;
     try {
-      var a = new jakarta.mail.internet.ContentType(left); var b = new jakarta.mail.internet.ContentType(right);
+      var a = new jakarta.mail.internet.ContentType(MimeUtility.unfold(left));
+      var b = new jakarta.mail.internet.ContentType(MimeUtility.unfold(right));
       if (!a.getBaseType().equalsIgnoreCase(b.getBaseType())) return false;
       Map<String, String> ap = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER), bp = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
       if (a.getParameterList() != null) for (var names = a.getParameterList().getNames(); names.hasMoreElements();) { String name = names.nextElement(); ap.put(name, a.getParameter(name)); }
@@ -1668,7 +1620,6 @@ final class MetadataChecks {
   private void checkInteger(Element record, String field, String code) {
     report.check(code, simple(fieldElement(record, field)) && nonnegative(field(record, field)), "The supplied size or count must be a nonnegative XMP integer.", Map.of("field", field, "value", field(record, field)));
   }
-  static boolean integerEquals(String text, long expected) { return nonnegative(text) && new BigInteger(text.strip()).equals(BigInteger.valueOf(expected)); }
   static String baseMedia(String text) { return text.split(";", 2)[0].strip().toLowerCase(Locale.ROOT); }
   static boolean mediaType(String text) {
     if (!baseMedia(text).matches("[!#$%&'*+.^_`|~0-9a-z-]+/[!#$%&'*+.^_`|~0-9a-z-]+")) return false;

@@ -36,9 +36,11 @@ final class MboxParser {
     int envelopePrefix = envelope == null ? 0 : UnicodeBom.messagePrefixLength(envelope, "MBOX");
     long envelopeOffset = input.lastLineOffset;
     int count = 0;
+    boolean autoLength = format.equals("auto");
     while (envelope != null) {
       ProcessingLimits.checkCount(++count);
-      if (!ENVELOPE.matcher(text(envelope, envelopePrefix)).matches())
+      String separator = text(envelope, envelopePrefix);
+      if (!ENVELOPE.matcher(separator).matches())
         throw Common.fail("invalid mailbox separator at byte " + envelopeOffset);
       envelopePrefix = 0;
       long messageOffset = Math.addExact(envelopeOffset, envelope.length);
@@ -59,8 +61,14 @@ final class MboxParser {
       }
       if (!bodyStarted) throw Common.fail("mailbox message has no header/body separator");
       String headers = message.toString(StandardCharsets.ISO_8859_1);
+      // Native Thunderbird mailboxes use separators even when a message retains an old Content-Length.
+      if (count == 1 && autoLength && separator.startsWith("From - ")
+          && !MboxReader.headerValue(headers, headerPrefix, headers.length(), "X-Mozilla-Status").isBlank()
+          && !MboxReader.headerValue(headers, headerPrefix, headers.length(), "X-Mozilla-Status2").isBlank()) {
+        autoLength = false;
+      }
       String declared = MboxReader.headerValue(headers, headerPrefix, headers.length(), "Content-Length");
-      boolean lengthDelimited = format.equals("mboxcl") || format.equals("mboxcl2") || (format.equals("auto") && !declared.isBlank());
+      boolean lengthDelimited = format.equals("mboxcl") || format.equals("mboxcl2") || (autoLength && !declared.isBlank());
       if (lengthDelimited) {
         long remaining;
         try {

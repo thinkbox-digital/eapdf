@@ -1,7 +1,7 @@
 {
   "title": "EA-PDF 1.0 Specification",
   "source_sha256": "b89e7471afd3aabaa4e58bd6ca1f3241378c1596cf528023e740d9e79183dbae",
-  "rules_sha256": "5753d02350f1ff8262090c272bde6e760dfed20c5a5c97031871f8cbeebb1d21",
+  "rules_sha256": "3c67c97189fd627ff617498286c5b1cb36a0bf458e9c4c8f9c84645867ba7202",
   "extraction_note": "Specification page excerpts, with surrounding context. Layout whitespace is simplified; running headers and footers are omitted. Reviewed summaries are paraphrases, not quotations.",
   "rules": {
     "SOURCE_IN_ISOLATED": {
@@ -8179,37 +8179,6 @@
         "table": null,
         "requirement_id": "XMP-CREATEDATE",
         "predicate_order": 156,
-        "basis": "Earliest applicable linked source page; ties by section, table, source requirement and stable predicate order."
-      }
-    },
-    "XMP_CREATEDATE_SEMANTICS": {
-      "summary": "EA-PDF 1.0 section 9.8 identifies xmp:CreateDate as the EA-PDF file creation date. Actual attribution requires independent creation provenance: a valid timestamp, filesystem time, or equality, ordering or difference relative to source Sent cannot establish the creation event. Without such evidence report provenance unavailable; required field presence and XMP date validity remain separate checks.",
-      "prerequisite": "verapdf_pdfa_pass",
-      "requirements": [
-        {
-          "id": "XMP-CREATEDATE",
-          "section": "9.8",
-          "printed_pages": [
-            84
-          ],
-          "pdf_pages": [
-            91
-          ],
-          "table": null,
-          "assertion": "EA-PDF requires xmp:CreateDate to record the EA-PDF creation date with the standard XMP Date type. XMP creation time need not equal filesystem time; unknown provenance or equality with a source email date does not establish a violation.",
-          "strength": "SHALL",
-          "scope": "file",
-          "applies_when": "all profiles",
-          "evidence_needed": "PDF objects and XMP"
-        }
-      ],
-      "source_order": {
-        "printed_page": 84,
-        "pdf_page": 91,
-        "section": "9.8",
-        "table": null,
-        "requirement_id": "XMP-CREATEDATE",
-        "predicate_order": 157,
         "basis": "Earliest applicable linked source page; ties by section, table, source requirement and stable predicate order."
       }
     },

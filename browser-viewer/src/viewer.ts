@@ -353,7 +353,9 @@ function scrollFile(direction:-1|1):boolean {
   const filteredScroll=searchController.scrollFiltered(direction);if(filteredScroll!==undefined)return filteredScroll;
   if(busy||!doc||!parent||!doc.inspection.messages.length||doc.inspection.collection.value)return false;
   if(direction===1?viewport.scrollTop+viewport.clientHeight<viewport.scrollHeight-2:viewport.scrollTop>2)return false;
-  const siblings=folderFiles(parent.inspection,doc.parentFileId??''),index=siblings.findIndex(f=>f.id===doc.parentFileId);
+  const siblings=[...folderFiles(parent.inspection,doc.parentFileId??'')]
+    .sort((a,b)=>messageTree.memberIndex(parent,a)-messageTree.memberIndex(parent,b));
+  const index=siblings.findIndex(f=>f.id===doc.parentFileId);
   if(index<0||siblings[index]!.streams.filter(s=>isPdf(siblings[index]!,s)).length!==1)return false;
   void operation(async ticket=>{
     try{
@@ -434,7 +436,10 @@ function prepareBrowseSubjects(doc:BrowserDocument,ticket:number):void {
       element('subject-index-status').title=indexed.incomplete.slice(0,3).join('\n').slice(0,2048);
       element('subject-index-status').textContent=indexed.incomplete.length?`Subjects partially indexed · ${indexed.messages.length} emails read · ${indexed.incomplete.length} unreadable files.`:`Subjects ready · ${indexed.messages.length} emails. ${(indexed.notices??[]).join(' ')}`;
       element('subject-index-cancel').hidden=true;element('subject-index-progress').dataset.complete=String(!indexed.incomplete.length);element('message-count').textContent=String(indexed.messages.length);return indexed;
-    }finally{isolated.close();if(browseSession===isolated)browseSession=undefined;}
+    }finally{
+      if(ticket===generation)messageTree.sortCollectionMessages(doc);
+      isolated.close();if(browseSession===isolated)browseSession=undefined;
+    }
   })();
   if(!doc.parent)searchController.metadataWork=work;
   void work.catch(error=>{

@@ -38,7 +38,7 @@ class UnfixedRegressionTests {
     }
     Exception primaryFailure = failure;
     Path output = tempDir.resolve("fallback.pdf");
-    try (Common.JobReport job = Common.beginJob(); var capture = Common.beginPerFileLog(output)) {
+    try (Common.JobReport job = Common.beginJob(); var capture = PerFileLog.begin(output)) {
       byte[] rendered = PdfMailWriter.renderHtmlPdf("<html><body>Visible body<img src='cid:missing'/></body></html>",
           tempDir.toUri().toString(), TestSupport.fontPath(), record, false, (xhtml, baseUri, fontPath) -> {
             if (attempts.incrementAndGet() == 1) throw primaryFailure;
@@ -142,7 +142,7 @@ class UnfixedRegressionTests {
     Path output = tempDir.resolve("warnings.pdf");
     try {
       System.setOut(new java.io.PrintStream(console, true, StandardCharsets.UTF_8));
-      try (Common.JobReport job = Common.beginJob(); var capture = Common.beginPerFileLog(output)) {
+      try (Common.JobReport job = Common.beginJob(); var capture = PerFileLog.begin(output)) {
         Common.inputState("done.eml", "completed");
         Common.inputState("failed.eml", "started");
         Common.inputState("later.eml", "accepted");

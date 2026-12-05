@@ -22,6 +22,10 @@ inventory, including older packages and edited copies, are preserved. GitHub Act
 on viewer changes and attaches it to releases published from a tag that
 includes the desktop release workflow.
 
+Run the packaged desktop smoke check on Linux with an isolated `xvfb-run -a`
+display. If the sandbox prevents Xvfb from binding its display socket, run
+the GUI check in an approved shell that supports local X11 sockets.
+
 The viewer uses PDFViewFX 3.6.1 and the bundled PDFBox 3.0.8 backport.
 The bundled PDFViewFX adapter builds its orientation cache with a single
 page-tree traversal. Recheck the local adapter when updating PDFViewFX.

@@ -1,4 +1,5 @@
 import type {IndexedMessage} from './message-index.js';
+import {sentTime} from './message-order.js';
 export type ThreadNode={id:number;message:number|null;label:string;parent:number|null;children:number[];evidence:'Confirmed'|'Inferred'|null;mid:string;missingAncestors:string[];pruned?:boolean;subjectGroup?:boolean};
 export type ThreadGraph={nodes:ThreadNode[];roots:number[];duplicates:number;missing:number;cycles:number;linked:number};
 export {messageIds} from './message-identifiers.js';
@@ -60,7 +61,7 @@ export function threadGraph(messages:readonly IndexedMessage[],infer=false):Thre
   }
  }
  for(const n of nodes)if(n.parent!==null)nodes[n.parent]!.children.push(n.id);
- const dates=nodes.map(n=>{const value=n.message===null?NaN:Date.parse(messages[n.message]?.sent??'');return Number.isFinite(value)?value:Infinity;});
+ const dates=nodes.map(n=>n.message===null?Infinity:sentTime(messages[n.message]?.sent));
  for(const n of nodes)if(n.subjectGroup)for(const child of n.children)dates[n.id]=Math.min(dates[n.id]!,dates[child]!);
  const date=(id:number)=>dates[id]!;
  const compare=(a:number,b:number)=>date(a)-date(b)||a-b;
