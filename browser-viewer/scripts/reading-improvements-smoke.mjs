@@ -32,7 +32,7 @@ try{
  assert.ok(await page.locator('#text-layer').textContent());checks.push('fit width and selectable text');
  await open('tests/inspection/controls/s-bad-checksum.pdf');
  await page.locator('[data-file-id]').first().click();await ready();assert.equal(await page.locator('#diagnostics').count(),0);assert.match(await page.locator('#status').textContent(),/checksum mismatch/);checks.push('extraction refreshes checksum warning');
- await open('../examples/pst/pst_quality-attached-message_1m.pdf');
+ await open('tests/attachments/source/pst_attached_message_1m_legacy.pdf');
  assert.equal(await page.getByRole('button',{name:'Find email sources',exact:true}).count(),0);
  const linked=await page.evaluate(()=>[...document.querySelectorAll('[data-message-id]')].map(b=>b.dataset.messageId));assert.ok(linked.length>1);
  let matched=0,headers=0;for(const id of linked){await page.locator(`[data-message-id=${JSON.stringify(id)}]`).first().click();await ready();if(await page.getByRole('button',{name:/^Download .*\.eml$/i}).count())matched++;headers+=await page.locator('#files .file-name').filter({hasText:/^transport-headers/}).count();}

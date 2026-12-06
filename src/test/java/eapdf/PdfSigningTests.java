@@ -82,7 +82,7 @@ class PdfSigningTests {
     for (String algorithm : List.of("RSA", "EC")) {
       Identity identity = identity(algorithm, Instant.now().plusSeconds(86400), KeyUsage.digitalSignature);
       var config = store(identity, algorithm + ".p12", false);
-      Path input = Path.of("examples/eml/eml_Agenda_and_timeline_slides_archive_1c.pdf");
+      Path input = Path.of("browser-viewer/tests/fulltext-index/mbox_sample_1c.pdf");
       FullTextSearchIndex.verifyUnsignedBinding(input);
       Path signed = directory.resolve(algorithm + ".pdf"); Files.copy(input, signed);
       var signer = PdfSigning.load(config, PASSWORD);

@@ -1,11 +1,11 @@
 {
   "input_type": "mbox",
-  "creator_version": "1.6.0-beta.19",
+  "creator_version": "2.7.0-beta.7",
   "filename_policy": "Lower-case input type, input filename stem, _archive for multiple inputs, and EA-PDF profile. Single-message mailbox examples contain one extracted child.",
-  "creator_sha256": "551326c2de07588d390bd4d15f8f6d0f938c0655c2d01eacb9f5cf14046ac68e",
-  "validator_sha256": "259e445062a92edccf6a4ab2e787af0b1f7a379238fce370e899ebcc0e42f5a7",
-  "rulebook_sha256": "5753d02350f1ff8262090c272bde6e760dfed20c5a5c97031871f8cbeebb1d21",
-  "configuration_sha256": "42914a99a1a7997c2f7e80ef282197321db24c138b4b2cd5db3fcffa8c9df6a0",
+  "creator_sha256": "c49efdd3c877e18cfdeb11cc84ffaa9ade8fa268590fa97c2d37bd8291857be7",
+  "validator_sha256": "afb8f73a9ed8102ad5f27bab7025c925ad1b047a391d68a0598e2093e346d286",
+  "rulebook_sha256": "3c67c97189fd627ff617498286c5b1cb36a0bf458e9c4c8f9c84645867ba7202",
+  "configuration_sha256": "589bf22af9e4cf2818822b49bc1978d2e0ce4fcdfb97129ee8eb23e0ee3498e9",
   "sources": {
     "in/enron-sample.mbox": "370c41998013037bed444887b5cfe560ef74607db401f1ecbb80bf76df12251c",
     "in/enron.mbox": "ac91b223f9eaeb57f7498bc08b8eb190ef4624b7c88bb5534e3fd4934ac2dfd4"
@@ -14,15 +14,15 @@
   "archive_policy": "Every message in all listed inputs.",
   "validation": "Standalone Java validator, bundled real PDF/A and selected ISO structure checks, including collection children; default validator limits unchanged.",
   "parallelism": {
-    "creator_jobs": 2,
-    "creator_heap_mb": 2048,
-    "concurrent_formats": 1
+    "creator_jobs": 1,
+    "creator_heap_mb": 512,
+    "concurrent_formats": 2
   },
   "samples": [
     {
       "profile": "1s",
       "file": "mbox_enron-sample_1s.pdf",
-      "sha256": "5f971d6a7f863da192094dc55d51694375898f540ac8062d0b74d483d83573c1",
+      "sha256": "371aff996bc496109606f446db759b146e5d1a94682f6c57c5026a0ecec96376",
       "pages": 1,
       "inputs": [
         "in/enron-sample.mbox"
@@ -30,17 +30,17 @@
       "extracted_from": {
         "collection": "mbox_enron-sample_1c.pdf",
         "member": "<1>12_28 Power VaR_000002_1s.pdf",
-        "member_sha256": "5f971d6a7f863da192094dc55d51694375898f540ac8062d0b74d483d83573c1"
+        "member_sha256": "371aff996bc496109606f446db759b146e5d1a94682f6c57c5026a0ecec96376"
       },
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 5.095
+      "validation_seconds": 4.392
     },
     {
       "profile": "1si",
       "file": "mbox_enron-sample_1si.pdf",
-      "sha256": "9423fd924a0291ef4e4e5f22a3fb3eb53dd74b859f44149e04cd34da100c35d4",
+      "sha256": "7d54b24e754a63859bb6c5eca652a51e23a8be1a5a9ef9bcf05129cf01d6970e",
       "pages": 1,
       "inputs": [
         "in/enron-sample.mbox"
@@ -48,17 +48,17 @@
       "extracted_from": {
         "collection": "mbox_enron-sample_1ci.pdf",
         "member": "<1>12_28 Power VaR_000002_1si.pdf",
-        "member_sha256": "9423fd924a0291ef4e4e5f22a3fb3eb53dd74b859f44149e04cd34da100c35d4"
+        "member_sha256": "7d54b24e754a63859bb6c5eca652a51e23a8be1a5a9ef9bcf05129cf01d6970e"
       },
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 7.813
+      "validation_seconds": 4.695
     },
     {
       "profile": "1m",
       "file": "mbox_enron-sample_1m.pdf",
-      "sha256": "accd5a9edfc16f6289eb22e74aa9f7527425166974f7b4fa8f39feca63ff1264",
+      "sha256": "4f1c62412d93a1a80306cc95b6b5d0fe469a8d5467781eb9dea770edf5a7bf26",
       "pages": 2,
       "inputs": [
         "in/enron-sample.mbox"
@@ -67,12 +67,12 @@
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 9.111
+      "validation_seconds": 5.854
     },
     {
       "profile": "1mi",
       "file": "mbox_enron-sample_1mi.pdf",
-      "sha256": "7fc4a535b18f110dc206e60269809fe69caa026fce624d41cb1c2547eadbb901",
+      "sha256": "83aa5e7eec72043233e6e7185656d940286d7a4561acb4757a78ed9d54286034",
       "pages": 2,
       "inputs": [
         "in/enron-sample.mbox"
@@ -81,12 +81,12 @@
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 8.314
+      "validation_seconds": 4.391
     },
     {
       "profile": "1c",
       "file": "mbox_enron-sample_1c.pdf",
-      "sha256": "9b8cc281530d74ed9226b0d01af19c48c5f44f4d9b75ab3ba8573fd0fecf9a13",
+      "sha256": "d79a856f4682126802e04f2c48c0e4a0b284fa90a43ff5a14c6a94c30e6e23d1",
       "pages": 1,
       "inputs": [
         "in/enron-sample.mbox"
@@ -95,12 +95,12 @@
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 13.535
+      "validation_seconds": 8.728
     },
     {
       "profile": "1ci",
       "file": "mbox_enron-sample_1ci.pdf",
-      "sha256": "fb94ae68347d0d3ced70d7c07e0ecce4696b48d622aa072d7cb8c4fae039d71d",
+      "sha256": "2538974333293e8f25a6253e24c900d23b300290066889ea0312fb976128efa1",
       "pages": 1,
       "inputs": [
         "in/enron-sample.mbox"
@@ -109,7 +109,7 @@
       "pdfa": "PASS",
       "eapdf": "PASS",
       "selected_iso_structure": "PASS",
-      "validation_seconds": 10.604
+      "validation_seconds": 11.496
     }
   ],
   "sidecars": [],
@@ -117,24 +117,19 @@
     {
       "profile": "1m",
       "file": "mbox_enron_1m.pdf",
-      "sha256": "f309c1fe86eded8344aa8515dbec8dd93e92aefd2cf7314b61084de4c7de6994",
-      "pages": 1839,
+      "sha256": "dfbc41e869359a9c71564e70e6b5dd9fd655a77a439a71915ea80712a0f65c10",
+      "pages": 1841,
       "messages": 1433,
+      "pdfa": "PASS",
+      "eapdf": "PASS",
       "inputs": [
         "in/enron.mbox"
       ],
-      "pdfa": "ERROR",
-      "eapdf": "INCOMPLETE",
-      "selected_iso_structure": "N/A",
-      "validation_seconds": 74.976,
-      "configuration_sha256": "e4d540ebe203941c49ce4e2a6ae36421ec24bd90b6219c1761d3cbbe980561b2",
-      "creator_identity": "EmailToPDFA 1.6.0-beta.19",
-      "parallelism": {
-        "creator_jobs": 2,
-        "creator_heap_mb": 2048
+      "selected_iso_structure": "PASS",
+      "source_sha256": {
+        "in/enron.mbox": "ac91b223f9eaeb57f7498bc08b8eb190ef4624b7c88bb5534e3fd4934ac2dfd4"
       },
-      "validation_note": "PDF/A checks could not finish: org.verapdf.core.ValidationException: Caught unexpected runtime exception during validation",
-      "known_limitation": "The same bundled-veraPDF runtime exception occurred for this source/profile in beta.18; PDF/A and dependent ISO assessment are unavailable, so this example is not a conformance-passing fixture."
+      "embedded_files": 1434
     }
   ]
 }

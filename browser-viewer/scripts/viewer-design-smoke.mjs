@@ -11,7 +11,7 @@ try{
  const worker=context.serviceWorkers()[0]??await context.waitForEvent('serviceworker'),page=await context.newPage();await context.setOffline(true);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`chrome-extension://${new URL(worker.url()).host}/viewer.html`);
  const ready=()=>page.waitForFunction(()=>document.querySelector('#viewport').getAttribute('aria-busy')==='false',null,{timeout:120000});
- const fixture=resolve('../examples/pst/pst_quality-attached-message_1c.pdf');await page.locator('#file').setInputFiles(fixture);await ready();
+ const fixture=resolve('tests/attachments/source/pst_attached_message_1c_legacy.pdf');await page.locator('#file').setInputFiles(fixture);await ready();
  await page.waitForFunction(()=>document.querySelector('#subject-index-status').textContent.startsWith('Subjects ready'),null,{timeout:120000});
  const initialSubjects=await page.locator('#tree button[data-embedded-file-id] .message-subject').allTextContents();
  assert.ok(initialSubjects.includes('Feature Generators'),'subjects must appear before opening child PDFs');
@@ -20,7 +20,7 @@ try{
  const desktop=await dimensions();assert.equal(desktop.left,432);assert.equal(desktop.right,432);assert.equal(desktop.reader,desktop.workspace-desktop.left-desktop.right-desktop.dividers);assert.equal(desktop.overflow,false);assert.ok(desktop.footer<=1050);
  await page.locator('#open-search').click();await page.locator('#search-scope').selectOption('collection');await page.locator('#search').fill('email');await page.locator('#search-submit').click();await ready();
  assert.equal(await page.locator('#results-tab').getAttribute('aria-selected'),'true');assert.equal(await page.locator('#browse-panel').isVisible(),true);
- const groups=await page.locator('.result-heading').allTextContents();assert.ok(groups.length>1);assert.ok(groups.every(name=>!name.includes('pst_quality-attached-message_1c.pdf')));assert.ok(await page.locator('.match-excerpt mark').count()>0);
+ const groups=await page.locator('.result-heading').allTextContents();assert.ok(groups.length>1);assert.ok(groups.every(name=>!name.includes('pst_attached_message_1c_legacy.pdf')));assert.ok(await page.locator('.match-excerpt mark').count()>0);
  // Real search results must stay below the form inside a single panel column.
  const searchGeometry=()=>page.evaluate(()=>{const box=id=>{const r=document.querySelector(id).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height};};return {panel:box('#search-panel'),form:box('#search-form'),results:box('#collection-results'),panelScroll:document.querySelector('#search-panel').scrollTop};});
  for(const width of [1600,1100,390]){
@@ -42,7 +42,7 @@ try{
  const activeBox=await page.locator('.collection-hit[aria-current]').boundingBox(),panelBox=await page.locator('#search-panel').boundingBox();assert.ok(activeBox.y+activeBox.height<=panelBox.y+panelBox.height+1);
  await page.locator('#close-search').click();assert.ok(await page.locator('#message-filter').isVisible());
  await page.locator('#message-filter').fill('Feature');await page.locator('#filter-results button').first().waitFor();
- const filtered=await page.locator('#filter-results').innerText();assert.ok(!filtered.includes('pst_quality-attached-message_1c.pdf'));assert.ok(!filtered.includes(' / '));
+ const filtered=await page.locator('#filter-results').innerText();assert.ok(!filtered.includes('pst_attached_message_1c_legacy.pdf'));assert.ok(!filtered.includes(' / '));
  assert.equal(await page.locator('#filter-results small').count(),0,'single-message files should not repeat the subject');
  const destination=await page.locator('#filter-results button .message-subject').first().innerText();await page.locator('#filter-results button').first().click();await ready();assert.equal(await page.locator('#filter-results [aria-current] .message-subject').last().innerText(),destination);
  await page.locator('#open-search').click();

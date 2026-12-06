@@ -21,7 +21,7 @@ try{
  const before=await page.evaluate(()=>window.exportOpenCount);
  let saved=page.waitForEvent('download');await page.locator('#export-csv').click();await page.locator('#metadata-save').click();const flat=await saved;await ready();
  assert.equal(await page.evaluate(()=>window.exportOpenCount),before,'flat export must reuse loaded metadata');assert.match(await readFile(await flat.path(),'utf8'),/"Folder paths"/);
- await page.locator('#file').setInputFiles(resolve('../examples/pst/pst_quality-attached-message_1c.pdf'));await ready();
+ await page.locator('#file').setInputFiles(resolve('tests/attachments/source/pst_attached_message_1c_legacy.pdf'));await ready();
  const canvasVisible=await page.locator('#canvas').isVisible();
  await page.evaluate(()=>{window.exportDelay=1800;});let downloads=0;page.on('download',()=>downloads++);
  for(const mode of ['Cancel','Escape']){
