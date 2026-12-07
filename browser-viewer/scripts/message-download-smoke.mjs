@@ -9,7 +9,7 @@ try{
  const ready=()=>page.waitForFunction(()=>!document.querySelector('#file').disabled&&document.querySelector('#viewport').getAttribute('aria-busy')==='false');
  assert.equal(await page.locator('#download-message').isDisabled(),true);
  for(const profile of ['s','c','ci','m','mi']){
-  const path=resolve(profile==='s'?'../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf':`tests/fulltext-index/mbox_sample_1${profile}.pdf`);
+  const path=resolve(profile==='s'?'../examples/eml/eml_eml_01_403_1s.pdf':`tests/fulltext-index/mbox_sample_1${profile}.pdf`);
   await page.locator('#file').setInputFiles(path);await ready();
   let fileId,messageId;
   if(profile==='c'||profile==='ci'){

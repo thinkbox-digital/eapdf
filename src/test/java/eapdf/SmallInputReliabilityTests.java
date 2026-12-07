@@ -1,11 +1,15 @@
 package eapdf;
 
 import static org.junit.jupiter.api.Assertions.*;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,12 +22,29 @@ class SmallInputReliabilityTests {
   }
 
   @Test void nativeMsgAttachmentOrderDoesNotDependOnObjectHashCodes() throws Exception {
+    Path source = directory.resolve("two-attachments.msg");
+    var filenames = List.of("first.txt", "second.txt");
+    try (var storage = new POIFSFileSystem()) {
+      var message = storage.getRoot();
+      PreservationRegressionTests.writeMessageStorage(message, 32, "Attachment order", "Example body", filenames.size());
+      for (int i = 0; i < filenames.size(); i++) {
+        var attachment = message.createDirectory("__attach_version1.0_#0000000" + i);
+        byte[] name = (filenames.get(i) + "\0").getBytes(StandardCharsets.UTF_16LE);
+        byte[] payload = filenames.get(i).getBytes(StandardCharsets.UTF_8);
+        attachment.createDocument("__properties_version1.0", new ByteArrayInputStream(new byte[8]));
+        attachment.createDocument("__substg1.0_3707001F", new ByteArrayInputStream(name));
+        attachment.createDocument("__substg1.0_37010102", new ByteArrayInputStream(payload));
+      }
+      try (var output = Files.newOutputStream(source)) {
+        storage.writeFilesystem(output);
+      }
+    }
     // Check repeatability without inventing a required Outlook display order.
     List<String> first = null;
     for (int repetition = 0; repetition < 12; repetition++) {
-      var record = MsgReader.readMsg("in/EmailWith2Attachments.msg", "", List.of(), false);
+      var record = MsgReader.readMsg(source.toString(), "", List.of(), false);
       var names = record.associatedFiles.stream().filter(file -> file.emailAttachment).map(file -> file.filename).toList();
-      assertEquals(java.util.Set.of("Installatie handleiding.docx", "Installatiehandleiding S&I Agro.xlsx"), java.util.Set.copyOf(names));
+      assertEquals(Set.copyOf(filenames), Set.copyOf(names));
       assertEquals(2, names.size());
       if (first == null) first = names;
       else assertEquals(first, names);

@@ -10,7 +10,7 @@ try{
  page.on('console',m=>{if(m.text().startsWith('SUPPLEMENT TEST:'))console.log(m.text());});
  await page.goto(`chrome-extension://${new URL(worker.url()).host}/viewer.html`);
  await page.evaluate(()=>{const i=document.createElement('input');i.id='source-fixture';i.type='file';document.body.append(i);});
- await page.locator('#source-fixture').setInputFiles(resolve('../examples/pst/pst_quality-attached-message_1c.pdf'));
+ await page.locator('#source-fixture').setInputFiles(resolve('tests/attachments/source/pst_sample_1c.pdf'));
  const results=await page.evaluate(async()=>{
   const {BrowserSession}=await import('./browser-session.js');const input=document.querySelector('#source-fixture').files[0],results=[];
   for(const mode of ['success','failure','cancel','budget']){
@@ -18,8 +18,7 @@ try{
    const session=new BrowserSession(mode==='budget'?{maxDecodedBytes:1}:{});let proto,original;
    try{
     const doc=await session.open(input,input.name);
-    // This small fixture has direct matches; hide those to exercise the same
-    // fallback used by the real transport-header/export-ID mismatch collection.
+    // Force the child scan even where the retained Enron fixture has direct matches.
     const forceFallback=()=>{doc.inspection={...doc.inspection,files:doc.inspection.files.map(f=>f.afRelationship.value==='Supplement'?{...f,owners:{...f.owners,value:null,state:'unavailable'}}:f)};};
     const refresh=session.refresh.bind(session);session.refresh=async d=>{await refresh(d);if(!session.entries.get(d).supplementLinks)forceFallback();};forceFallback();
     proto=Object.getPrototypeOf(doc.pdf);original=proto.getDocumentAssets;let children=0;
@@ -47,7 +46,7 @@ try{
  });
  for(const r of results){
   assert.ok(r.count>0,'fixture has supplements');
-  if(r.mode==='success'){assert.equal(r.error,undefined);assert.equal(r.linked,r.count);assert.equal(r.children,7,'one scan, reused after refresh');assert.equal(r.cacheMatches,true,'cached index equals independent full scan');}
+  if(r.mode==='success'){assert.equal(r.error,undefined);assert.equal(r.linked,r.count);assert.equal(r.children,71,'one scan, reused after refresh');assert.equal(r.cacheMatches,true,'cached index equals independent full scan');}
   else if(r.mode==='cancel'){assert.match(r.error,/cancelled/);assert.equal(r.cached,false);}
   else {assert.equal(r.cached,false);assert.equal(r.linked,0);assert.ok(r.diagnostics.includes('SUPPLEMENT_ASSOCIATION_INCOMPLETE'));}
   console.log(JSON.stringify(r));

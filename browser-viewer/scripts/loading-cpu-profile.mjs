@@ -19,7 +19,7 @@ try{
   opening=page.waitForFunction(()=>document.querySelector('#viewport').getAttribute('aria-busy')==='false',{},{timeout:180000}).catch(String);
  }else{
  await page.evaluate(async()=>{const {BrowserSession}=await import('./browser-session.js');window.profileSession=new BrowserSession();const i=document.createElement('input');i.id='profile-file';i.type='file';document.body.append(i);});
- await page.locator('#profile-file').setInputFiles(resolve(process.env.EAPDF_LARGE_PDF??'../examples/pst/pst_quality-attached-message_1ci.pdf'));
+ await page.locator('#profile-file').setInputFiles(resolve(process.env.EAPDF_LARGE_PDF??'../examples/pst/pst_test_1ci.pdf'));
  opening=page.evaluate(async()=>{try{window.profileDoc=await window.profileSession.open(document.querySelector('#profile-file').files[0],'Large archive.pdf');return 'opened';}catch(e){return String(e);}});
  }
  await Promise.race([opening,new Promise(resolve=>setTimeout(resolve,Number(process.env.EAPDF_PROFILE_MS??20000)))]);

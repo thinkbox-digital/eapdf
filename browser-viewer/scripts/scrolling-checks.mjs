@@ -46,7 +46,16 @@ export async function checkScrolling(browser){
  for(const suffix of ['m','mi']){
   await browser.open(resolve(suffix==='m'?'tests/attachments/source/pst_sample_1m.pdf':'tests/attachments/source/pst_sample_1mi_legacy.pdf'));
   await browser.evaluate(()=>{const z=document.querySelector('#zoom');z.value='1';z.dispatchEvent(new Event('change'));});await browser.ready();
-  const ids=await browser.evaluate(()=>[...document.querySelectorAll('#tree [data-message-id]')].map(b=>b.dataset.messageId));
+  const ids = await browser.evaluate(() => {
+    const rows = [...document.querySelectorAll('#tree [data-message-id]')];
+    const subjects = [
+      "Power Mart '01 - Register online for your FREE exhibition pass!",
+      "New OBA's",
+      'PPL EnergyPlus Golf Outing',
+    ];
+    return subjects.map(subject => rows.find(row => row.querySelector('.message-subject')?.textContent === subject)?.dataset.messageId);
+  });
+  assert.equal(ids.filter(Boolean).length, 3, 'Expected messages are available for the physical page checks');
   const selected=()=>browser.evaluate(()=>document.querySelector('#tree [aria-current]')?.dataset.messageId??null);
   const files=()=>browser.evaluate(()=>[...document.querySelectorAll('#files [data-file-id]')].map(b=>b.dataset.fileId));
   await browser.click(`[data-message-id=${JSON.stringify(ids[0])}]`);await browser.ready();await settled(8);const firstFiles=await files();

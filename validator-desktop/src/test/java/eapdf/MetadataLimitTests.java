@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class MetadataLimitTests {
     @TempDir Path directory;
     @Test void deepMetadataIsInspectedAndSourceRemainsUnchanged() throws Exception {
-        Path original = Path.of("../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf");
+        Path original = Path.of("../examples/eml/eml_eml_01_403_1s.pdf");
         byte[] before = Files.readAllBytes(original);
         Path file = directory.resolve("deep.pdf");
         try (var pdf = Loader.loadPDF(before)) {
@@ -28,7 +28,7 @@ class MetadataLimitTests {
         assertArrayEquals(before, Files.readAllBytes(original));
     }
     @Test void xmpDepthBeyondInspectionLimitIsReportedAsUnavailable() throws Exception {
-        Path original = Path.of("../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf");
+        Path original = Path.of("../examples/eml/eml_eml_01_403_1s.pdf");
         Path file = directory.resolve("metadata-limit.pdf");
         int depth = EaPdfChecks.MAX_XMP_DEPTH + 1;
         try (var pdf = Loader.loadPDF(original.toFile())) {
@@ -46,7 +46,7 @@ class MetadataLimitTests {
         String old = System.getProperty("VALIDATOR_MAX_METADATA_BYTES");
         try {
             System.setProperty("VALIDATOR_MAX_METADATA_BYTES", "1");
-            var result = JavaValidation.validate(Path.of("../examples/pst/pst_quality-attached-message_1m.pdf"));
+            var result = JavaValidation.validate(Path.of("../examples/pst/pst_test_1m.pdf"));
             var dependent = java.util.Set.of("DPM_MAIL_GUID_MATCH", "DPM_MAIL_MESSAGEID_MATCH", "LOGICAL_TS32005_DECLARATION");
             assertFalse(result.getAsJsonArray("items").asList().stream().map(v -> v.getAsJsonObject())
                 .anyMatch(v -> "FAIL".equals(v.get("level").getAsString()) && dependent.contains(v.get("code").getAsString())));

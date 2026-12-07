@@ -1,5 +1,6 @@
 package eapdf.viewer;
 
+import com.dlsc.pdfviewfx.PDFView;
 import com.google.gson.JsonParser;
 import com.sun.javafx.application.ParametersImpl;
 import java.awt.Color;
@@ -14,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -24,7 +26,14 @@ import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageOutputStream;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.event.ActionEvent;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.control.skin.VirtualFlow;
@@ -96,11 +105,13 @@ public final class ReleaseReaderSmoke extends Application {
         await(() -> field("opening") == null && !Boolean.TRUE.equals(field("busy")),
                 "canceled opening cleanup");
         check(fx(this::current) == null, "Canceled PDF never became the active document");
+        checkSearchLifecycle(open, first, next, input.getAsJsonArray("subjects").get(0).getAsString());
         checkRenderFailureRecovery();
         checkMetadataDecoding();
         checkOrientationAndAssociatedFiles();
         runAttachmentImageChecks();
         checkLargeArchiveOpen(open);
+        checkLargeCollectionFilter(open, first);
         checkImageWindowLifecycle(open, Path.of(documents.getAsJsonObject("1s").get("path").getAsString()));
         for (var entry : documents.entrySet()) {
             String profile = entry.getKey();
@@ -155,15 +166,7 @@ public final class ReleaseReaderSmoke extends Application {
                 });
                 check(Arrays.equals(Files.readAllBytes(target), Files.readAllBytes(manifest.resolveSibling(attachment))),
                         "Desktop attachment export bytes differ");
-                var session = fx(this::current);
-                var xmp = manifest.resolveSibling("desktop-original.xmp");
-                fx(() -> {
-                    ViewerTools.exportXmp(session, xmp);
-                    return null;
-                });
-                var catalog = ViewerXmp.collect(session).packets().stream()
-                        .filter(packet -> "Catalog".equals(packet.locator())).findFirst().orElseThrow();
-                check(Arrays.equals(Files.readAllBytes(xmp), catalog.bytes()), "XMP export and browse bytes differ");
+                checkXmpBrowsing(manifest.resolveSibling("desktop-original.xmp"));
             }
         }
         System.out.println("PASS: desktop opened all six validated PDFs, navigated messages and children, and exported exact bytes.");
@@ -316,6 +319,90 @@ public final class ReleaseReaderSmoke extends Application {
         }
     }
 
+    private void checkSearchLifecycle(Method open, Path first, Path next, String query) throws Exception {
+        fx(() -> open.invoke(viewer, first));
+        await(() -> showing(first) && rendered(), "initial search document");
+        var pane = fx(() -> (ViewerSearchPane) field("searchPane"));
+        var view = fx(() -> (PDFView) field("view"));
+        var input = fx(() -> (TextField) pane.lookup(".search-field"));
+        var scope = fx(() -> (ComboBox<?>) pane.lookup(".combo-box"));
+        var count = fx(() -> (Label) pane.lookup(".search-count"));
+        fx(() -> {
+            pane.openButton().fire();
+            check(pane.isVisible(), "The toolbar button opens search");
+            input.setText(query);
+            input.fireEvent(new ActionEvent());
+            return null;
+        });
+        await(() -> !view.getSearchResults().isEmpty(), "matches in the current PDF");
+        fx(() -> {
+            scope.getSelectionModel().select(1);
+            input.fireEvent(new ActionEvent());
+            return null;
+        });
+        await(() -> pane.lookup(".archive-hit-list") != null, "all-files search results");
+        fx(() -> open.invoke(viewer, next));
+        await(() -> showing(next) && rendered(), "replacement search document");
+        fx(() -> {
+            check(!pane.isVisible() && input.getText().isEmpty() && pane.lookup(".archive-hit-list") == null
+                    && view.getSearchResults().isEmpty(), "Switching PDFs clears the previous search");
+            pane.openButton().fire();
+            input.setText(query);
+            input.fireEvent(new ActionEvent());
+            check(count.getText().startsWith("Searching"), "Closing test starts an all-files search");
+            ((Button) field("close")).fire();
+            return null;
+        });
+        await(() -> current() == null && !pane.isVisible(), "viewer closes during search");
+        fx(() -> {
+            check(count.getText().isEmpty() && pane.lookup(".archive-hit-list") == null
+                    && view.getSearchResults().isEmpty(), "Canceled search cannot repopulate the closed viewer");
+            return null;
+        });
+    }
+
+    private void checkXmpBrowsing(Path export) throws Exception {
+        var session = fx(this::current);
+        var browse = fx(() -> ((MenuButton) field("tools")).getItems().stream()
+                .filter(item -> "Browse and export XMP streams…".equals(item.getText()))
+                .findFirst().orElseThrow());
+        fx(() -> {
+            browse.fire();
+            check(Boolean.TRUE.equals(field("busy")), "XMP browse starts a tracked read");
+            ((Button) field("close")).fire();
+            check(current() == session && !Boolean.TRUE.equals(field("busy")), "Cancel keeps the PDF open");
+            return null;
+        });
+        fx(() -> {
+            check(xmpWindow() == null, "A canceled XMP read cannot open a browser");
+            browse.fire();
+            return null;
+        });
+        await(() -> xmpWindow() != null, "XMP browser");
+        var catalog = fx(() -> {
+            var window = xmpWindow();
+            var scene = window.getScene();
+            var list = (ListView<?>) scene.lookup(".list-view");
+            var packet = list.getItems().stream()
+                    .filter(item -> item instanceof ViewerXmp.Packet xmp && "Catalog".equals(xmp.locator()))
+                    .map(ViewerXmp.Packet.class::cast).findFirst().orElseThrow();
+            var preview = (TextArea) scene.lookup(".xmp-preview");
+            check(preview.getText().equals(ViewerXmp.preview(packet)), "XMP browser displays the catalog preview");
+            window.close();
+            new ViewerXmpActions(() -> session, (title, name) -> export,
+                    (title, content, width, height) -> { throw new AssertionError(title); },
+                    message -> {}, (title, error) -> { throw new AssertionError(title, error); }).exportOriginal();
+            return packet;
+        });
+        check(Arrays.equals(Files.readAllBytes(export), catalog.bytes()), "XMP export and browse bytes differ");
+    }
+
+    private static Stage xmpWindow() {
+        return Window.getWindows().stream().filter(Stage.class::isInstance).map(Stage.class::cast)
+                .filter(window -> "Browse and select XMP streams".equals(window.getTitle()))
+                .findFirst().orElse(null);
+    }
+
     private void checkSearchResultOpening() throws Exception {
         var openHit = ViewerApplication.class.getDeclaredMethod("openArchiveHit", ViewerSession.class,
                 String.class, ViewerSearch.Hit.class);
@@ -369,6 +456,171 @@ public final class ReleaseReaderSmoke extends Application {
         double rowHeight = last.getLayoutBounds().getHeight();
         double gap = flow.getViewportLength() - last.getLayoutY() - rowHeight;
         return rowHeight > 0 && gap <= rowHeight;
+    }
+
+    private void checkLargeCollectionFilter(Method open, Path message) throws Exception {
+        var fixture = Files.createTempFile("viewer-collection-filter-", ".pdf");
+        String filename = "late-archive-filename.pdf";
+        String localDateFile = "local-date.pdf";
+        try {
+            try (var document = new PDDocument(); var input = Files.newInputStream(message)) {
+                document.addPage(new PDPage());
+                var catalog = document.getDocumentCatalog();
+                var collection = new COSDictionary();
+                collection.setName(COSName.getPDFName("View"), "H");
+                var folders = new COSDictionary();
+                folders.setInt(COSName.getPDFName("ID"), 0);
+                var zulu = new COSDictionary();
+                zulu.setInt(COSName.getPDFName("ID"), 1);
+                zulu.setString(COSName.NAME, "Zulu");
+                var alpha = new COSDictionary();
+                alpha.setInt(COSName.getPDFName("ID"), 2);
+                alpha.setString(COSName.NAME, "alpha");
+                folders.setItem(COSName.getPDFName("Child"), zulu);
+                zulu.setItem(COSName.NEXT, alpha);
+                collection.setItem(COSName.getPDFName("Folders"), folders);
+                catalog.getCOSObject().setItem(COSName.COLLECTION, collection);
+                var embedded = new PDEmbeddedFile(document, input);
+                embedded.setSubtype("application/pdf");
+                var members = new LinkedHashMap<String, PDComplexFileSpecification>();
+                for (int i = 0; i < 128; i++) {
+                    String name = "earlier-" + i + ".pdf";
+                    var spec = new PDComplexFileSpecification();
+                    spec.setFile(name);
+                    spec.setEmbeddedFile(embedded);
+                    members.put(name, spec);
+                }
+                var target = new PDComplexFileSpecification();
+                target.setFile(filename);
+                target.setEmbeddedFile(embedded);
+                var item = new COSDictionary();
+                item.setString(COSName.SUBJECT, "Late catalog subject ordering test");
+                item.setString(COSName.getPDFName("From"), "Catalog sender");
+                item.setString(COSName.getPDFName("Sent"), "D:20261130233000-06'00'");
+                target.getCOSObject().setItem(COSName.getPDFName("CI"), item);
+                members.put(filename, target);
+                members.put("second-folder-alias.pdf", target);
+                var local = new PDComplexFileSpecification();
+                local.setFile(localDateFile);
+                local.setEmbeddedFile(embedded);
+                var localItem = new COSDictionary();
+                localItem.setString(COSName.SUBJECT, "Local date entry ordering test");
+                localItem.setString(COSName.getPDFName("Message-ID"), "<local-date@example.test>");
+                local.getCOSObject().setItem(COSName.getPDFName("CI"), localItem);
+                members.put(localDateFile, local);
+                var metadata = new PDMetadata(document);
+                metadata.importXMPMetadata("""
+                        <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                                 xmlns:mail="http://www.pdfa.org/eapdf/ns/meta/">
+                          <rdf:Description><mail:email><rdf:Bag>
+                            <rdf:li rdf:parseType="Resource">
+                              <mail:messageid>&lt;local-date@example.test&gt;</mail:messageid>
+                              <mail:Raw-From>Local sender</mail:Raw-From>
+                              <mail:Sent>2026-12-01T07:15:00</mail:Sent>
+                            </rdf:li>
+                          </rdf:Bag></mail:email></rdf:Description>
+                        </rdf:RDF>
+                        """.getBytes(StandardCharsets.UTF_8));
+                catalog.setMetadata(metadata);
+                var names = new PDDocumentNameDictionary(catalog);
+                var fileTree = new PDEmbeddedFilesNameTreeNode();
+                fileTree.setNames(members);
+                names.setEmbeddedFiles(fileTree);
+                catalog.setNames(names);
+                document.save(fixture.toFile());
+            }
+            fx(() -> open.invoke(viewer, fixture));
+            await(() -> showing(fixture) && rendered(), "collection filter fixture");
+            int browseRows = fx(() -> {
+                var rows = tree().getRoot().getChildren();
+                check(rowValue(rows.get(0), "title").equals("alpha") && rowValue(rows.get(1), "title").equals("Zulu"),
+                        "Sibling folders use alphabetical order");
+                check(rowValue(rows.get(2), "title").equals(filename)
+                        && rowValue(rows.get(3), "title").equals(localDateFile)
+                        && rowValue(rows.get(4), "sent").equals(""),
+                        "Opening members use sent date with unavailable dates last");
+                scrollToCollectionRow(filename);
+                return tree().getRoot().getChildren().size();
+            });
+            await(() -> showsCollectionDetails(filename, "Catalog sender", "2026-11-30"),
+                    "sender and sent date in the opening collection list");
+            fx(() -> {
+                scrollToCollectionRow(localDateFile);
+                return null;
+            });
+            await(() -> showsCollectionDetails(localDateFile, "Local sender", "2026-12-01"),
+                    "catalog sender and zone-free date in the opening collection list");
+            fx(() -> {
+                var filter = (TextField) field("filter");
+                var clear = (Button) filter.getParent().lookup(".filter-clear");
+                check(clear != null && !clear.isVisible(), "Clear button is hidden for an empty filter");
+                filter.setText("catalog subject");
+                check(clear.isVisible(), "Clear button appears for an active filter");
+                return null;
+            });
+            await(() -> !Boolean.TRUE.equals(field("scanningMail")), "collection metadata scan");
+            await(() -> showsCollectionDetails("Late catalog subject ordering test", "Catalog sender", "2026-11-30"),
+                    "sender and sent date in filtered results");
+            fx(() -> {
+                ((TextField) field("filter")).setText("local sender 2026-12-01");
+                return null;
+            });
+            await(() -> showsCollectionDetails("Local date entry ordering test", "Local sender", "2026-12-01"),
+                    "catalog sender and zone-free date in filtered results");
+            fx(() -> {
+                var tree = tree();
+                var filter = (TextField) field("filter");
+                filter.setText("ordering test");
+                var sorted = tree.getRoot().getChildren();
+                check(sorted.size() == 2 && rowValue(sorted.get(0), "title").equals("Late catalog subject ordering test")
+                        && rowValue(sorted.get(1), "title").equals("Local date entry ordering test"),
+                        "Filtered collection messages use the same oldest-first order");
+                for (String query : List.of("catalog subject", "catalog sender 2026-11-30", "archive filename")) {
+                    filter.setText(query);
+                    var results = tree.getRoot().getChildren();
+                    check(results.size() == 1 && rowValue(results.getFirst(), "asset") instanceof PdfNavigation.Asset asset
+                            && asset.name().equals(filename), "Missing or duplicate collection match for " + query);
+                }
+                filter.setText("atalog");
+                var results = tree.getRoot().getChildren();
+                check(results.size() == 1 && rowValue(results.getFirst(), "title").equals("Nothing to show"),
+                        "The Messages filter requires whole words");
+                var clear = (Button) filter.getParent().lookup(".filter-clear");
+                clear.fire();
+                check(filter.getText().isEmpty() && !clear.isVisible() && filter.getScene().getFocusOwner() == filter
+                        && tree.getRoot().getChildren().size() == browseRows, "Clear restores browsing and input focus");
+                filter.setText("archive filename");
+                select(tree, tree.getRoot().getChildren().getFirst());
+                return null;
+            });
+            await(() -> current() != null && current().parent != null && current().parent.path.equals(fixture)
+                    && current().name.equals(filename) && rendered(), "filtered collection member open");
+        } finally {
+            Files.deleteIfExists(fixture);
+        }
+        System.out.println("PASS: collection browse and filtered rows show sender and date beyond the metadata scan limit.");
+    }
+
+    private void scrollToCollectionRow(String title) throws ReflectiveOperationException {
+        var tree = tree();
+        for (var row : tree.getRoot().getChildren()) {
+            if (title.equals(rowValue(row, "title"))) {
+                tree.scrollTo(tree.getRow(row));
+                return;
+            }
+        }
+        throw new AssertionError("Collection member was absent from the opening list");
+    }
+
+    private boolean showsCollectionDetails(String title, String sender, String date) throws ReflectiveOperationException {
+        for (var node : tree().lookupAll(".message-title")) {
+            if (node instanceof Label label && title.equals(label.getText())) {
+                var details = label.getParent().lookupAll(".message-detail").stream()
+                        .map(Label.class::cast).map(Label::getText).toList();
+                return details.contains(sender) && details.contains(date);
+            }
+        }
+        return false;
     }
 
     private void checkImageWindowLifecycle(Method open, Path other) throws Exception {

@@ -180,11 +180,7 @@ final class PdfCollectionSupport {
     List<PdfCollectionSupport.FolderSection> sections = new ArrayList<>();
     for (Map.Entry<String, List<EmailRecord>> entry : groups.entrySet()) {
       List<EmailRecord> groupRecords = sortRecordsChronologically(entry.getValue());
-      PdfCollectionSupport.FolderSection section = new PdfCollectionSupport.FolderSection(entry.getKey(), groupRecords);
-      int totalSize = 0;
-      for (EmailRecord record : groupRecords) totalSize += Math.max(0, PdfMailWriter.messageMetadataSize(record));
-      section.totalSizeBytes = totalSize;
-      sections.add(section);
+      sections.add(new PdfCollectionSupport.FolderSection(entry.getKey(), groupRecords));
     }
     return sections;
   }
@@ -377,7 +373,7 @@ final class PdfCollectionSupport {
     doc.getDocumentCatalog().getCOSObject().setItem(COSName.STRUCT_TREE_ROOT, PdfDocumentParts.indirect(doc, tree));
   }
 
-  static void embedCollectionFiles(PDDocument doc, List<EmailRecord> records, List<PdfCollectionSupport.CollectionMember> members, boolean debug, boolean topLevelFolders) throws Exception {
+  static Map<EmailRecord, PDComplexFileSpecification> embedCollectionFiles(PDDocument doc, List<EmailRecord> records, List<PdfCollectionSupport.CollectionMember> members, boolean debug, boolean topLevelFolders) throws Exception {
     PDDocumentCatalog cat = doc.getDocumentCatalog();
     COSDictionary catd = cat.getCOSObject();
 
@@ -432,7 +428,7 @@ final class PdfCollectionSupport {
     efs.setNames(nameMap);
     names.setEmbeddedFiles(efs);
     cat.setNames(names);
-    MetadataSearchIndex.embed(doc, members, childFiles, nameMap);
+    return childFiles;
   }
 
   static void repairSavedTopLevelCollection(Path pdfPath, List<PdfCollectionSupport.CollectionFolder> folders, List<PdfCollectionSupport.CollectionMember> members, boolean debug) throws Exception {
@@ -465,12 +461,13 @@ final class PdfCollectionSupport {
       PdfMailWriter.setDocumentInfo(doc, records.get(0));
       PdfMailWriter.configureArchiveCatalog(doc, collectionProfile);
       addMessageCollectionDictionary(doc);
-      PdfMailWriter.addOutlines(doc, buildCollectionFrontRecord(records, collectionProfile, members));
+      PdfOutlines.addSingle(doc, buildCollectionFrontRecord(records, collectionProfile, members));
       addCollectionDPartStructure(doc, records, collectionProfile);
       PdfMailWriter.drawPageContext(doc, fontPath);
       addCollectionLogicalStructure(doc);
       PdfMailWriter.setPdfA3Metadata(doc, iccPath, records, collectionProfile);
-      embedCollectionFiles(doc, records, members, debug, false);
+      var childFiles = embedCollectionFiles(doc, records, members, debug, false);
+      MetadataSearchIndex.embed(doc, members, childFiles);
       addMessageCollectionDictionary(doc);
       Files.createDirectories(out.getParent() == null ? Paths.get(".") : out.getParent());
       SemanticStructure.balanceParentTree(doc);
@@ -833,9 +830,6 @@ static class CollectionFolder {
 static class FolderSection {
   final String folderName;
   final List<EmailRecord> records;
-  final List<MessageSegment> messageSegments = new ArrayList<>();
-  int summaryStartPage;
-  int totalSizeBytes;
 
   FolderSection(String folderName, List<EmailRecord> records) {
     this.folderName = folderName;

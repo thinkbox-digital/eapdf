@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class RuleAlignmentTests {
   private static Path samplePath(String profile) {
     String kind = profile.equals("m") || profile.equals("mi") ? "pst" : "eml";
-    return Path.of("..", "examples", kind, (kind.equals("pst") ? "pst_quality-attached-message" : "eml_Agenda_and_timeline_slides" + (profile.equals("c") || profile.equals("ci") ? "_archive" : "")) + "_1" + profile + ".pdf");
+    return Path.of("..", "examples", kind, (kind.equals("pst") ? "pst_test" : "eml_eml_01_403" + (profile.equals("c") || profile.equals("ci") ? "_archive" : "")) + "_1" + profile + ".pdf");
   }
 
   @ParameterizedTest @ValueSource(strings = {"m", "mi"})

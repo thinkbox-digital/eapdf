@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const output=resolve(process.env.BENCH_OUTPUT??'../output/banner-xmp-review-2026-11-03/viewer-opening.json');
 const inputs=(process.env.BENCH_FILES?JSON.parse(process.env.BENCH_FILES):[
- '../examples/pst/pst_quality-attached-message_1m.pdf',
+ '../examples/pst/pst_test_1m.pdf',
  '../output/banner-xmp-review-2026-11-03/unbranded/enron_1m.pdf',
  '../out/enron_1m_2.pdf','../out/enron_1c.pdf','../out/pst_21_04+April+2003+Public+2_1c.pdf'
 ]).map(p=>resolve(p));

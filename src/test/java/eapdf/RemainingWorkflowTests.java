@@ -24,7 +24,10 @@ class RemainingWorkflowTests {
         new String[]{"--out", "--debug"}, new String[]{"one.eml", "two.eml"},
         new String[]{"--jobs", "zero", "input.eml"}, new String[]{"--jobs", "-1", "input.eml"},
         new String[]{"--jobs", "0", "input.eml"}, new String[]{"--archive-profile", "s", "input.eml"},
-        new String[]{"--archive-output", "archive.pdf", "input.eml"})) {
+        new String[]{"--archive-output", "archive.pdf", "input.eml"},
+        new String[]{"--embed-source-mailbox", "input.pst"},
+        new String[]{"--embed-source-mailbox", "--archive-profile", "mi", "input.mbox"},
+        new String[]{"--archive-profile", "ci", "--embed-source-mailbox", "input.pst"})) {
       Assertions.assertThrows(Common.UserFacingException.class, () -> EmailToPDFA.parseArgs(arguments));
     }
     Assertions.assertEquals(2, EmailToPDFA.parseArgs(new String[]{"-j", "2", "--email", "a@example.org", "input.eml"}).get("jobs"));
@@ -66,11 +69,36 @@ class RemainingWorkflowTests {
     } finally {
       System.setOut(previous);
     }
-    Assertions.assertTrue(messages.toString(StandardCharsets.UTF_8).contains("unsupported extension"));
+    Assertions.assertTrue(messages.toString(StandardCharsets.UTF_8).contains("unrecognized email format"));
     Assertions.assertTrue(messages.toString(StandardCharsets.UTF_8).contains("not an Outlook MSG or RFC 822 email"));
     Path email = tempDir.resolve("valid.eml");
     Files.writeString(email, "Date: Fri, 16 Oct 2026 12:00:00 +0000\r\nSubject: Valid\r\n\r\nBody");
     Assertions.assertEquals(List.of(email.toString()), EmailToPDFA.collectInputs(tempDir.toString()));
+  }
+
+  @Test
+  void detectsThunderbirdMailboxesByTheirFirstSeparator() throws Exception {
+    String message = "\uFEFFFrom - Fri Oct 23 12:00:00 2026\r\nX-Mozilla-Status: 0001\r\n"
+        + "X-Mozilla-Status2: 00000000\r\nContent-Length: 9999\r\n"
+        + "From: sender@example.org\r\nDate: Fri, 23 Oct 2026 12:00:00 +0000\r\nSubject: Saved mail\r\n\r\nBody\r\n"
+        + "From - Fri Oct 23 12:05:00 2026\r\n"
+        + "From: sender@example.org\r\nDate: Fri, 23 Oct 2026 12:05:00 +0000\r\nSubject: Another message\r\n\r\nBody\r\n";
+    Path inbox = Files.writeString(tempDir.resolve("Inbox"), message);
+    Path dottedName = Files.writeString(tempDir.resolve("Projects.2026"), message);
+    Path index = Files.writeString(tempDir.resolve("Inbox.msf"), "// <!-- <mdb:mork:z v=\"1.4\"/> -->");
+    Path note = Files.writeString(tempDir.resolve("notes"), "From an ordinary note\n");
+
+    Assertions.assertEquals(List.of(inbox.toString(), dottedName.toString()), EmailToPDFA.collectInputs(tempDir.toString()));
+    Assertions.assertEquals(Files.size(inbox) + Files.size(dottedName), PstJobBudget.inputBytes(tempDir));
+    Assertions.assertThrows(Common.UserFacingException.class, () -> EmailToPDFA.readAny(index.toString(), "", List.of(), false));
+    Assertions.assertThrows(Common.UserFacingException.class, () -> EmailToPDFA.readAny(note.toString(), "", List.of(), false));
+    for (Path mailbox : List.of(inbox, dottedName)) {
+      var records = EmailToPDFA.readAny(mailbox.toString(), "", List.of(), false);
+      Assertions.assertEquals(2, records.size());
+      Assertions.assertEquals("mbox", records.get(0).sourceType);
+      Assertions.assertEquals(mailbox.getFileName().toString(), records.get(0).folderPath);
+      Assertions.assertEquals("Saved mail", records.get(0).subject);
+    }
   }
 
   @Test

@@ -15,7 +15,7 @@ OUT = ROOT / 'tests/fixtures/eapdf/upstream-profile-controls'
 
 
 def build(path, part, conformance, action=None):
-    with pikepdf.Pdf.new() as pdf, pikepdf.Pdf.open(ROOT / 'examples/eml/eml_Agenda_and_timeline_slides_1s.pdf') as seed:
+    with pikepdf.Pdf.new() as pdf, pikepdf.Pdf.open(ROOT / 'examples/eml/eml_eml_01_403_1s.pdf') as seed:
         page = pdf.add_blank_page(page_size=(200, 200))
         # Only the ICC output intent is reused. Page, structure and metadata
         # are independently constructed and have no email-generator semantics.

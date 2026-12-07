@@ -1,5 +1,14 @@
 package eapdf.viewer;
 
+import static eapdf.viewer.ViewerSession.rootOf;
+import static eapdf.viewer.ViewerUi.button;
+import static eapdf.viewer.ViewerUi.group;
+import static eapdf.viewer.ViewerUi.iconButton;
+import static eapdf.viewer.ViewerUi.rowIsVisible;
+import static eapdf.viewer.ViewerUi.spacer;
+import static eapdf.viewer.ViewerUi.styled;
+import static eapdf.viewer.ViewerUi.toggle;
+
 import com.dlsc.pdfviewfx.PDFBoxDocument;
 import com.dlsc.pdfviewfx.PDFView;
 import com.sun.javafx.stage.WindowHelper;
@@ -9,8 +18,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -19,10 +32,10 @@ import java.util.Properties;
 import java.util.StringJoiner;
 import java.util.function.LongConsumer;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
-import javafx.collections.ListChangeListener;
 import javafx.concurrent.Task;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
@@ -44,7 +57,6 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.SelectionMode;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -60,7 +72,6 @@ import javafx.scene.input.InputEvent;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseButton;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.BorderPane;
@@ -76,6 +87,7 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDNamedDestination;
@@ -86,9 +98,9 @@ public final class ViewerApplication extends Application {
     private static final String VERSION = viewerVersion();
     private static final boolean LINUX = "Linux".equals(System.getProperty("os.name"));
     private static final double DEFAULT_SIDEBAR_FRACTION = .27;
-    private static final int SEARCH_RESULT_HEIGHT = 68;
     static final int MAX_CHILD_DEPTH = 8;
     private static final String STYLE = ViewerApplication.class.getResource("viewer.css").toExternalForm();
+    private static final Pattern ISO_DATE_PREFIX = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
     private Stage stage;
     private ViewerSession current;
@@ -116,9 +128,7 @@ public final class ViewerApplication extends Application {
     private final Object openingCompletionLock = new Object();
     private Runnable pendingOpeningCleanup;
     private boolean stopping;
-    private volatile long searchRequest;
     private volatile long mailRequest;
-    private boolean archiveSearchRunning;
     private boolean scanningMail;
     private ViewerSession scannedSession;
     private List<ViewerMailScan.Located> scannedMessages = List.of();
@@ -129,16 +139,15 @@ public final class ViewerApplication extends Application {
     private double rightDivider;
     private double[] pendingSidebarPositions;
     private ViewerWindowState windowState;
-    private volatile long documentSearchRequest;
-    private ListView<ViewerSearch.Hit> archiveHitList;
-    private ViewerSession archiveHitRoot;
-    private String archiveHitQuery;
-
     private final BorderPane shell = styled(new BorderPane(), "viewer-shell");
     private final BorderPane reader = styled(new BorderPane(), "reader-pane");
     private final SplitPane workspace = styled(new SplitPane(), "viewer-workspace");
     private final PDFView view = new PDFView();
     private final ContinuousReader viewport = new ContinuousReader(this::onScrolledPage, this::followPageLink, this::report);
+    private final ViewerSearchPane searchPane = new ViewerSearchPane(
+            view, viewport, () -> current, () -> busy, this::openArchiveHit, this::error);
+    private final ViewerXmpActions xmpActions = new ViewerXmpActions(
+            () -> current, this::savePath, this::showWindow, this::report, this::error);
     private final Label fileName = styled(new Label(), "document-title");
     private final HBox documentLocation = styled(new HBox(), "document-location");
     private final Label status = styled(new Label(), "status-message");
@@ -155,12 +164,6 @@ public final class ViewerApplication extends Application {
     private final ListView<FileRow> files = styled(new ListView<>(), "sidebar-list", "asset-list");
     private final TextField pageNumber = styled(new TextField(), "page-field");
     private final TextField filter = styled(new TextField(), "filter-field");
-    private final TextField search = styled(new TextField(), "search-field");
-    private final Label searchCount = styled(new Label(), "search-count");
-    private final ComboBox<String> searchScope = new ComboBox<>();
-    private final Button findAction = button("Find", "Start or cancel PDF search", this::runSearch);
-    private final VBox searchBar = styled(new VBox(7), "viewer-search");
-    private final VBox archiveResults = styled(new VBox(6), "collection-results");
     private final Button parentButton = button("↑", "Return to parent PDF", this::returnToParent);
     private final Button previous = button("‹", "Previous page", () -> goPage(viewport.getPage() - 1));
     private final Button next = button("›", "Next page", () -> goPage(viewport.getPage() + 1));
@@ -169,7 +172,6 @@ public final class ViewerApplication extends Application {
     private final Button messagesToggle = button("Show messages", "Show messages pane", this::toggleMessages);
     private final Button filesToggle = button("Show files", "Show files pane", this::toggleFiles);
     private final Button downloadMessage = button("Download this message", "Download this message as a PDF", this::saveMessage);
-    private final Button searchToggle = button("Search", "Search PDFs (Ctrl+F)", this::openSearch);
     private final Button portfolioToggle = button("Portfolio view", "Show Portfolio view", this::togglePortfolio);
     private final CheckBox inferThreads = new CheckBox("Group similar subjects");
     private final ComboBox<String> zoom = styled(new ComboBox<>(), "zoom-select");
@@ -203,8 +205,6 @@ public final class ViewerApplication extends Application {
         view.setShowSearchResults(false);
         view.setShowAll(true);
         view.setOnPrintError(failure -> showError("Could not print PDF", messageOf(failure)));
-        view.getSearchResults().addListener((ListChangeListener<PDFView.SearchResult>) change -> updateSearchCount());
-        view.selectedSearchResultProperty().addListener((obs, before, after) -> updateSearchCount());
         viewport.addEventFilter(ScrollEvent.SCROLL, this::continueFolder);
 
         buildSidebars();
@@ -237,27 +237,17 @@ public final class ViewerApplication extends Application {
             event.consume();
         });
 
-        var searchPanel = styled(new VBox(8, searchHeading(), searchBar, archiveResults), "search-panel");
-        searchPanel.visibleProperty().bind(searchBar.visibleProperty());
-        searchPanel.managedProperty().bind(searchBar.visibleProperty());
-        searchPanel.setMinSize(0, 0);
-        searchPanel.setPrefWidth(580);
-        searchPanel.setMaxWidth(580);
-        searchPanel.setMaxHeight(Region.USE_PREF_SIZE);
-        archiveResults.setMinSize(0, 0);
-        VBox.setVgrow(archiveResults, Priority.ALWAYS);
-        searchBar.setMinHeight(Region.USE_PREF_SIZE);
-        var layers = new javafx.scene.layout.StackPane(shell, searchPanel);
-        javafx.scene.layout.StackPane.setAlignment(searchPanel, Pos.TOP_RIGHT);
-        javafx.scene.layout.StackPane.setMargin(searchPanel, new javafx.geometry.Insets(68, 16, 16, 16));
+        var layers = new StackPane(shell, searchPane);
+        StackPane.setAlignment(searchPane, Pos.TOP_RIGHT);
+        StackPane.setMargin(searchPane, new javafx.geometry.Insets(68, 16, 16, 16));
         shell.getTop().layoutBoundsProperty().addListener((obs, old, bounds) ->
-                javafx.scene.layout.StackPane.setMargin(searchPanel, new javafx.geometry.Insets(bounds.getHeight() + 8, 16, 16, 16)));
+                StackPane.setMargin(searchPane, new javafx.geometry.Insets(bounds.getHeight() + 8, 16, 16, 16)));
         layers.disableProperty().bind(openingOverlay.visibleProperty());
         var scene = new Scene(new StackPane(layers, openingOverlay), 1440, 920);
         scene.getStylesheets().add(STYLE);
         scene.getAccelerators().put(KeyCombination.keyCombination("Shortcut+O"), this::choosePdf);
         scene.getAccelerators().put(KeyCombination.keyCombination("Shortcut+W"), this::closeOrCancel);
-        scene.getAccelerators().put(KeyCombination.keyCombination("Shortcut+F"), this::openSearch);
+        scene.getAccelerators().put(KeyCombination.keyCombination("Shortcut+F"), searchPane::open);
         filterViewerInput(stage, scene);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (openingOverlay.isVisible()) {
@@ -267,9 +257,8 @@ public final class ViewerApplication extends Application {
                 } else if (event.isShortcutDown()) {
                     event.consume();
                 }
-            } else if (event.getCode() == KeyCode.ESCAPE && searchBar.isVisible()) {
-                showSearch(false);
-                searchToggle.requestFocus();
+            } else if (event.getCode() == KeyCode.ESCAPE && searchPane.isVisible()) {
+                searchPane.dismiss();
                 event.consume();
             }
         });
@@ -318,7 +307,6 @@ public final class ViewerApplication extends Application {
         var open = button("Open PDF…", "Open a local PDF (Ctrl+O)", this::choosePdf);
         open.getStyleClass().add("primary-button");
         open.setGraphic(ViewerGlyph.icon("folder", 17));
-        searchToggle.setGraphic(ViewerGlyph.icon("search", 17));
         tools.setGraphic(ViewerGlyph.icon("download", 17));
         close.setGraphic(ViewerGlyph.icon("close", 19));
         fileName.setMinWidth(0);
@@ -329,7 +317,7 @@ public final class ViewerApplication extends Application {
         documentLocation.setMinWidth(0);
         documentLocation.getChildren().setAll(fileName, breadcrumbs);
         HBox.setHgrow(documentLocation, Priority.ALWAYS);
-        var global = styled(group(portfolioToggle, searchToggle, tools, close), "global-actions");
+        var global = styled(group(portfolioToggle, searchPane.openButton(), tools, close), "global-actions");
         var gap = spacer();
         var header = styled(new HBox(12, brand, open, gap, documentLocation, global), "viewer-toolbar");
         header.setAlignment(Pos.CENTER_LEFT);
@@ -384,65 +372,13 @@ public final class ViewerApplication extends Application {
         downloadMessage.setGraphic(ViewerGlyph.icon("download", 17));
         tools = new MenuButton("Export metadata…");
         tools.getItems().addAll(menu("Export message CSV…", this::exportCsv),
-                menu("Export original XMP…", this::exportXmp),
-                menu("Browse and export XMP streams…", this::collectXmp),
+                menu("Export original XMP…", xmpActions::exportOriginal),
+                menu("Browse and export XMP streams…", this::browseXmp),
                 menu("Print…", this::printPdf));
         var paging = styled(group(previous, new Label("Page"), pageNumber, totalPages, next), "page-position-controls");
         var magnification = styled(group(scaleDown, zoom, scaleUp), "page-zoom-controls");
         controls = styled(new FlowPane(8, 6, parentButton, paging, magnification, downloadMessage), "viewer-controls");
         controls.setAlignment(Pos.CENTER);
-
-        search.setPromptText("Find in this PDF…");
-        search.setAccessibleText("PDF search");
-        search.setOnAction(event -> {
-            if ("This PDF".equals(searchScope.getValue()) && search.getText().equals(view.getSearchText())) selectSearchHit(1);
-            else runSearch();
-        });
-        search.setMinWidth(90);
-        search.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(search, Priority.ALWAYS);
-        findAction.setMinWidth(82);
-        findAction.setPrefWidth(82);
-        findAction.setMaxWidth(82);
-        searchScope.getItems().addAll("This PDF", "All files");
-        searchScope.getSelectionModel().selectFirst();
-        searchScope.setAccessibleText("Search scope");
-        searchScope.valueProperty().addListener((obs, before, value) -> {
-            stopArchiveSearch();
-            clearDocumentSearch();
-            clearArchiveResults();
-            searchCount.setText("");
-        });
-        var searchControls = new HBox(8, searchScope, search, findAction,
-                button("‹", "Previous search hit", () -> selectSearchHit(-1)),
-                button("›", "Next search hit", () -> selectSearchHit(1)));
-        searchControls.setAlignment(Pos.CENTER_LEFT);
-        searchCount.setMinWidth(0);
-        searchCount.setMaxWidth(Double.MAX_VALUE);
-        searchBar.getChildren().setAll(searchControls, searchCount);
-        search.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (archiveHitList == null || event.isAltDown() || event.isControlDown() || event.isMetaDown()) return;
-            if (event.getCode() == KeyCode.DOWN || event.getCode() == KeyCode.UP) {
-                activateArchiveResult(event.getCode() == KeyCode.DOWN ? 0 : archiveHitList.getItems().size() - 1);
-                event.consume();
-            }
-        });
-        showSearch(false);
-    }
-
-    private HBox searchHeading() {
-        var dismiss = styled(button("×", "Close search", () -> {
-            showSearch(false);
-            searchToggle.requestFocus();
-        }), "icon-button");
-        iconButton(dismiss, "close");
-        return styled(group(styled(new Label("Search"), "sidebar-title"), spacer(), dismiss), "search-panel-heading");
-    }
-
-    private void openSearch() {
-        if (current == null) return;
-        showSearch(true);
-        search.requestFocus();
     }
 
     private void buildWelcome() {
@@ -495,14 +431,12 @@ public final class ViewerApplication extends Application {
                     label.maxWidthProperty().bind(messageContentWidth);
                 }
                 Node content = label;
-                if (!empty && row.message() != null) {
-                    var sent = row.message().sent().strip();
-                    if (sent.matches("\\d{4}-\\d{2}-\\d{2}.*")) sent = sent.substring(0, 10);
-                    var from = styled(new Label(row.message().from()), "message-detail");
+                if (!empty && (!row.sender().isBlank() || !row.sent().isBlank())) {
+                    var from = styled(new Label(row.sender()), "message-detail");
                     from.setMinWidth(0);
                     from.setMaxWidth(Double.MAX_VALUE);
                     HBox.setHgrow(from, Priority.ALWAYS);
-                    var date = styled(new Label(sent), "message-detail");
+                    var date = styled(new Label(displaySentDate(row.sent())), "message-detail");
                     date.setMinWidth(Region.USE_PREF_SIZE);
                     var detail = new HBox(6, from, date);
                     detail.maxWidthProperty().bind(messageContentWidth);
@@ -540,6 +474,17 @@ public final class ViewerApplication extends Application {
         filter.setPromptText("Filter subject, sender or date");
         filter.setAccessibleText("Filter messages");
         filter.textProperty().addListener((obs, before, value) -> populateTree());
+        var clearFilter = styled(button("", "Clear message filter", () -> {
+            filter.clear();
+            filter.requestFocus();
+        }), "quiet", "filter-clear");
+        iconButton(clearFilter, "close");
+        clearFilter.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        clearFilter.visibleProperty().bind(filter.textProperty().isNotEmpty());
+        clearFilter.managedProperty().bind(clearFilter.visibleProperty());
+        var filterInput = new StackPane(filter, clearFilter);
+        StackPane.setAlignment(clearFilter, Pos.CENTER_RIGHT);
+        StackPane.setMargin(clearFilter, new javafx.geometry.Insets(0, 6, 0, 0));
         navigationMode.addListener((obs, before, value) -> {
             if (!syncing && value != null) {
                 updateReader();
@@ -554,7 +499,7 @@ public final class ViewerApplication extends Application {
         fileCount.getStyleClass().add("badge");
         leftPanel = styled(new VBox(10, sidebarHeader(styled(new Label("Messages"), "sidebar-title"),
                 messageCount, "‹", "Hide messages pane", this::toggleMessages),
-                filter, conversationsToggle, inferThreads, outlines, tree), "viewer-sidebar", "viewer-left");
+                filterInput, conversationsToggle, inferThreads, outlines, tree), "viewer-sidebar", "viewer-left");
 
         files.setCellFactory(ignored -> new ListCell<>() {
             {
@@ -655,23 +600,6 @@ public final class ViewerApplication extends Application {
 
     private void revealTreeRow(int row) {
         if (row >= 0 && tree.getScene() != null && !rowIsVisible(tree, ".tree-cell", row)) tree.scrollTo(row);
-    }
-
-    private static boolean rowIsVisible(Node control, String cellSelector, int row) {
-        var flow = control.lookup(".virtual-flow");
-        if (flow != null) {
-            var clip = flow.lookup(".clipped-container");
-            var visibleArea = clip == null ? flow : clip;
-            var bounds = visibleArea.localToScene(visibleArea.getBoundsInLocal());
-            for (var node : flow.lookupAll(cellSelector)) {
-                if (node instanceof javafx.scene.control.IndexedCell<?> cell
-                        && cell.isVisible() && !cell.isEmpty() && cell.getIndex() == row) {
-                    var visible = cell.localToScene(cell.getBoundsInLocal());
-                    if (visible.getMinY() >= bounds.getMinY() - 1 && visible.getMaxY() <= bounds.getMaxY() + 1) return true;
-                }
-            }
-        }
-        return false;
     }
 
     private Node fileRow(FileRow row) {
@@ -972,8 +900,7 @@ public final class ViewerApplication extends Application {
         request++;
         if (opening != null) opening.interrupt();
         mailRequest++;
-        stopArchiveSearch();
-        clearDocumentSearch();
+        searchPane.reset();
         viewport.clear();
         view.unload();
         closeSessions(current, null);
@@ -1014,7 +941,7 @@ public final class ViewerApplication extends Application {
         message = null;
         archiveOverview = session != null && session == activeNavigation && isArchive(session);
         selectedFolder = null;
-        clearDocumentSearch();
+        searchPane.clearDocumentSearch();
         viewport.clear();
         if (document == null) view.unload();
         else {
@@ -1040,10 +967,7 @@ public final class ViewerApplication extends Application {
         boolean member = session != null && session.parent != null;
         updateFormat(containerFormat, member ? rootOf(session) : null, "Container ");
         updateFormat(documentFormat, session, member ? "Member " : "");
-        if (!keepSearch) {
-            search.clear();
-            showSearch(false);
-        }
+        if (!keepSearch) searchPane.reset();
         syncing = false;
         updateReader();
         if (changedNavigation || tree.getRoot() == null) populateTree();
@@ -1155,7 +1079,7 @@ public final class ViewerApplication extends Application {
         pageNumber.setDisable(current == null);
         zoom.setDisable(current == null);
         tools.setDisable(current == null);
-        searchToggle.setDisable(current == null);
+        searchPane.openButton().setDisable(current == null);
         downloadMessage.setDisable(current == null || selectedMessage() == null);
         portfolioToggle.setDisable(busy);
         toggle(portfolioToggle, portfolioDocument(current) != null);
@@ -1302,7 +1226,7 @@ public final class ViewerApplication extends Application {
                         if (filter.getText().isBlank()) addCollection(browse, true);
                         else addFilteredArchiveMessages(browse);
                     }
-                    else for (var entry : navigationDocument.mail.messages()) addMessage(browse, entry);
+                    else for (var entry : navigationDocument.messagesByDate) addMessage(browse, entry);
                 }
             }
             messageCount.setText(java.text.NumberFormat.getIntegerInstance().format(
@@ -1346,9 +1270,13 @@ public final class ViewerApplication extends Application {
 
     private void addCollection(TreeItem<NavigationRow> root, boolean emailOnly) {
         var navigation = navigationDocument;
+        var collator = Collator.getInstance();
+        collator.setStrength(Collator.PRIMARY);
+        var orderedFolders = navigation.mail.folders().stream()
+                .sorted(Comparator.comparing(MailNavigation.Folder::name, collator)).toList();
         var folders = new HashMap<Integer, TreeItem<NavigationRow>>();
         folders.put(0, root);
-        for (var folder : navigation.mail.folders()) {
+        for (var folder : orderedFolders) {
             if (folder.id() != 0) {
                 var node = new TreeItem<>(new NavigationRow(folder.name(), "", null, null, -1, folder.id()));
                 node.setExpanded(expandedCollectionFolders.contains(folder.id()));
@@ -1359,18 +1287,18 @@ public final class ViewerApplication extends Application {
                 folders.put(folder.id(), node);
             }
         }
-        for (var folder : navigation.mail.folders()) {
+        for (var folder : orderedFolders) {
             var node = folders.get(folder.id());
             if (node == null || node == root) continue;
             var target = folder.parentId() == null ? root : folders.getOrDefault(folder.parentId(), root);
             if (target != node) target.getChildren().add(node);
         }
-        for (var asset : navigation.assets) {
-            if (emailOnly && !asset.isCollectionPdf()) continue;
+        for (var asset : emailOnly ? navigation.collectionPdfsByDate : navigation.assets) {
             if (!emailOnly && asset.nameTreeKeys().isEmpty()) continue;
             if (!matches(asset.name(), filter.getText())) continue;
             var placements = asset.nameTreeKeys().stream().map(navigation.mail::folderId).distinct().toList();
-            var row = new NavigationRow(asset.name(), asset.category(), null, asset, -1, null);
+            var headers = emailOnly ? navigation.collectionHeaders(asset) : MailNavigation.MessageHeaders.EMPTY;
+            var row = new NavigationRow(asset.name(), asset.category(), asset, headers.from(), headers.sent());
             if (placements.isEmpty()) root.getChildren().add(new TreeItem<>(row));
             for (var id : placements) {
                 var target = id == null ? root : folders.getOrDefault(id, root);
@@ -1383,18 +1311,19 @@ public final class ViewerApplication extends Application {
         addMessage(parent, entry, List.of());
     }
 
-    private void addMessage(TreeItem<NavigationRow> parent, MailNavigation.Message entry, List<String> route) {
-        if (!matches(entry.title() + " " + entry.from() + " " + entry.sent(), filter.getText())) return;
+    private boolean addMessage(TreeItem<NavigationRow> parent, MailNavigation.Message entry, List<String> route) {
+        if (!matches(messageFilterText(entry.title(), entry.from(), entry.sent()), filter.getText())) return false;
         var node = new TreeItem<>(new NavigationRow(entry.title(), (entry.from() + "   " + entry.sent()).strip(),
                 entry, null, entry.firstPage(), null, route));
         node.setExpanded(true);
         parent.getChildren().add(node);
         if (route.isEmpty()) messageRows.put(entry, node);
+        return true;
     }
 
     private void addConversations(TreeItem<NavigationRow> root) {
         if (navigationDocument.mail.collection() && !ensureScannedMessages(root)) return;
-        var routes = new java.util.IdentityHashMap<MailNavigation.Message, List<String>>();
+        var routes = new IdentityHashMap<MailNavigation.Message, List<String>>();
         if (navigationDocument.mail.collection()) {
             for (var located : scannedMessages) routes.put(located.message(), located.route());
         }
@@ -1417,11 +1346,33 @@ public final class ViewerApplication extends Application {
     }
 
     private void addFilteredArchiveMessages(TreeItem<NavigationRow> root) {
-        if (!ensureScannedMessages(root)) {
-            addCollection(root, true);
-            return;
+        var results = new TreeItem<NavigationRow>();
+        var listed = Collections.newSetFromMap(new IdentityHashMap<PdfNavigation.Asset, Boolean>());
+        if (ensureScannedMessages(root)) {
+            for (var located : scannedMessages) {
+                var route = located.route();
+                if (addMessage(results, located.message(), route) && route.size() == 1) {
+                    var asset = ViewerSearch.resolve(navigationDocument.assets, route.getFirst());
+                    if (asset != null) listed.add(asset);
+                }
+            }
         }
-        for (var located : scannedMessages) addMessage(root, located.message(), located.route());
+        // Match every listed member, including those outside the bounded child scan.
+        String query = filter.getText();
+        for (var member : navigationDocument.pdf.collectionMembers()) {
+            var asset = member.asset();
+            if (!asset.isCollectionPdf() || !listed.add(asset)) continue;
+            String subject = member.itemText(COSName.SUBJECT);
+            var headers = navigationDocument.collectionHeaders(asset);
+            if (matches(messageFilterText(asset.name() + " " + subject, headers.from(), headers.sent()), query)) {
+                String title = subject.isBlank() ? asset.name() : subject;
+                results.getChildren().add(new TreeItem<>(new NavigationRow(title, asset.name(), asset,
+                        headers.from(), headers.sent())));
+            }
+        }
+        var ordered = ViewerTools.chronological(results.getChildren(), item -> item.getValue().sent());
+        results.getChildren().clear();
+        root.getChildren().addAll(ordered);
     }
 
     private boolean ensureScannedMessages(TreeItem<NavigationRow> root) {
@@ -1878,7 +1829,7 @@ public final class ViewerApplication extends Application {
         var placements = current.parentAsset.nameTreeKeys().stream().map(parent.mail::folderId).distinct().toList();
         if (placements.size() != 1 || placements.getFirst() == null) return;
         int folder = placements.getFirst();
-        var siblings = parent.assets.stream().filter(PdfNavigation.Asset::isCollectionPdf).filter(asset -> {
+        var siblings = parent.collectionPdfsByDate.stream().filter(asset -> {
             var ids = asset.nameTreeKeys().stream().map(parent.mail::folderId).distinct().toList();
             return ids.size() == 1 && java.util.Objects.equals(ids.getFirst(), folder);
         }).toList();
@@ -1936,220 +1887,11 @@ public final class ViewerApplication extends Application {
         return page;
     }
 
-    private void showSearch(boolean visible) {
-        searchBar.setVisible(visible);
-        searchBar.setManaged(visible);
-        if (!visible) {
-            stopArchiveSearch();
-            clearDocumentSearch();
-            clearArchiveResults();
-            searchCount.setText("");
-        }
-    }
-
-    private void runSearch() {
-        if (archiveSearchRunning) {
-            stopArchiveSearch();
-            searchCount.setText("Search canceled");
-            return;
-        }
-        var query = search.getText().strip();
-        if ("All files".equals(searchScope.getValue()) && !query.isEmpty()) {
-            clearArchiveResults();
-            runArchiveSearch(query);
-            return;
-        }
-        searchThisPdf(query);
-    }
-
-    private void searchThisPdf(String query) {
-        clearDocumentSearch();
-        if (query.isEmpty() || !(view.getDocument() instanceof PDFView.SearchableDocument document)) return;
-        long token = ++documentSearchRequest;
-        var session = current;
-        view.setSearchText(query);
-        boolean reportMatches = "This PDF".equals(searchScope.getValue());
-        if (reportMatches) searchCount.setText("Searching…");
-        Thread.ofVirtual().start(() -> {
-            try {
-                var results = document instanceof ViewerRenderingDocument renderer && session != null
-                        ? renderer.search(session, query, () -> token != documentSearchRequest)
-                        : document.getSearchResults(query);
-                Platform.runLater(() -> {
-                    if (token != documentSearchRequest) return;
-                    view.getSearchResults().setAll(results);
-                    viewport.setSearchResults(results, null);
-                    updateSearchCount();
-                });
-            } catch (IOException | RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (token == documentSearchRequest && reportMatches) searchCount.setText("Could not search this PDF");
-                });
-            }
-        });
-    }
-
-    private void clearDocumentSearch() {
-        documentSearchRequest++;
-        view.setSearchText(null);
-        view.setSelectedSearchResult(null);
-        view.getSearchResults().clear();
-        viewport.setSearchResults(List.of(), null);
-    }
-
-    private void selectSearchHit(int step) {
-        if ("All files".equals(searchScope.getValue())) {
-            moveArchiveResult(step);
-            return;
-        }
-        var hits = view.getSearchResults();
-        if (hits.isEmpty()) return;
-        int old = hits.indexOf(view.getSelectedSearchResult());
-        int nextHit = old < 0 ? (step < 0 ? hits.size() - 1 : 0) : Math.floorMod(old + step, hits.size());
-        var selected = hits.get(nextHit);
-        view.setSelectedSearchResult(selected);
-        viewport.setSearchResults(hits, selected);
-        viewport.revealSearchResult(selected);
-    }
-
-    private void updateSearchCount() {
-        if (!"This PDF".equals(searchScope.getValue())) return;
-        var hits = view.getSearchResults();
-        if (hits.isEmpty()) {
-            searchCount.setText(search.getText().isBlank() ? "" : "0 hits");
-        } else {
-            int index = hits.indexOf(view.getSelectedSearchResult());
-            searchCount.setText((index < 0 ? "" : (index + 1) + " of ") + hits.size() + " hits");
-        }
-    }
-
-    private void runArchiveSearch(String query) {
-        var root = rootOf(current);
-        if (root == null) return;
-        long token = ++searchRequest;
-        archiveSearchRunning = true;
-        findAction.setText("Cancel");
-        searchCount.setText("Searching…");
-        Thread.ofVirtual().start(() -> {
-            try {
-                var indexed = EmbeddedTextSearch.search(root, query, () -> token != searchRequest);
-                var hits = indexed.isPresent() ? indexed.get() : ViewerSearch.search(root, query, () -> token != searchRequest, name ->
-                        Platform.runLater(() -> {
-                            if (token == searchRequest) searchCount.setText("Searching " + name + "…");
-                        }));
-                Platform.runLater(() -> {
-                    if (token != searchRequest) return;
-                    stopArchiveSearch();
-                    searchCount.setText(hits.size() + (hits.size() == 1 ? " result" : " results"));
-                    if (!hits.isEmpty()) showArchiveHits(root, query, hits);
-                });
-            } catch (IOException | RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (token == searchRequest) {
-                        stopArchiveSearch();
-                        error("Could not search all files", failure);
-                    }
-                });
-            }
-        });
-    }
-
-    private void stopArchiveSearch() {
-        searchRequest++;
-        archiveSearchRunning = false;
-        findAction.setText("Find");
-    }
-
-    private void showArchiveHits(ViewerSession root, String query, List<ViewerSearch.Hit> hits) {
-        var result = styled(new ListView<ViewerSearch.Hit>(), "sidebar-list", "archive-hit-list");
-        archiveHitList = result;
-        archiveHitRoot = root;
-        archiveHitQuery = query;
-        result.getItems().setAll(hits);
-        result.setAccessibleText("Search results");
-        result.setMinSize(0, 0);
-        result.setFixedCellSize(SEARCH_RESULT_HEIGHT);
-        result.setPrefHeight((double) SEARCH_RESULT_HEIGHT * hits.size() + 2);
-        result.setCellFactory(ignored -> new ListCell<>() {
-            private final Label title = styled(new Label(), "message-title");
-            private final Label snippet = styled(new Label(), "message-detail");
-            private final VBox row = new VBox(4, title, snippet);
-
-            {
-                setPrefWidth(0);
-                title.setMinWidth(0);
-                snippet.setMinWidth(0);
-                snippet.setWrapText(true);
-                snippet.setMaxHeight(34);
-                row.setMinWidth(0);
-                row.prefWidthProperty().bind(javafx.beans.binding.Bindings.max(0, widthProperty().subtract(23)));
-                setOnMouseClicked(event -> {
-                    if (!isEmpty() && event.getButton() == MouseButton.PRIMARY && event.isStillSincePress()) {
-                        activateArchiveResult(getIndex());
-                        event.consume();
-                    }
-                });
-            }
-
-            @Override
-            protected void updateItem(ViewerSearch.Hit hit, boolean empty) {
-                super.updateItem(hit, empty);
-                if (empty || hit == null) {
-                    setGraphic(null);
-                    setAccessibleText(null);
-                } else {
-                    var name = hit.path().isEmpty() ? root.name : hit.path().getLast().replaceFirst("^<\\d+>", "");
-                    title.setText(name + " · Page " + (hit.page() + 1));
-                    snippet.setText(hit.snippet());
-                    setAccessibleText(title.getText() + ". " + hit.snippet());
-                    setGraphic(row);
-                }
-            }
-        });
-        result.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.isAltDown() || event.isControlDown() || event.isMetaDown()) return;
-            switch (event.getCode()) {
-                case UP, DOWN -> moveArchiveResult(event.getCode() == KeyCode.DOWN ? 1 : -1);
-                case ENTER, SPACE -> activateArchiveResult(result.getSelectionModel().getSelectedIndex());
-                default -> { return; }
-            }
-            event.consume();
-        });
-        VBox.setVgrow(result, Priority.ALWAYS);
-        archiveResults.getChildren().setAll(result);
-        toggle(archiveResults, true);
-    }
-
-    private void moveArchiveResult(int direction) {
-        var list = archiveHitList;
-        if (list == null || list.getItems().isEmpty()) return;
-        int selected = list.getSelectionModel().getSelectedIndex();
-        activateArchiveResult(selected < 0 ? direction > 0 ? 0 : list.getItems().size() - 1 : selected + direction);
-    }
-
-    private void activateArchiveResult(int index) {
-        var list = archiveHitList;
-        if (busy || list == null || index < 0 || index >= list.getItems().size()) return;
-        list.getSelectionModel().select(index);
-        list.getFocusModel().focus(index);
-        if (!rowIsVisible(list, ".list-cell", index)) list.scrollTo(index);
-        list.requestFocus();
-        openArchiveHit(archiveHitRoot, archiveHitQuery, list.getItems().get(index));
-    }
-
-    private void clearArchiveResults() {
-        archiveHitList = null;
-        archiveHitRoot = null;
-        archiveHitQuery = null;
-        archiveResults.getChildren().clear();
-        toggle(archiveResults, false);
-    }
-
     private void openArchiveHit(ViewerSession root, String query, ViewerSearch.Hit hit) {
         if (busy || !containsSession(current, root)) return;
         if (isActiveRoute(root, hit.path())) {
             goPage(hit.page());
-            if (!query.isBlank() && !query.equals(view.getSearchText())) searchThisPdf(query);
+            searchPane.highlight(query);
             return;
         }
         String name = hit.path().isEmpty() ? root.name : hit.path().getLast().replaceFirst("^<\\d+>", "");
@@ -2191,7 +1933,7 @@ public final class ViewerApplication extends Application {
                     loaded.page = hit.page();
                     showDocument(loaded, rendered, !query.isBlank());
                     closeSessions(previousSession, root);
-                    if (!query.isBlank()) searchThisPdf(query);
+                    searchPane.highlight(query);
                 }, discard);
             } catch (IOException | RuntimeException | OutOfMemoryError failure) {
                 if (document != null) document.close();
@@ -2212,12 +1954,6 @@ public final class ViewerApplication extends Application {
             active = active.parent;
         }
         return active == root;
-    }
-
-    private static ViewerSession rootOf(ViewerSession session) {
-        if (session == null) return null;
-        while (session.parent != null) session = session.parent;
-        return session;
     }
 
     private static boolean containsSession(ViewerSession session, ViewerSession wanted) {
@@ -2320,19 +2056,7 @@ public final class ViewerApplication extends Application {
         return showDialog(dialog).orElse(null);
     }
 
-    private void exportXmp() {
-        if (current == null) return;
-        Path path = savePath("Export original XMP", "metadata.xmp");
-        if (path == null) return;
-        try {
-            ViewerTools.exportXmp(current, path);
-            report("Saved " + path.getFileName());
-        } catch (IOException | RuntimeException failure) {
-            error("Could not export XMP", failure);
-        }
-    }
-
-    private void collectXmp() {
+    private void browseXmp() {
         if (current == null || busy) return;
         var session = current;
         long token = ++request;
@@ -2344,7 +2068,7 @@ public final class ViewerApplication extends Application {
                 Platform.runLater(() -> {
                     if (token == request) {
                         setBusy(false);
-                        showXmpStreams(session, result);
+                        xmpActions.showStreams(session, result);
                     }
                 });
             } catch (IOException | RuntimeException failure) {
@@ -2358,82 +2082,12 @@ public final class ViewerApplication extends Application {
         });
     }
 
-    private void showXmpStreams(ViewerSession source, ViewerXmp.Result result) {
-        if (result.packets().isEmpty()) {
-            report(result.issues().isEmpty() ? "No XMP streams are recorded." : result.issues().getFirst());
-            return;
-        }
-        var list = styled(new ListView<ViewerXmp.Packet>(), "sidebar-list");
-        list.getItems().setAll(result.packets());
-        list.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        list.setAccessibleText("XMP streams");
-        list.setMinWidth(0);
-        list.setCellFactory(ignored -> new ListCell<>() {
-            {
-                setPrefWidth(0);
-                setWrapText(true);
-            }
-
-            @Override
-            protected void updateItem(ViewerXmp.Packet value, boolean empty) {
-                super.updateItem(value, empty);
-                setText(empty || value == null ? null : value.toString());
-            }
-        });
-        var text = xmpPreview();
-        list.getSelectionModel().selectedItemProperty().addListener((obs, previous, packet) ->
-                text.setText(packet == null ? "" : ViewerXmp.preview(packet)));
-        list.getSelectionModel().selectAll();
-        list.getSelectionModel().select(0);
-        var preview = button("Preview", "Preview the selected XMP stream", () -> {
-            var packet = list.getSelectionModel().getSelectedItem();
-            if (packet == null) return;
-            var larger = xmpPreview();
-            larger.setText(text.getText());
-            showWindow(packet.toString(), larger, 1080, 780);
-        });
-        preview.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
-        var save = button("Save ZIP…", "Save the selected XMP streams with their manifest", () -> {
-            var selected = List.copyOf(list.getSelectionModel().getSelectedItems());
-            if (selected.isEmpty()) return;
-            var path = savePath("Export XMP streams", "metadata.zip");
-            if (path == null) return;
-            try {
-                if (isSourcePath(path, source)) {
-                    report("Choose a different filename to preserve the source PDF.");
-                    return;
-                }
-                ViewerXmp.save(path, result, selected);
-                report("Saved " + path.getFileName());
-            } catch (IOException | RuntimeException failure) {
-                error("Could not save XMP streams", failure);
-            }
-        });
-        save.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(list.getSelectionModel().getSelectedItems()));
-        String note = result.packets().size() + " XMP streams";
-        if (!result.issues().isEmpty()) note += " · Some streams could not be read";
-        var panes = new SplitPane(list, text);
-        panes.setDividerPositions(.33);
-        VBox.setVgrow(panes, Priority.ALWAYS);
-        showWindow("Browse and select XMP streams",
-                styled(new VBox(12, new Label(note), panes, group(preview, save)), "xmp-browser"), 1220, 790);
-        report(note);
-    }
-
-    private static TextArea xmpPreview() {
-        var text = styled(new TextArea(), "xmp-preview");
-        text.setEditable(false);
-        text.setWrapText(true);
-        text.setAccessibleText("Original XMP preview");
-        return text;
-    }
-
     private Path savePath(String title, String name) {
         var path = choosePath(title, name);
         if (path == null) return null;
         var target = path.toAbsolutePath().normalize();
         try {
-            if (isSourcePath(target, current)) {
+            if (ViewerTools.isSourcePath(target, current)) {
                 report("Choose a different filename to preserve the open PDF.");
                 return null;
             }
@@ -2442,16 +2096,6 @@ public final class ViewerApplication extends Application {
             return null;
         }
         return target;
-    }
-
-    private static boolean isSourcePath(Path target, ViewerSession source) throws IOException {
-        for (var session = source; session != null; session = session.parent) {
-            if (target.equals(session.path.toAbsolutePath().normalize())
-                    || (Files.exists(target) && Files.exists(session.path) && Files.isSameFile(target, session.path))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private Stage showWindow(String title, Node content, int width, int height) {
@@ -2501,6 +2145,15 @@ public final class ViewerApplication extends Application {
         return actual.getLocalizedMessage() == null ? actual.getClass().getSimpleName() : actual.getLocalizedMessage();
     }
 
+    private static String displaySentDate(String sent) {
+        String value = sent.strip();
+        return ISO_DATE_PREFIX.matcher(value).lookingAt() ? value.substring(0, 10) : value;
+    }
+
+    private static String messageFilterText(String title, String sender, String sent) {
+        return title + " " + sender + " " + sent + " " + displaySentDate(sent);
+    }
+
     private static boolean matches(String value, String query) {
         if (query == null || query.isBlank()) return true;
         String haystack = " " + value.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ") + " ";
@@ -2514,42 +2167,6 @@ public final class ViewerApplication extends Application {
         var item = new MenuItem(label);
         item.setOnAction(event -> action.run());
         return item;
-    }
-
-    private static Button button(String label, String tooltip, Runnable action) {
-        var button = new Button(label);
-        button.setAccessibleText(tooltip);
-        button.setTooltip(new Tooltip(tooltip));
-        button.setOnAction(event -> action.run());
-        return button;
-    }
-
-    private static void iconButton(Button button, String glyph) {
-        if (!button.getStyleClass().contains("icon-button")) button.getStyleClass().add("icon-button");
-        button.setGraphic(ViewerGlyph.icon(glyph, 18));
-        button.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
-    }
-
-    private static HBox group(Node... children) {
-        var row = styled(new HBox(7, children), "toolbar-group");
-        row.setAlignment(Pos.CENTER_LEFT);
-        return row;
-    }
-
-    private static Region spacer() {
-        var region = new Region();
-        HBox.setHgrow(region, Priority.ALWAYS);
-        return region;
-    }
-
-    private static <T extends Node> T styled(T node, String... classes) {
-        node.getStyleClass().addAll(classes);
-        return node;
-    }
-
-    private static void toggle(Node node, boolean visible) {
-        node.setVisible(visible);
-        node.setManaged(visible);
     }
 
     private static String viewerVersion() {
@@ -2567,7 +2184,19 @@ public final class ViewerApplication extends Application {
     }
 
     private record NavigationRow(String title, String detail, MailNavigation.Message message,
-                                 PdfNavigation.Asset asset, int page, Integer folder, List<String> route, boolean overview) {
+                                 PdfNavigation.Asset asset, int page, Integer folder, List<String> route, boolean overview,
+                                 String sender, String sent) {
+        NavigationRow(String title, String detail, MailNavigation.Message message,
+                      PdfNavigation.Asset asset, int page, Integer folder, List<String> route, boolean overview) {
+            this(title, detail, message, asset, page, folder, route, overview,
+                    message == null ? "" : message.from(), message == null ? "" : message.sent());
+        }
+
+        NavigationRow(String title, String detail, PdfNavigation.Asset asset, String sender, String sent) {
+            this(title, String.join("   ", detail, sender, sent).strip(), null, asset, -1, null, List.of(), false,
+                    sender, sent);
+        }
+
         NavigationRow(String title, String detail, MailNavigation.Message message,
                       PdfNavigation.Asset asset, int page, Integer folder) {
             this(title, detail, message, asset, page, folder, List.of(), false);

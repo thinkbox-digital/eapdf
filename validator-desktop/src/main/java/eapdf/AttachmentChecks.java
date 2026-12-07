@@ -265,11 +265,11 @@ final class AttachmentChecks {
     boolean named = !filename.isEmpty() && filename.equals(nativeName(file));
     boolean digested = !checksum.isEmpty() && checksum.equalsIgnoreCase(file.md5());
     boolean source = sourceChecksum != null && sourceChecksum.equalsIgnoreCase(file.md5());
-    boolean size = MetadataChecks.integerEquals(field(attachment, "SizeInBytes"), file.size());
+    boolean size = integerEquals(field(attachment, "SizeInBytes"), file.size());
     String type = field(attachment, "Content-Type");
     boolean media = !type.isEmpty() && !file.mediaType().isEmpty() && MetadataChecks.sameMedia(type,
         file.mediaType() + ";" + string(get(file.stream(), "Mail_MediaTypeParameters")));
-    boolean empty = MetadataChecks.integerEquals(field(attachment, "SizeInBytes"), 0) && file.size() == 0;
+    boolean empty = integerEquals(field(attachment, "SizeInBytes"), 0) && file.size() == 0;
     if (!filename.isEmpty() && !(named || digested || source || empty)) return false;
     if (!checksum.isEmpty() && !digested || fieldElement(attachment, "SizeInBytes") != null && !size || !type.isEmpty() && !media) return false;
     return named || digested || source || empty || size && (media || type.isEmpty());

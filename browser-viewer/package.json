@@ -1,6 +1,6 @@
 {
   "name": "eapdf-browser-viewer",
-  "version": "1.19.0",
+  "version": "1.22.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -74,9 +74,9 @@
     "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
+    "acorn": "8.19.0",
     "esbuild": "0.28.2",
-    "playwright": "1.65.1",
-    "typescript": "7.0.2",
-    "acorn": "8.19.0"
+    "playwright": "1.65.2",
+    "typescript": "7.0.2"
   }
 }

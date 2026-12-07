@@ -18,7 +18,8 @@ try{
   BrowserSession.prototype.close=function(){if(this.options.reuseWorker)window.indexClosed++;return close.apply(this);};
  });
  const ready=()=>page.waitForFunction(()=>document.querySelector('#viewport').getAttribute('aria-busy')==='false',null,{timeout:120000});
- const fixture=resolve('../examples/pst/pst_quality-attached-message_1c.pdf');
+ // The older Enron conversion retains supplementary transport-header files.
+ const fixture=resolve('tests/attachments/source/pst_sample_1c.pdf');
  await page.locator('#file').setInputFiles(fixture);await ready();
  await page.waitForFunction(()=>window.indexChildren===2,null,{timeout:120000});
  assert.equal(await page.locator('#loading-dialog').isVisible(),false);
@@ -34,7 +35,7 @@ try{
  await page.locator('#file').setInputFiles(fixture);await ready();await page.waitForFunction(()=>document.querySelector('#subject-index-status').textContent.startsWith('Subjects ready'),null,{timeout:120000});
  assert.equal(await page.locator('#subject-index-cancel').isVisible(),false);
  const linked=await page.evaluate(()=>window.mainDocument.inspection.files.filter(f=>f.afRelationship.value==='Supplement'&&f.owners.value?.length).length);assert.ok(linked>0,'background association results must reach the displayed document');
- await page.locator('#message-filter').fill('Feature');await page.locator('#filter-results button').first().waitFor();
+ await page.locator('#message-filter').fill('Power Mart');await page.locator('#filter-results button').first().waitFor();
  assert.ok(await page.locator('#filter-results button').count()>0,'completed background index is reused for filtering');
  assert.deepEqual(errors,[]);await mkdir('test-results',{recursive:true});await writeFile('test-results/progressive-loading.json',JSON.stringify({status:'PASS',checks:['initial view usable during paused indexing','incremental subjects','child navigation during indexing','independent cancellation','stale response isolation','close resets progress','completed index reused for filtering','background file associations adopted by displayed document']},null,2)+'\n');console.log('PASS: progressive loading, navigation, cancellation and metadata reuse.');
 }finally{await context.close();}

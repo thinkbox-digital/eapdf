@@ -11,7 +11,7 @@ try{
  await page.goto(`chrome-extension://${new URL(worker.url()).host}/viewer.html`);
  await page.evaluate(async()=>{const {BrowserSession}=await import('./browser-session.js');const open=BrowserSession.prototype.open;window.collectionScans=0;window.scanDelay=0;window.forceCollectionScan=true;BrowserSession.prototype.open=async function(...args){if(this.options.reuseWorker&&!args[3]&&!document.querySelector('#cancel-search').hidden){window.collectionScans++;if(window.scanDelay)await new Promise(resolve=>setTimeout(resolve,window.scanDelay));}const doc=await open.apply(this,args);if(window.forceCollectionScan)doc.fullTextIndex=undefined;if(!this.options.reuseWorker)window.mainDocument=doc;return doc;};});
  const ready=()=>page.waitForFunction(()=>document.querySelector('#viewport').getAttribute('aria-busy')==='false',null,{timeout:180000});
- const fixture=resolve('../examples/pst/pst_quality-attached-message_1c.pdf');
+ const fixture=resolve('../examples/pst/pst_test_1c.pdf');
  const load=async()=>{await page.locator('#file').setInputFiles(fixture);await ready();};
  const click=async id=>{await page.locator(id).click();await ready();};
  const status=()=>page.locator('#search-status').textContent(),scans=()=>page.evaluate(()=>window.collectionScans);

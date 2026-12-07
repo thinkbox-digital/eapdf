@@ -4,7 +4,7 @@ import io
 import sys
 import pikepdf
 work=Path(sys.argv[1])
-source=Path('../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf')
+source=Path('../examples/eml/eml_eml_01_403_1s.pdf')
 with pikepdf.open(source) as pdf:
     for obj in pdf.objects:
         if isinstance(obj,pikepdf.Dictionary) and obj.get('/Type')==pikepdf.Name('/Filespec'):
@@ -17,7 +17,7 @@ with pikepdf.open(source) as pdf:
     pdf.save(work/'attachments.pdf')
     pdf.Root.PageMode=pikepdf.Name('/UseOutlines')
     pdf.save(work/'outlines.pdf')
-collection=Path('../examples/eml/eml_Agenda_and_timeline_slides_archive_1c.pdf')
+collection=Path('../examples/eml/eml_eml_01_403_archive_1c.pdf')
 with pikepdf.open(collection) as pdf:
     def mutate(tree):
         for kid in tree.get('/Kids',[]):

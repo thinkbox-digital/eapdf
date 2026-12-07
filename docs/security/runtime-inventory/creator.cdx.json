@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "EA-PDF creator",
-      "version": "2.7.0-beta.3"
+      "version": "2.8.0-beta.1"
     },
     "properties": [
       {
@@ -1852,23 +1852,23 @@
     },
     {
       "type": "file",
-      "name": "emailtopdfa-2.7.0-beta.3.jar",
-      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.3.jar",
+      "name": "emailtopdfa-2.8.0-beta.1.jar",
+      "bom-ref": "artifact:emailtopdfa-2.8.0-beta.1.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "db34da1d3def947ddc16453d0b26f3665d7c278ca9685b93c548cdda6a2a0d07"
+          "content": "86130938d04da9a077c08b7d62692957c206e721be4fcaa7c07a6751fec1abfd"
         }
       ]
     },
     {
       "type": "file",
-      "name": "emailtopdfa-2.7.0-beta.3-gui.jar",
-      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.3-gui.jar",
+      "name": "emailtopdfa-2.8.0-beta.1-gui.jar",
+      "bom-ref": "artifact:emailtopdfa-2.8.0-beta.1-gui.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4a9a7b85f097dd42350ae97cda942ae142acce6fe6cfd5b7e2946c659e36f849"
+          "content": "2004ea42eaf77e65b159a966662469d417567d46b4e094390019a69cc2eaa982"
         }
       ]
     }

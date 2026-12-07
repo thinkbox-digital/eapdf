@@ -15,7 +15,7 @@ import eapdf_fixture_pdf as fixture_pdf
 def main():
     output = ROOT / 'tests/fixtures/eapdf/validator-table11'
     output.mkdir(parents=True, exist_ok=True)
-    source = ROOT / 'examples/eml/eml_Agenda_and_timeline_slides_1s.pdf'
+    source = ROOT / 'examples/eml/eml_eml_01_403_1s.pdf'
     shutil.copy2(source, output / 'valid.pdf')
     cases = [dict(file='valid.pdf', expected_failures=[])]
     for filename, parent_type, tags, expected in (
@@ -59,7 +59,7 @@ def main():
     (output / 'expectations.json').write_text(json.dumps(dict(
         authority='EA-PDF 9.7 Tables 11/13; Mail_ContentField→Mail_Field approved by user 2026-10-19',
         expectation_scope='expected_failures lists custom findings; expected_upstream_failures adds inherited ISO findings for complete validation.',
-        source='examples/eml/eml_Agenda_and_timeline_slides_1s.pdf', source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        source='examples/eml/eml_eml_01_403_1s.pdf', source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
         cases=cases), indent=2) + '\n')
 if __name__ == '__main__':
     main()

@@ -3,12 +3,16 @@ package eapdf.viewer;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
+import org.apache.pdfbox.util.DateConverter;
 
 final class ViewerSession implements AutoCloseable {
     final Path path;
@@ -22,6 +26,9 @@ final class ViewerSession implements AutoCloseable {
     final PdfNavigation pdf;
     final MailNavigation mail;
     final List<PdfNavigation.Asset> assets;
+    final List<MailNavigation.Message> messagesByDate;
+    final List<PdfNavigation.Asset> collectionPdfsByDate;
+    private final Map<PdfNavigation.Asset, MailNavigation.MessageHeaders> collectionHeaders = new IdentityHashMap<>();
     final List<PdfNavigation.Bookmark> bookmarks;
     int page;
     ContinuousReader.Position position;
@@ -41,7 +48,39 @@ final class ViewerSession implements AutoCloseable {
         this.pdf = pdf;
         this.mail = mail;
         this.assets = assets;
+        this.messagesByDate = ViewerTools.chronological(mail.messages(), MailNavigation.Message::sent);
+        if (mail.collection()) {
+            for (var member : pdf.collectionMembers()) {
+                if (member.asset().isCollectionPdf()) {
+                    collectionHeaders.computeIfAbsent(member.asset(), unused -> readCollectionHeaders(member));
+                }
+            }
+        }
+        this.collectionPdfsByDate = ViewerTools.chronological(
+                assets.stream().filter(PdfNavigation.Asset::isCollectionPdf).toList(), asset -> collectionHeaders(asset).sent());
         this.bookmarks = bookmarks;
+    }
+
+    MailNavigation.MessageHeaders collectionHeaders(PdfNavigation.Asset asset) {
+        return collectionHeaders.getOrDefault(asset, MailNavigation.MessageHeaders.EMPTY);
+    }
+
+    private MailNavigation.MessageHeaders readCollectionHeaders(PdfNavigation.CollectionMember member) {
+        String from = member.itemText(COSName.getPDFName("From"));
+        String sent = member.itemText(COSName.getPDFName("Sent"));
+        if (sent.startsWith("D:")) {
+            var date = DateConverter.toCalendar(sent);
+            sent = date == null ? "" : date.toInstant().atZone(date.getTimeZone().toZoneId()).toOffsetDateTime().toString();
+        }
+        if (from.isBlank() || sent.isBlank()) {
+            // The catalog can record a local sent time even when the collection item has no PDF date.
+            var catalog = mail.collectionHeaders(member.itemText(COSName.getPDFName("Message-ID")));
+            if (catalog != null) {
+                if (from.isBlank()) from = catalog.from();
+                if (sent.isBlank()) sent = catalog.sent();
+            }
+        }
+        return new MailNavigation.MessageHeaders(from, sent);
     }
 
     static ViewerSession open(Path path, String name, ViewerSession parent, PdfNavigation.Asset asset)
@@ -74,6 +113,12 @@ final class ViewerSession implements AutoCloseable {
             if (!renderingPath.equals(path)) deleteTemporaryFile(renderingPath);
             throw error;
         }
+    }
+
+    static ViewerSession rootOf(ViewerSession session) {
+        if (session == null) return null;
+        while (session.parent != null) session = session.parent;
+        return session;
     }
 
     String breadcrumb() {

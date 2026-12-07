@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
@@ -31,11 +32,21 @@ import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
 import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem;
 
 final class PdfNavigation implements AutoCloseable {
-    static final int MAX_ASSET_BYTES = 32 * 1024 * 1024;
+    private static final int BYTES_PER_MIB = 1024 * 1024;
+    private static final int MAX_ASSET_BYTES = 32 * BYTES_PER_MIB;
+    private static final int MAX_EMBEDDED_PDF_BYTES = 64 * BYTES_PER_MIB;
 
     record Bookmark(String title, int page, int depth) {}
 
-    record CollectionMember(COSString nameTreeKey, Asset asset, COSDictionary specification) {}
+    record CollectionMember(COSString nameTreeKey, Asset asset, COSDictionary specification) {
+        String itemText(COSName field) {
+            var item = specification.getCOSDictionary(COSName.getPDFName("CI"));
+            if (item == null) return "";
+            var value = item.getDictionaryObject(field);
+            if (value instanceof COSDictionary subitem) value = subitem.getDictionaryObject(COSName.D);
+            return value instanceof COSString text ? text.getString() : "";
+        }
+    }
 
     record Asset(String name, String description, String relationship, String category, List<Integer> pages,
                  Set<String> owners, List<String> nameTreeKeys, List<AssetStream> variants,
@@ -180,7 +191,7 @@ final class PdfNavigation implements AutoCloseable {
     Path extract(AssetStream stream) throws IOException {
         Path copy = Files.createTempFile("eapdf-viewer-", ".pdf");
         try {
-            requireMatching(copyBytes(stream, copy));
+            requireMatching(copyBytes(stream, copy, MAX_EMBEDDED_PDF_BYTES));
             return copy;
         } catch (IOException | RuntimeException error) {
             deleteIncomplete(copy, error);
@@ -190,7 +201,7 @@ final class PdfNavigation implements AutoCloseable {
 
     byte[] preview(AssetStream stream) throws IOException {
         try (var output = new ByteArrayOutputStream()) {
-            requireMatching(copyBytes(stream, output));
+            requireMatching(copyBytes(stream, output, MAX_ASSET_BYTES));
             return output.toByteArray();
         }
     }
@@ -202,7 +213,7 @@ final class PdfNavigation implements AutoCloseable {
         }
         Path staging = Files.createTempFile(target.getParent(), ".eapdf-viewer-", ".part");
         try {
-            List<String> warnings = copyBytes(stream, staging);
+            List<String> warnings = copyBytes(stream, staging, MAX_ASSET_BYTES);
             try {
                 Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ignored) {
@@ -223,15 +234,16 @@ final class PdfNavigation implements AutoCloseable {
         return characterCount <= 180 ? safe : safe.substring(0, safe.offsetByCodePoints(0, 180));
     }
 
-    private static List<String> copyBytes(AssetStream stream, Path path) throws IOException {
+    private static List<String> copyBytes(AssetStream stream, Path path, int maximumBytes) throws IOException {
         try (var output = Files.newOutputStream(path)) {
-            return copyBytes(stream, output);
+            return copyBytes(stream, output, maximumBytes);
         }
     }
 
-    private static List<String> copyBytes(AssetStream stream, OutputStream output) throws IOException {
-        if (stream.declaredSize() != null && stream.declaredSize() > MAX_ASSET_BYTES) {
-            throw new IOException("Embedded asset exceeds the 32 MiB limit.");
+    private static List<String> copyBytes(AssetStream stream, OutputStream output, int maximumBytes) throws IOException {
+        String limitMessage = "Embedded asset exceeds the " + (maximumBytes / BYTES_PER_MIB) + " MiB limit.";
+        if (stream.declaredSize() != null && stream.declaredSize() > maximumBytes) {
+            throw new IOException(limitMessage);
         }
         MessageDigest digest;
         try {
@@ -240,12 +252,12 @@ final class PdfNavigation implements AutoCloseable {
             throw new IllegalStateException(impossible);
         }
         int size = 0;
-        try (var input = new DigestInputStream(PdfMetadataStreams.openAsset(stream.file().getCOSObject(), MAX_ASSET_BYTES), digest)) {
+        try (var input = new DigestInputStream(PdfMetadataStreams.openAsset(stream.file().getCOSObject(), maximumBytes), digest)) {
             byte[] buffer = new byte[8192];
             for (int read; (read = input.read(buffer)) != -1; ) {
                 if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Reading the embedded file was canceled.");
                 size += read;
-                if (size > MAX_ASSET_BYTES) throw new IOException("Embedded asset exceeds the 32 MiB limit.");
+                if (size > maximumBytes) throw new IOException(limitMessage);
                 output.write(buffer, 0, read);
             }
         }

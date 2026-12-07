@@ -37,11 +37,12 @@
     "vendor/pdfjs-patches/0010-rtl-ligatures.patch": "ce85a51ec7456d0cfa2465935d3c9ec28f681da3a269010b76d9c9d746a11527",
     "vendor/pdfjs-patches/0011-page-only-extraction.patch": "5c5147380076d0a4c0817d6d85538809446ad659872c33fa54e790a1997d99f1",
     "vendor/pdfjs-patches/0012-font-name-regex.patch": "6ad2738bfd4b646374d8daf2783e05cbc08f0031025a221d346375969ea64700",
-    "vendor/pdfjs-patches/0013-tricky-fonts.patch": "e3ecb8843c31f6975bab1ef12517d46109373d4429ee1fff0e4c635d3e437acf"
+    "vendor/pdfjs-patches/0013-tricky-fonts.patch": "e3ecb8843c31f6975bab1ef12517d46109373d4429ee1fff0e4c635d3e437acf",
+    "vendor/pdfjs-patches/0014-collection-item-text.patch": "cea8e1906895dfb6430239d24b838512e3a0e13dc31ba0560a235f7e1d8bab22"
   },
   "outputs": {
     "vendor/pdfjs-patched/pdf.mjs": "8b40947296f939f61f1b042fd805a73fd0e6f5f3b056bffed6d9ec0e07a2a095",
-    "vendor/pdfjs-patched/pdf.worker.mjs": "d0836719c1c3db43f984d9ba3642a1ca035910142f6180f840cd9a18a594fe8d"
+    "vendor/pdfjs-patched/pdf.worker.mjs": "bdb142ab621cfb48206817a527dd2daf6ae6dd593b3c647479e369d390c34a2b"
   },
   "internalEventBuildDefine": "0a475cb6-573c-46ed-869d-fa7c5839d995",
   "patches": [
@@ -57,6 +58,7 @@
     "vendor/pdfjs-patches/0010-rtl-ligatures.patch",
     "vendor/pdfjs-patches/0011-page-only-extraction.patch",
     "vendor/pdfjs-patches/0012-font-name-regex.patch",
-    "vendor/pdfjs-patches/0013-tricky-fonts.patch"
+    "vendor/pdfjs-patches/0013-tricky-fonts.patch",
+    "vendor/pdfjs-patches/0014-collection-item-text.patch"
   ]
 }

@@ -2,7 +2,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>local</groupId><artifactId>eapdf-validator</artifactId><version>2.7.0-beta.5</version>
+  <groupId>local</groupId><artifactId>eapdf-validator</artifactId><version>2.8.0-beta.1</version>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <validator.main.class>eapdf.ValidatorGui</validator.main.class>
@@ -18,9 +18,9 @@
     <repository><id>vera-dev</id><url>https://artifactory.openpreservation.org/artifactory/vera-dev</url></repository>
   </repositories>
   <dependencyManagement><dependencies>
-      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-core</artifactId><version>2.22.4</version></dependency>
-      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.22.4</version></dependency>
-      <dependency><groupId>net.sf.saxon</groupId><artifactId>Saxon-HE</artifactId><version>12.10</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-core</artifactId><version>2.23.0</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.23.0</version></dependency>
+      <dependency><groupId>net.sf.saxon</groupId><artifactId>Saxon-HE</artifactId><version>13.1</version></dependency>
       <dependency><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId><version>2.53.0</version></dependency>
       <dependency><groupId>org.jspecify</groupId><artifactId>jspecify</artifactId><version>1.0.1</version></dependency>
     <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.8-eapdf.2</version></dependency>
@@ -28,16 +28,16 @@
     <dependency><groupId>org.apache.pdfbox</groupId><artifactId>fontbox</artifactId><version>3.0.8-eapdf.1</version></dependency>
     <!-- Keep the POI runtime on an API release fixing CVE-2026-49844. -->
     <dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-api</artifactId><version>2.26.1</version></dependency>
-    <dependency><groupId>org.verapdf</groupId><artifactId>core</artifactId><version>1.31.59</version></dependency>
-    <dependency><groupId>org.verapdf</groupId><artifactId>pdf-model</artifactId><version>1.31.14</version></dependency>
+    <dependency><groupId>org.verapdf</groupId><artifactId>core</artifactId><version>1.31.61</version></dependency>
+    <dependency><groupId>org.verapdf</groupId><artifactId>pdf-model</artifactId><version>1.31.15</version></dependency>
     <!-- Update parser and validation-model together: post-EOF counts now use long. -->
-    <dependency><groupId>org.verapdf</groupId><artifactId>parser</artifactId><version>1.31.76</version></dependency>
-    <dependency><groupId>org.verapdf</groupId><artifactId>verapdf-xmp-core</artifactId><version>1.31.59</version></dependency>
+    <dependency><groupId>org.verapdf</groupId><artifactId>parser</artifactId><version>1.31.77</version></dependency>
+    <dependency><groupId>org.verapdf</groupId><artifactId>verapdf-xmp-core</artifactId><version>1.31.61</version></dependency>
   </dependencies></dependencyManagement>
   <dependencies>
     <dependency><groupId>com.beetstra.jutf7</groupId><artifactId>jutf7</artifactId><version>1.0.0</version></dependency>
     <dependency><groupId>org.apache.poi</groupId><artifactId>poi</artifactId><version>6.0.0</version></dependency>
-    <dependency><groupId>org.verapdf</groupId><artifactId>validation-model</artifactId><version>1.31.245</version>
+    <dependency><groupId>org.verapdf</groupId><artifactId>validation-model</artifactId><version>1.31.250</version>
       <exclusions><exclusion><groupId>com.sun.xml.bind</groupId><artifactId>jaxb-core</artifactId></exclusion></exclusions>
     </dependency>
     <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.8-eapdf.2</version></dependency>
@@ -71,7 +71,10 @@
         <includes><include>EA-PDF-v1.pdf</include><include>README.md</include></includes>
       </resource>
       <resource><directory>${project.basedir}/../third_party_licenses</directory><targetPath>META-INF/eapdf/third-party</targetPath><filtering>false</filtering>
-        <includes><include>jutf7-MIT.txt</include></includes>
+        <includes>
+          <include>jutf7-MIT.txt</include>
+          <include>veraPDF-XMP-Core-BSD-3-Clause.txt</include>
+        </includes>
       </resource>
       <resource><directory>src/main/java</directory><targetPath>META-INF/eapdf/modified-verapdf-sources</targetPath><filtering>false</filtering>
         <includes><include>org/verapdf/pdfa/validation/validators/BaseValidator.java</include><include>org/verapdf/pdfa/validation/validators/SpillableIdSet.java</include><include>org/verapdf/parser/XrefStreamParser.java</include><include>org/verapdf/parser/XrefProgress.java</include><include>org/verapdf/pd/structure/StructureElementAccessObject.java</include><include>org/verapdf/gf/model/impl/pd/GFPDContentStream.java</include><include>org/verapdf/as/filters/ASInFilter.java</include><include>org/verapdf/cos/COSDictionary.java</include></includes>

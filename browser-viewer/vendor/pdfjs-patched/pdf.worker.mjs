@@ -39545,6 +39545,10 @@ class DocumentAssets {
       if (!Number.isSafeInteger(value) || value < 1 || value > ceiling) throw new Error(`Invalid ${key}`);
       limits[key] = value;
     }
+    const collectionTextKeys = options.collectionTextKeys ?? [];
+    if (!Array.isArray(collectionTextKeys) || collectionTextKeys.length > 16 || collectionTextKeys.some(key => typeof key !== "string" || !key.length || key.length > 127)) {
+      throw new Error("Invalid collection text keys.");
+    }
     const files = new Map(),
       metadata = new Map(),
       diagnostics = [],
@@ -39572,6 +39576,35 @@ class DocumentAssets {
       if (depth > limits.maxDepth || visits >= limits.maxObjects) return stop(loc);
       visits++;
       return true;
+    };
+    let collectionTextBytes = 0,
+      collectionTextLimitReported = false;
+    const readCollectionText = (spec, loc) => {
+      if (!collectionTextKeys.length) return undefined;
+      try {
+        const item = spec.get("CI");
+        if (!(item instanceof Dict)) return undefined;
+        const values = [];
+        for (const key of new Set(collectionTextKeys)) {
+          const raw = item.get(key);
+          const value = raw instanceof Dict ? raw.get("D") : raw;
+          if (typeof value !== "string") continue;
+          const bytes = (key.length + value.length) * 2;
+          if (value.length > 4096 || collectionTextBytes + bytes > limits.maxMetadataBytes) {
+            if (!collectionTextLimitReported) {
+              collectionTextLimitReported = true;
+              report("COLLECTION_ITEM_LIMIT", loc);
+            }
+            continue;
+          }
+          collectionTextBytes += bytes;
+          values.push([key, stringToPDFString(value, true)]);
+        }
+        return values.length ? Object.fromEntries(values) : undefined;
+      } catch (error) {
+        report("COLLECTION_ITEM_UNAVAILABLE", loc, error);
+        return undefined;
+      }
     };
     const add = (raw, origin) => {
       const loc = locator(raw, origin.locator.path + "/Filespec");
@@ -39621,7 +39654,11 @@ class DocumentAssets {
               });else report("INVALID_EMBEDDED_STREAM", sloc);
             }
           }
+          const collectionText = readCollectionText(spec, loc);
           files.set(loc.path, {
+            ...(collectionText && {
+              collectionText
+            }),
             locator: loc,
             filename: scalar(spec.get("F")),
             unicodeFilename: scalar(spec.get("UF")),

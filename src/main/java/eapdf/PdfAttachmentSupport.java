@@ -10,6 +10,10 @@ import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.URLDecoder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -35,7 +39,6 @@ import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
-import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
 
 final class PdfAttachmentSupport {
   private PdfAttachmentSupport() {}
@@ -49,8 +52,25 @@ final class PdfAttachmentSupport {
         Common.md5Hex(bytes), description, mime, relationship, addFirst);
   }
 
+  static List<PdfMetadataWriter.Asset> embedSourceMailboxes(PDDocument doc, List<Path> mailboxes) throws Exception {
+    List<PdfMetadataWriter.Asset> assets = new ArrayList<>();
+    for (Path path : mailboxes) {
+      String mime = EmailToPDFA.inputKind(path) == EmailToPDFA.InputKind.PST ? "application/vnd.ms-outlook-pst" : "application/mbox";
+      long size = Files.size(path);
+      MessageDigest digest = MessageDigest.getInstance("MD5");
+      try (var input = new DigestInputStream(Files.newInputStream(path), digest)) {
+        var spec = embedStandaloneCatalogStream(doc, path.getFileName().toString(), input, size, null,
+            "Original source mailbox", mime, "Source", false);
+        String checksum = HexFormat.of().formatHex(digest.digest());
+        setEmbeddedChecksum(spec.getEmbeddedFile(), checksum);
+        assets.add(new PdfMetadataWriter.Asset(spec.getFileUnicode(), size, mime, checksum, "Source", false));
+      }
+    }
+    return assets;
+  }
+
   private static PDComplexFileSpecification embedStandaloneCatalogStream(PDDocument doc, String filename, java.io.InputStream input,
-      int size, String checksum, String description, String mime, String relationship, boolean addFirst) throws Exception {
+      long size, String checksum, String description, String mime, String relationship, boolean addFirst) throws Exception {
     PDDocumentCatalog cat = doc.getDocumentCatalog();
     COSDictionary catd = cat.getCOSObject();
     COSArray afArray = (COSArray) catd.getDictionaryObject(COSName.getPDFName("AF"));
@@ -72,15 +92,16 @@ final class PdfAttachmentSupport {
     boolean collection = catd.containsKey(COSName.getPDFName("Collection"));
     String key = uniqueAttachmentKey(nameMap, collection ? Common.collectionFilename(filename) : filename);
     PDComplexFileSpecification fs = new PDComplexFileSpecification();
-    fs.setFile(collection ? key : Common.portablePdfFilename(filename));
-    fs.setFileUnicode(collection ? key : Common.portablePdfFilename(filename));
+    fs.setFile(key);
+    fs.setFileUnicode(key);
 
     PDEmbeddedFile ef = new PDEmbeddedFile(doc, input, COSName.FLATE_DECODE);
     ef.setSubtype(mime);
-    ef.setSize(size);
+
     Calendar now = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
     ef.setCreationDate(now);
     ef.setModDate(now);
+    ef.getCOSObject().getCOSDictionary(COSName.PARAMS).setLong(COSName.SIZE, size);
     setEmbeddedChecksum(ef, checksum);
     fs.setEmbeddedFile(ef);
     fs.setEmbeddedFileUnicode(ef);
@@ -200,14 +221,6 @@ final class PdfAttachmentSupport {
     }
   }
 
-  static void configureLinkAnnotation(PDAnnotationLink annotation, PDRectangle rect) {
-    if (annotation == null || rect == null) return;
-    annotation.setRectangle(rect);
-    PDBorderStyleDictionary border = new PDBorderStyleDictionary();
-    border.setWidth(0);
-    annotation.setBorderStyle(border);
-    annotation.setPrinted(true);
-  }
 static class ArchiveEmbeddedFilePlan {
   final List<EmailRecord> owners = new ArrayList<>();
   final EmailRecord record;

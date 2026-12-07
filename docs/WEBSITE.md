@@ -13,9 +13,11 @@ Releases and Packages. Pages serves documentation only, not an email-processing 
   docs/ARCHITECTURE.md for architectural decisions. docs/README.md maps ownership.
 - Edit the original Markdown files for reference and developer guides.
   `SOURCES` in `scripts/build_documentation.py` is the explicit publication list.
-- Edit the root `README.md` for the website homepage. The build serves the linked
-  manuals, project screenshots, architecture diagram, featured archive and examples ZIP on Pages.
-- Edit `docs/site/` for downloads, privacy and the stylesheet.
+- Edit `docs/site/index.md` for the website homepage and quick start. The build
+  serves the linked manuals, project screenshots, architecture diagram, featured
+  archive and examples ZIP on Pages.
+- Edit `docs/site/` for downloads, privacy and the stylesheet. The repository
+  landing page uses the root `README.md`.
 - Edit `mkdocs.yml` for navigation and theme settings. Change
   `--eapdf-content-width` in `docs/site/stylesheets/extra.css` to adjust width.
 
@@ -43,8 +45,8 @@ Remove these task-owned temporary directories when finished.
 ## Publish
 
 The **Documentation** Actions workflow builds pull requests without publishing.
-A push to `main` builds the current Full Desktop Viewer, opens the example 1m
-archive, and captures the selected email. GitHub Pages deploys the screenshot
+A push to `main` builds the current Full Desktop Viewer, opens the Planning
+Meeting 1c collection, and captures its first email. GitHub Pages deploys the screenshot
 with the website homepage. The repository README displays the checked-in capture.
 Maintainers can also run it manually. The deployment job alone has Pages and OIDC
 write permissions; it runs only from `main`, never from pull requests.
@@ -52,7 +54,8 @@ write permissions; it runs only from `main`, never from pull requests.
 To refresh the checked-in README image on x86-64 Linux with a graphical display,
 build the current viewer with `desktop-viewer/package.sh`, then run
 `bash scripts/manual/capture-readme.sh /path/to/full-desktop-viewer.jar`.
-Use a temporary `EAPDF_VIEWER_DIST` when only refreshing the screenshot.
+The script uses default viewer settings. For Xvfb, use a 1920×1200×24 screen
+as in the workflow. Use a temporary `EAPDF_VIEWER_DIST` when refreshing the screenshot.
 
 Pages settings must use **GitHub Actions** as the build source. The `github-pages`
 environment records deployments. A failed build does not replace the live site.

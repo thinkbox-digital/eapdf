@@ -41,7 +41,7 @@ class ReexaminationTests {
   }
 
   @Test void collectionExitModeDependsOnPdfVersionAndRemainsAName() throws Exception {
-    Path sample = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_archive_1ci.pdf");
+    Path sample = Path.of("..", "examples", "eml", "eml_eml_01_403_archive_1ci.pdf");
     for (int part : new int[] {3, 4}) for (String supplied : new String[] {"UseOutlines", "UseAttachments", "text"}) {
       try (var document = Loader.loadPDF(sample.toFile())) {
         document.setVersion(part == 3 ? 1.7f : 2.0f);

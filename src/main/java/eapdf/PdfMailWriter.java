@@ -32,16 +32,11 @@ import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.graphics.color.PDOutputIntent;
-import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
 import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationFileAttachment;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
-import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
-import org.apache.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary;
-import org.apache.pdfbox.pdmodel.interactive.documentnavigation.destination.PDPageFitWidthDestination;
-import org.apache.pdfbox.pdmodel.interactive.documentnavigation.outline.*;
 import org.apache.pdfbox.pdmodel.interactive.viewerpreferences.PDViewerPreferences;
 
 class PdfMailWriter {
@@ -111,17 +106,6 @@ static class SingleMessageBuildResult {
 
 
 
-
-static class PageLinkTarget {
-  final int sourcePageNumber;
-  final PDRectangle rect;
-  int targetPageNumber;
-
-  PageLinkTarget(int sourcePageNumber, PDRectangle rect) {
-    this.sourcePageNumber = sourcePageNumber;
-    this.rect = rect;
-  }
-}
 
 static class CollectionRunSummary {
   final String harvestedEmails;
@@ -365,7 +349,7 @@ static void configureRendererLogging() {
 
 
 static void writeEaPdfA3(Path out, EmailRecord r, String fontPath, String iccPath, boolean debug, Path debugDir, int idx) throws Exception {
-  Common.withPerFileLog(out, () -> {
+  PerFileLog.capture(out, () -> {
   ConversionProgress.stage("rendering");
   buildSingleMessagePdf(out, r, fontPath, iccPath, debug, debugDir, idx, null, out, true);
   ConversionProgress.completed();
@@ -431,7 +415,7 @@ private static SingleMessageBuildResult buildSingleMessagePdf(Path logicalOut, E
       setDocumentInfo(doc, r);
       configureCatalog(doc, r, profileOverride);
       applyPageLabels(doc, 0, true);
-      addOutlines(doc, r);
+      PdfOutlines.addSingle(doc, r);
       addDPartStructure(doc, r);
 
       Map<String, PDComplexFileSpecification> embeddedFiles = embedAssociatedFiles(doc, r, debug);
@@ -593,7 +577,11 @@ private static void consumeArchivePart(RenderedPartConsumer consumer, RenderedMe
 }
 
 static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile) throws Exception {
-  Common.withPerFileLog(out, () -> {
+  writeEaPdfArchive(out, records, fontPath, iccPath, debug, debugDir, archiveProfile, List.of());
+}
+
+static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile, List<Path> mailboxes) throws Exception {
+  PerFileLog.capture(out, () -> {
   if (records == null || records.size() < 2) throw Common.fail("PDF/mail-1m and PDF/mail-1mi require at least two emails; use a single-message profile for one email.");
   ProcessingLimits.checkCount(records.size());
   Set<String> identifiers = new HashSet<>();
@@ -602,19 +590,19 @@ static void writeEaPdfArchive(Path out, List<EmailRecord> records, String fontPa
     Common.finalizeRecordMetadata(record);
     if (!identifiers.add(record.mailGuid)) throw Common.fail("Each email in an archive must have a unique internal Mail_GUID.");
   }
-  PreservationInventory expected = PreservationInventory.capture(records, archiveProfile);
+  PreservationInventory expected = PreservationInventory.capture(records, archiveProfile, mailboxes);
   // Return from the writer with all PDF graphs out of scope before the saved
   // archive is reopened for the unchanged creation/preservation checks.
   ConversionProgress.stage("preparing_archive");
   Common.writeOuterPdfAtomically(out, temporary -> saveArchiveDocument(
-      temporary, out, records, fontPath, iccPath, debug, debugDir, archiveProfile), expected);
+      temporary, out, records, fontPath, iccPath, debug, debugDir, archiveProfile, mailboxes), expected);
   for (EmailRecord record : records) Common.recordWarnings(record);
   });
 }
 
 
 private static void saveArchiveDocument(Path temporary, Path out, List<EmailRecord> records,
-    String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile) throws Exception {
+    String fontPath, String iccPath, boolean debug, Path debugDir, String archiveProfile, List<Path> mailboxes) throws Exception {
   List<MessageSegment> segments = new ArrayList<>();
   try (PDDocument archive = new PDDocument(CompactStreamCache::new)) {
     try {
@@ -637,7 +625,7 @@ private static void saveArchiveDocument(Path temporary, Path out, List<EmailReco
       configureArchiveCatalog(archive, archiveProfile);
       applyPageLabels(archive, 0, false);
       ConversionProgress.begin("bookmarks", segments.size(), "emails");
-      addArchiveOutlines(archive, segments, 0);
+      PdfOutlines.addArchive(archive, segments, 0);
       ConversionProgress.begin("document_parts", segments.size(), "emails");
       addArchiveDPartStructure(archive, segments, 0);
 
@@ -649,7 +637,7 @@ private static void saveArchiveDocument(Path temporary, Path out, List<EmailReco
       ConversionProgress.begin("tagging", segments.size(), "emails");
       addArchiveLogicalStructure(archive, segments, 0);
       ConversionProgress.stage("metadata");
-      setPdfA3Metadata(archive, iccPath, records, archiveProfile);
+      setPdfA3Metadata(archive, iccPath, records, archiveProfile, PdfAttachmentSupport.embedSourceMailboxes(archive, mailboxes));
       ConversionProgress.begin("page_streams", archive.getNumberOfPages(), "pages");
       normalizePageContentStreams(archive);
       Files.createDirectories(out.getParent() == null ? Paths.get(".") : out.getParent());
@@ -696,11 +684,15 @@ private static AppendedPages appendClonedPagesWithLast(PDDocument target, PDDocu
 }
 
 static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir, String collectionProfile) throws Exception {
-  Common.withPerFileLog(out, () -> {
+  writeEaPdfCollection(out, records, fontPath, iccPath, debug, debugDir, collectionProfile, List.of());
+}
+
+static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir, String collectionProfile, List<Path> mailboxes) throws Exception {
+  PerFileLog.capture(out, () -> {
   try (PayloadStore memberStore = new PayloadStore()) {
   if (records == null || records.isEmpty()) throw new IllegalArgumentException("records must not be empty");
   ProcessingLimits.checkCount(records.size());
-  PreservationInventory expected = PreservationInventory.capture(records, collectionProfile);
+  PreservationInventory expected = PreservationInventory.capture(records, collectionProfile, mailboxes);
   List<FolderSection> sections = PdfCollectionSupport.buildFolderSections(records);
   if (sections.isEmpty()) throw new IllegalArgumentException("collection requires at least one folder section");
   List<CollectionFolder> folders = PdfCollectionSupport.buildCollectionFolders(sections);
@@ -717,10 +709,11 @@ static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fon
     configureArchiveCatalog(archive, collectionProfile);
     applyPageLabels(archive, archive.getNumberOfPages(), false);
     PdfCollectionSupport.addTopLevelCollectionDictionary(archive, folders);
-    addOutlines(archive, PdfCollectionSupport.buildCollectionFrontRecord(records, collectionProfile, members));
+    PdfOutlines.addSingle(archive, PdfCollectionSupport.buildCollectionFrontRecord(records, collectionProfile, members));
     PdfCollectionSupport.addCollectionDPartStructure(archive, records, collectionProfile);
-    setPdfA3Metadata(archive, iccPath, records, collectionProfile);
-    PdfCollectionSupport.embedCollectionFiles(archive, records, members, debug, true);
+    var childFiles = PdfCollectionSupport.embedCollectionFiles(archive, records, members, debug, true);
+    setPdfA3Metadata(archive, iccPath, records, collectionProfile, PdfAttachmentSupport.embedSourceMailboxes(archive, mailboxes));
+    MetadataSearchIndex.embed(archive, members, childFiles);
     // Embedded streams now own their copied bytes. Release child working PDFs before saving the collection.
     memberStore.close();
     PdfCollectionSupport.addCollectionLogicalStructure(archive);
@@ -744,10 +737,6 @@ static void writeEaPdfCollection(Path out, List<EmailRecord> records, String fon
 
 static String ROOT_URI() {
   return Paths.get(".").toAbsolutePath().normalize().toUri().toString();
-}
-
-static void configureLinkAnnotation(PDAnnotationLink annotation, PDRectangle rect) {
-  PdfAttachmentSupport.configureLinkAnnotation(annotation, rect);
 }
 
 static PDType0Font loadUiFont(PDDocument doc, String fontPath) throws Exception {
@@ -1095,8 +1084,12 @@ static void setPdfA3Metadata(PDDocument doc, String iccPath, EmailRecord r, Stri
 
 
 static void setPdfA3Metadata(PDDocument doc, String iccPath, List<EmailRecord> records, String archiveProfile) throws Exception {
+  setPdfA3Metadata(doc, iccPath, records, archiveProfile, List.of());
+}
+
+static void setPdfA3Metadata(PDDocument doc, String iccPath, List<EmailRecord> records, String archiveProfile, List<PdfMetadataWriter.Asset> mailboxAssets) throws Exception {
   PDDocumentCatalog cat = doc.getDocumentCatalog();
-  String xmp = buildXmpMetadata(records, archiveProfile);
+  String xmp = METADATA.buildMetadata(records, archiveProfile, true, mailboxAssets);
   setCompressedMetadata(doc, xmp);
 
   try (InputStream icc = Files.newInputStream(Paths.get(iccPath))) {
@@ -1142,104 +1135,6 @@ static boolean shouldEmitRawSent(EmailRecord r) {
 
 static int messageMetadataSize(EmailRecord r) {
   return METADATA.messageMetadataSize(r);
-}
-
-static void addOutlines(PDDocument doc, EmailRecord r) {
-  if (doc.getNumberOfPages() == 0) return;
-  PDDocumentCatalog cat = doc.getDocumentCatalog();
-  PDDocumentOutline outline = new PDDocumentOutline();
-  cat.setDocumentOutline(outline);
-  PDOutlineItem item = new PDOutlineItem();
-  item.setTitle(Common.nz(r.subject).isBlank() ? "Email" : Common.nz(r.subject));
-  setOutlineDestination(doc, item, 1);
-  outline.addLast(item);
-  addMessageSectionOutlines(doc, item, r, 1, doc.getNumberOfPages());
-  outline.openNode();
-}
-
-static void addMessageSectionOutlines(PDDocument doc, PDOutlineItem message, EmailRecord record,
-                                     int firstPage, int lastPage) {
-  addMessageSectionOutlines(doc::getPage, message, record, firstPage, lastPage);
-}
-
-private static void addMessageSectionOutlines(java.util.function.IntFunction<PDPage> pages, PDOutlineItem message,
-    EmailRecord record, int firstPage, int lastPage) {
-  int bodyPages = PdfDocumentParts.bodyPageCount(record, lastPage - firstPage + 1);
-  int attachmentsPage = firstPage + bodyPages;
-  if (attachmentsPage > lastPage) return;
-  PDOutlineItem body = new PDOutlineItem();
-  body.setTitle("Body");
-  setOutlineDestination(body, pages.apply(firstPage - 1));
-  message.addLast(body);
-  PDOutlineItem attachments = new PDOutlineItem();
-  attachments.setTitle("Attachments");
-  setOutlineDestination(attachments, pages.apply(attachmentsPage - 1));
-  message.addLast(attachments);
-  message.openNode();
-}
-
-static void addArchiveOutlines(PDDocument doc, List<MessageSegment> segments, int frontMatterPages) {
-  if (doc.getNumberOfPages() == 0 || segments.isEmpty()) return;
-  List<PDPage> pages = new ArrayList<>(doc.getNumberOfPages());
-  for (PDPage page : doc.getPages()) pages.add(page);
-  PDDocumentCatalog cat = doc.getDocumentCatalog();
-  PDDocumentOutline outline = new PDDocumentOutline();
-  cat.setDocumentOutline(outline);
-  if (frontMatterPages > 0) {
-    PDOutlineItem frontMatter = new PDOutlineItem();
-    frontMatter.setTitle("Archive front matter");
-    setOutlineDestination(frontMatter, pages.get(0));
-    outline.addLast(frontMatter);
-  }
-  for (MessageSegment segment : segments) {
-    PDOutlineItem item = new PDOutlineItem();
-    item.setTitle(Common.nz(segment.record.subject).isBlank() ? "Email" : Common.nz(segment.record.subject));
-    setOutlineDestination(item, pages.get(segment.startPage - 1));
-    outline.addLast(item);
-    addMessageSectionOutlines(pages::get, item, segment.record, segment.startPage, segment.endPage);
-    ConversionProgress.advance("bookmarks");
-  }
-  outline.openNode();
-}
-
-static void addCollectionNavigationOutlines(PDDocument doc, List<FolderSection> sections) {
-  if (doc.getNumberOfPages() == 0) return;
-  PDDocumentCatalog cat = doc.getDocumentCatalog();
-  PDDocumentOutline outline = new PDDocumentOutline();
-  cat.setDocumentOutline(outline);
-
-  PDOutlineItem home = new PDOutlineItem();
-  home.setTitle("Folders");
-  setOutlineDestination(doc, home, 1);
-  outline.addLast(home);
-
-  for (FolderSection section : sections) {
-    PDOutlineItem folder = new PDOutlineItem();
-    folder.setTitle(section.folderName);
-    setOutlineDestination(doc, folder, section.summaryStartPage);
-    outline.addLast(folder);
-    for (MessageSegment segment : section.messageSegments) {
-      PDOutlineItem message = new PDOutlineItem();
-      message.setTitle(Common.nz(segment.record.subject).isBlank() ? "Email" : Common.nz(segment.record.subject));
-      setOutlineDestination(doc, message, segment.startPage);
-      folder.addLast(message);
-    }
-    if (!section.messageSegments.isEmpty()) folder.openNode();
-  }
-  outline.openNode();
-}
-
-static void setOutlineDestination(PDDocument doc, PDOutlineItem item, int pageNumber) {
-  setOutlineDestination(item, doc.getPage(Math.max(0, pageNumber - 1)));
-}
-
-private static void setOutlineDestination(PDOutlineItem item, PDPage page) {
-  COSArray dest = new COSArray();
-  dest.add(page.getCOSObject());
-  dest.add(COSName.getPDFName("FitH"));
-  dest.add(COSNull.NULL);
-  item.getCOSObject().setItem(COSName.DEST, dest);
-  item.getCOSObject().removeItem(COSName.A);
 }
 
 static void addDPartStructure(PDDocument doc, EmailRecord r) throws Exception {
@@ -1922,123 +1817,6 @@ static List<FolderSection> buildFolderSections(List<EmailRecord> records) {
   return PdfCollectionSupport.buildFolderSections(records);
 }
 
-static Map<String, PageLinkTarget> addFolderIndexPages(PDDocument doc, PDType0Font font, List<FolderSection> sections, String collectionProfile, CollectionRunSummary runSummary) throws Exception {
-  Map<String, PageLinkTarget> links = new LinkedHashMap<>();
-  if (sections.isEmpty()) return links;
-
-  final int rowsPerPage = 32;
-  int pageCount = Math.max(1, (sections.size() + rowsPerPage - 1) / rowsPerPage);
-  int sectionIndex = 0;
-  for (int pageNo = 0; pageNo < pageCount; pageNo++) {
-    PDPage page = new PDPage(PDRectangle.LETTER);
-    doc.addPage(page);
-    try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
-      float pageWidth = page.getMediaBox().getWidth();
-      float pageHeight = page.getMediaBox().getHeight();
-      float margin = 46f;
-      float top = pageHeight - margin;
-      float rowHeight = 18f;
-      float y = top;
-
-      y = drawText(cs, font, 20f, margin, y, "Email Archive");
-      y = drawText(cs, font, 10.5f, margin, y - 8f,
-          "EA-PDF 1" + collectionProfile + " single-document navigation. Select a folder to jump to its in-document email list.");
-      y = drawText(cs, font, 10f, margin, y - 4f, "Harvested email(s): " + runSummary.harvestedEmails);
-      y = drawText(cs, font, 10f, margin, y - 2f,
-          "Run stats: " + runSummary.countsText());
-      y = drawText(cs, font, 10f, margin, y - 2f, "Generated: " + runSummary.generatedAt);
-      y -= 12f;
-      drawRule(cs, margin, y, pageWidth - margin, y);
-      y -= 16f;
-
-      float folderX = margin;
-      float messagesX = margin + 250f;
-      float sizeX = margin + 330f;
-      drawText(cs, font, 10f, folderX, y, "Folder");
-      drawText(cs, font, 10f, messagesX, y, "Messages");
-      drawText(cs, font, 10f, sizeX, y, "Size");
-      y -= 8f;
-      drawRule(cs, margin, y, pageWidth - margin, y);
-      y -= 14f;
-
-      for (int row = 0; row < rowsPerPage && sectionIndex < sections.size(); row++, sectionIndex++) {
-        FolderSection section = sections.get(sectionIndex);
-        float baseline = y;
-        drawText(cs, font, 10.5f, folderX, baseline, ellipsize(section.folderName, 34));
-        drawText(cs, font, 10.5f, messagesX, baseline, Integer.toString(section.records.size()));
-        drawText(cs, font, 10.5f, sizeX, baseline, humanReadableSize(section.totalSizeBytes));
-        links.put(section.folderName, new PageLinkTarget(doc.getNumberOfPages(),
-            new PDRectangle(folderX - 2f, baseline - 3f, 210f, 12f)));
-        y -= rowHeight;
-      }
-
-      y = 52f;
-      drawRule(cs, margin, y + 10f, pageWidth - margin, y + 10f);
-      drawText(cs, font, 9.5f, margin, y, "Folders are sorted alphabetically. Each folder section lists messages in chronological order.");
-    }
-  }
-  return links;
-}
-
-static Map<EmailRecord, PageLinkTarget> addFolderSummaryPages(PDDocument doc, PDType0Font font, FolderSection section, String collectionProfile) throws Exception {
-  Map<EmailRecord, PageLinkTarget> links = new IdentityHashMap<>();
-  if (section.records.isEmpty()) return links;
-
-  final int rowsPerPage = 24;
-  int recordIndex = 0;
-  int pageNumber = 0;
-  while (recordIndex < section.records.size()) {
-    pageNumber++;
-    PDPage page = new PDPage(PDRectangle.LETTER);
-    doc.addPage(page);
-    try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
-      float pageWidth = page.getMediaBox().getWidth();
-      float pageHeight = page.getMediaBox().getHeight();
-      float margin = 36f;
-      float top = pageHeight - margin;
-      float rowHeight = 24f;
-      float y = top;
-
-      y = drawText(cs, font, 18f, margin, y, section.folderName);
-      y = drawText(cs, font, 10.5f, margin, y - 8f,
-          "EA-PDF 1" + collectionProfile + " folder section. Messages below are ordered chronologically.");
-      y -= 16f;
-      drawRule(cs, margin, y, pageWidth - margin, y);
-      y -= 16f;
-
-      float subjectX = margin;
-      float fromX = margin + 245f;
-      float toX = margin + 390f;
-      float sizeX = margin + 520f;
-      drawText(cs, font, 9.5f, subjectX, y, "Subject");
-      drawText(cs, font, 9.5f, fromX, y, "From");
-      drawText(cs, font, 9.5f, toX, y, "To");
-      drawText(cs, font, 9.5f, sizeX, y, "Size");
-      y -= 8f;
-      drawRule(cs, margin, y, pageWidth - margin, y);
-      y -= 14f;
-
-      for (int row = 0; row < rowsPerPage && recordIndex < section.records.size(); row++, recordIndex++) {
-        EmailRecord record = section.records.get(recordIndex);
-        float baseline = y;
-        drawText(cs, font, 9.75f, subjectX, baseline, ellipsize(collectionMemberSubject(record, recordIndex + 1), 40));
-        drawText(cs, font, 9.75f, fromX, baseline, ellipsize(Common.nz(record.from), 22));
-        drawText(cs, font, 9.75f, toX, baseline, ellipsize(Common.nz(record.to), 18));
-        drawText(cs, font, 9.75f, sizeX, baseline, humanReadableSize(messageMetadataSize(record)));
-        links.put(record, new PageLinkTarget(doc.getNumberOfPages(),
-            new PDRectangle(subjectX - 2f, baseline - 3f, sizeX - subjectX + 55f, 12f)));
-        y -= rowHeight;
-      }
-
-      drawRule(cs, margin, 54f, pageWidth - margin, 54f);
-      String footer = "Folder " + section.folderName + "  " + pageNumber + "/" + ((section.records.size() + rowsPerPage - 1) / rowsPerPage);
-      drawText(cs, font, 9.5f, margin, 40f, footer);
-    }
-    addPageNavigationChrome(doc, font, page, "Folders", 1, null, 0);
-  }
-  return links;
-}
-
 static float drawText(PDPageContentStream cs, PDType0Font font, float fontSize, float x, float y, String text) throws Exception {
   FontSupport.draw(cs, font, fontSize, x, y, text);
   return y - fontSize;
@@ -2050,25 +1828,6 @@ static void drawRule(PDPageContentStream cs, float x1, float y1, float x2, float
   cs.lineTo(x2, y2);
   cs.stroke();
   SemanticStructure.endGroup(cs);
-}
-
-static String ellipsize(String s, int maxChars) {
-  String value = Common.nz(s).trim();
-  if (value.length() <= maxChars) return value;
-  if (maxChars <= 3) return value.substring(0, Math.max(0, maxChars));
-  return value.substring(0, maxChars - 3) + "...";
-}
-
-static String humanReadableSize(long bytes) {
-  if (bytes < 1024) return bytes + " B";
-  double value = bytes;
-  String[] units = { "KB", "MB", "GB", "TB" };
-  int unitIndex = -1;
-  while (value >= 1024 && unitIndex + 1 < units.length) {
-    value /= 1024.0;
-    unitIndex++;
-  }
-  return String.format(Locale.ROOT, value >= 100 ? "%.0f %s" : "%.2f %s", value, units[Math.max(0, unitIndex)]);
 }
 
 static String sanitizePdfText(PDType0Font font, String text) throws Exception {
@@ -2101,65 +1860,8 @@ static boolean fontCanEncode(PDType0Font font, int codePoint) {
   }
 }
 
-static void applyPageLinks(PDDocument doc, Collection<PageLinkTarget> links) throws Exception {
-  if (links == null) return;
-  for (PageLinkTarget link : links) {
-    if (link == null || link.targetPageNumber <= 0) continue;
-    PDPage source = doc.getPage(Math.max(0, link.sourcePageNumber - 1));
-    PDPage target = doc.getPage(Math.max(0, link.targetPageNumber - 1));
-    PDAnnotationLink annotation = new PDAnnotationLink();
-    configureLinkAnnotation(annotation, link.rect);
-    PDActionGoTo action = new PDActionGoTo();
-    PDPageFitWidthDestination dest = new PDPageFitWidthDestination();
-    dest.setPage(target);
-    action.setDestination(dest);
-    annotation.setAction(action);
-    source.getAnnotations().add(annotation);
-  }
-}
-
-static void addPageNavigationChrome(PDDocument doc, PDType0Font font, PDPage page,
-                                    String primaryLabel, int primaryTargetPage,
-                                    String secondaryLabel, int secondaryTargetPage) throws Exception {
-  if (page == null) return;
-  String primary = sanitizePdfText(font, primaryLabel);
-  String secondary = sanitizePdfText(font, secondaryLabel);
-  float fontSize = 9f;
-  float rightMargin = 36f;
-  float topY = page.getMediaBox().getHeight() - 18f;
-  float separatorWidth = textWidth(font, fontSize, " | ");
-  float secondaryWidth = secondary.isBlank() ? 0f : textWidth(font, fontSize, secondary);
-  float primaryWidth = primary.isBlank() ? 0f : textWidth(font, fontSize, primary);
-  float totalWidth = primaryWidth + (secondary.isBlank() ? 0f : separatorWidth + secondaryWidth);
-  float startX = page.getMediaBox().getWidth() - rightMargin - totalWidth;
-
-  try (PDPageContentStream cs = new PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
-    FontSupport.draw(cs, font, fontSize, startX, topY, primary + (secondary.isBlank() ? "" : " | " + secondary));
-  }
-
-  if (!primary.isBlank() && primaryTargetPage > 0) {
-    addDirectPageLink(doc, page, new PDRectangle(startX - 1f, topY - 2f, primaryWidth + 2f, 11f), primaryTargetPage);
-  }
-  if (!secondary.isBlank() && secondaryTargetPage > 0) {
-    float secondaryX = startX + primaryWidth + separatorWidth;
-    addDirectPageLink(doc, page, new PDRectangle(secondaryX - 1f, topY - 2f, secondaryWidth + 2f, 11f), secondaryTargetPage);
-  }
-}
-
 static float textWidth(PDType0Font font, float fontSize, String text) throws Exception {
   return FontSupport.width(font, fontSize, text);
-}
-
-static void addDirectPageLink(PDDocument doc, PDPage sourcePage, PDRectangle rect, int targetPageNumber) throws Exception {
-  PDPage target = doc.getPage(Math.max(0, targetPageNumber - 1));
-  PDAnnotationLink annotation = new PDAnnotationLink();
-  configureLinkAnnotation(annotation, rect);
-  PDActionGoTo action = new PDActionGoTo();
-  PDPageFitWidthDestination dest = new PDPageFitWidthDestination();
-  dest.setPage(target);
-  action.setDestination(dest);
-  annotation.setAction(action);
-  sourcePage.getAnnotations().add(annotation);
 }
 
 static void writeFolderMessageCollection(Path out, List<EmailRecord> records, String fontPath, String iccPath, boolean debug, Path debugDir,
@@ -2183,10 +1885,6 @@ static String collectionFolderDisplay(EmailRecord record) {
   return PdfCollectionSupport.collectionFolderDisplay(record);
 }
 
-static String collectionMemberSubject(EmailRecord record, int index) {
-  return PdfCollectionSupport.collectionMemberSubject(record, index);
-}
-
 static List<EmailRecord> sortRecordsChronologically(List<EmailRecord> records) {
   return PdfCollectionSupport.sortRecordsChronologically(records);
 }
@@ -2202,7 +1900,8 @@ static List<String> collectionGroupNames(EmailRecord record) {
 
 
 static void embedCollectionFiles(PDDocument doc, List<EmailRecord> records, List<CollectionMember> members, boolean debug, boolean topLevelFolders) throws Exception {
-  PdfCollectionSupport.embedCollectionFiles(doc, records, members, debug, topLevelFolders);
+  var childFiles = PdfCollectionSupport.embedCollectionFiles(doc, records, members, debug, topLevelFolders);
+  MetadataSearchIndex.embed(doc, members, childFiles);
 }
 
 static void addEmbeddedPlan(PDDocument doc, COSArray afArray, Map<String, PDComplexFileSpecification> nameMap,

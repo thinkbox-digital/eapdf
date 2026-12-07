@@ -16,7 +16,7 @@ class TrailingDataTests {
   @ParameterizedTest
   @ValueSource(ints = {0, 127, 128, 255, 256, 500})
   void countsAndValidatesTrailingDataWithLfAndCrLf(int count) throws Exception {
-    Path sample = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_1s.pdf");
+    Path sample = Path.of("..", "examples", "eml", "eml_eml_01_403_1s.pdf");
     byte[] original = Files.readAllBytes(sample);
     int end = new String(original, StandardCharsets.ISO_8859_1).lastIndexOf("%%EOF") + 5;
     assertTrue(end > 5);

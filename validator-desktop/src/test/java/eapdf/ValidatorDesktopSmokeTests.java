@@ -17,6 +17,7 @@ import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JTextArea;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.text.StyleConstants;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ class ValidatorDesktopSmokeTests {
     JButton validate = field(gui, "validate", JButton.class);
     JButton stop = field(gui, "stop", JButton.class);
     JLabel status = field(gui, "status", JLabel.class);
+    JToggleButton warnings = field(gui, "warnings", JToggleButton.class);
     JTable table = field(gui, "table", JTable.class);
     javax.swing.JTextPane specification = field(gui, "specification", javax.swing.JTextPane.class);
     JTextArea detail = field(gui, "detail", JTextArea.class);
@@ -55,7 +57,7 @@ class ValidatorDesktopSmokeTests {
             var chooser = findChooser(window);
             if (chooser != null && chooser.isShowing()) {
               ((javax.swing.Timer) event.getSource()).stop();
-              chooser.setSelectedFile(Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_archive_1c.pdf").toAbsolutePath().normalize().toFile());
+              chooser.setSelectedFile(Path.of("..", "examples", "eml", "eml_eml_01_403_archive_1c.pdf").toAbsolutePath().normalize().toFile());
               chooser.approveSelection(); return;
             }
           }
@@ -71,8 +73,9 @@ class ValidatorDesktopSmokeTests {
         assertTrue(table.getRowCount() >= JavaValidation.RULES.size());
         assertEquals(4, table.getColumnCount());
         assertTrue(frame.getWidth() <= java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().width);
-        assertTrue(fieldUnchecked(gui, "outcome", JLabel.class).isVisible());
-        assertEquals("Validation complete", fieldUnchecked(gui, "outcome", JLabel.class).getText());
+        assertTrue(status.isShowing());
+        assertTrue(status.isOpaque());
+        assertTrue(SwingUtilities.convertPoint(status, 0, 0, frame).y < SwingUtilities.convertPoint(table, 0, 0, frame).y);
         for (var component : java.util.List.of(file, validate, stop, status, table,
             table.getTableHeader(), specification, detail, ruleFilter))
           assertEquals(ValidatorGui.GUI_FONT_SIZE, component.getFont().getSize2D(), component.getClass().getName());
@@ -85,7 +88,7 @@ class ValidatorDesktopSmokeTests {
         long occurrences = result.findings().stream().filter(f -> "EMBEDDED_STREAM".equals(f.code())).count();
         assertTrue(occurrences > 1);
         assertTrue(detail.getText().contains("Occurrences: " + occurrences));
-        assertTrue(detail.getText().contains("Details 1:"));
+        assertTrue(detail.getText().contains("Report details 1:"));
         assertTrue(validate.isEnabled()); assertFalse(stop.isEnabled());
         table.getRowSorter().toggleSortOrder(1);
         int selected = -1;
@@ -113,6 +116,13 @@ class ValidatorDesktopSmokeTests {
         assertTrue(specification.getText().contains("Printed page 62 / PDF page 69"));
         assertFalse(specification.getText().contains("SHALL NOT contain a PieceInfo"));
         int total = table.getRowCount();
+        assertTrue(warnings.isShowing());
+        warnings.doClick();
+        assertTrue(warnings.isSelected());
+        assertTrue(table.getRowCount() > 0 && table.getRowCount() < total);
+        for (int row = 0; row < table.getRowCount(); row++) assertEquals("WARN", table.getValueAt(row, 0));
+        warnings.doClick();
+        assertEquals(total, table.getRowCount());
         ruleFilter.setText("CaTaLoG pieceinfo");
         assertTrue(table.getRowCount() > 0 && table.getRowCount() < total);
         assertEquals("CATALOG_PIECEINFO", table.getValueAt(0, 2));
@@ -123,11 +133,13 @@ class ValidatorDesktopSmokeTests {
         ruleFilter.setText("");
         assertEquals(total, table.getRowCount());
         ruleFilter.setText("catalog pieceinfo");
+        warnings.doClick();
         var escape = javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0);
         Object action = ruleFilter.getInputMap(javax.swing.JComponent.WHEN_FOCUSED).get(escape);
         assertNotNull(action);
         ruleFilter.getActionMap().get(action).actionPerformed(new java.awt.event.ActionEvent(ruleFilter, 0, "Escape"));
         assertEquals("", ruleFilter.getText());
+        assertFalse(warnings.isSelected());
         assertEquals(total, table.getRowCount());
         assertNotNull(frame.getRootPane().getInputMap(javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW).get(escape));
         assertNotNull(table.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(escape));
@@ -179,7 +191,7 @@ class ValidatorDesktopSmokeTests {
       ImageIO.write(picture, "png", screenshot.toFile());
       SwingUtilities.invokeAndWait(() -> {
         ruleFilter.setText("");
-        file.setText(Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_archive_1c.pdf").toAbsolutePath().normalize().toString()); validate.doClick();
+        file.setText(Path.of("..", "examples", "eml", "eml_eml_01_403_archive_1c.pdf").toAbsolutePath().normalize().toString()); validate.doClick();
       });
       Object engine = field(gui, "engine", Object.class);
       @SuppressWarnings("unchecked") AtomicReference<Object> run = field(engine, "current", AtomicReference.class);

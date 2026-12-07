@@ -67,9 +67,9 @@ Generated from resolved Maven POMs. Review packaged notices, local patches and c
 | Creator | org.simplejavamail:outlook-message-parser | 1.16.3 | The Apache Software License, Version 2.0 |
 | Creator | org.slf4j:slf4j-api | 2.0.20 | MIT |
 | Java validator | com.beetstra.jutf7:jutf7 | 1.0.0 | MIT license |
-| Java validator | com.fasterxml.jackson.core:jackson-annotations | 2.22 | The Apache Software License, Version 2.0 |
-| Java validator | com.fasterxml.jackson.core:jackson-core | 2.22.4 | The Apache Software License, Version 2.0 |
-| Java validator | com.fasterxml.jackson.core:jackson-databind | 2.22.4 | The Apache Software License, Version 2.0 |
+| Java validator | com.fasterxml.jackson.core:jackson-annotations | 2.23 | The Apache Software License, Version 2.0 |
+| Java validator | com.fasterxml.jackson.core:jackson-core | 2.23.0 | The Apache Software License, Version 2.0 |
+| Java validator | com.fasterxml.jackson.core:jackson-databind | 2.23.0 | The Apache Software License, Version 2.0 |
 | Java validator | com.google.code.gson:gson | 2.15.0 | Apache-2.0 |
 | Java validator | com.google.errorprone:error_prone_annotations | 2.53.0 | Apache 2.0 |
 | Java validator | com.sun.istack:istack-commons-runtime | 4.2.0 | Eclipse Distribution License - v 1.0 |
@@ -83,7 +83,7 @@ Generated from resolved Maven POMs. Review packaged notices, local patches and c
 | Java validator | javax.activation:javax.activation-api | 1.2.0 | CDDL/GPLv2+CE |
 | Java validator | javax.xml.bind:jaxb-api | 2.4.0-b180830.0359 | CDDL 1.1; GPL2 w/ CPE |
 | Java validator | net.java.dev.stax-utils:stax-utils | 20070216 | REVIEW REQUIRED |
-| Java validator | net.sf.saxon:Saxon-HE | 12.10 | Mozilla Public License Version 2.0 |
+| Java validator | net.sf.saxon:Saxon-HE | 13.1 | Mozilla Public License Version 2.0 |
 | Java validator | org.apache.commons:commons-collections4 | 4.6.0 | Apache-2.0 |
 | Java validator | org.apache.commons:commons-math3 | 3.6.1 | Apache License, Version 2.0 |
 | Java validator | org.apache.logging.log4j:log4j-api | 2.26.1 | Apache-2.0 |
@@ -94,12 +94,12 @@ Generated from resolved Maven POMs. Review packaged notices, local patches and c
 | Java validator | org.eclipse.angus:angus-activation | 2.0.3 | EDL 1.0 |
 | Java validator | org.eclipse.angus:angus-mail | 2.0.5 | EPL 2.0; GPL2 w/ CPE; EDL 1.0 |
 | Java validator | org.mozilla:rhino | 1.7.15.1 | Mozilla Public License, Version 2.0 |
-| Java validator | org.verapdf:core | 1.31.59 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:feature-reporting | 1.31.245 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:metadata-fixer | 1.31.245 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:parser | 1.31.76 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:pdf-model | 1.31.14 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:validation-model | 1.31.245 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:verapdf-xmp-core | 1.31.59 | BSD 3-Clause License |
-| Java validator | org.xmlresolver:xmlresolver | 5.3.3 | Apache License version 2.0 |
-| Java validator | org.xmlresolver:xmlresolver | 5.3.3 | Apache License version 2.0 |
+| Java validator | org.verapdf:core | 1.31.61 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:feature-reporting | 1.31.250 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:metadata-fixer | 1.31.250 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:parser | 1.31.77 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:pdf-model | 1.31.15 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:validation-model | 1.31.250 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:verapdf-xmp-core | 1.31.61 | BSD 3-Clause License |
+| Java validator | org.xmlresolver:xmlresolver | 6.1.0 | Apache License version 2.0 |
+| Java validator | org.xmlresolver:xmlresolver | 6.1.0 | Apache License version 2.0 |

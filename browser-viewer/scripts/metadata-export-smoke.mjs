@@ -9,7 +9,7 @@ process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const extension=resolve('dist/chromium'),evidence=resolve('test-results/metadata-export');
 await mkdir(evidence,{recursive:true});
 const temporary=await mkdtemp(resolve(tmpdir(),'eapdf-metadata-test-')),fixture=resolve(temporary,'metadata.pdf');
-execFileSync(process.env.M1_PYTHON??'python3',['scripts/metadata-export-fixture.py',resolve('../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf'),fixture,evidence+'/metadata-expected.json']);
+execFileSync(process.env.M1_PYTHON??'python3',['scripts/metadata-export-fixture.py',resolve('../examples/eml/eml_eml_01_403_1s.pdf'),fixture,evidence+'/metadata-expected.json']);
 const context=await chromium.launchPersistentContext('',{headless:true,acceptDownloads:true,executablePath:process.env.CHROMIUM_PATH??'/snap/chromium/current/usr/lib/chromium-browser/chrome',args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`]});
 try{
  await context.setOffline(true);const worker=context.serviceWorkers()[0]??await context.waitForEvent('serviceworker'),page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -36,10 +36,10 @@ try{
  pending=page.waitForEvent('download');await page.locator('#metadata-save-one').click();download=await pending;assert.match(download.suggestedFilename(),/\.xmp$/);
  await page.keyboard.press('Escape');assert.equal(await page.locator('#metadata-dialog').isVisible(),false);
  // Aggregate scope exports only the selected message's CSV row.
- await open(resolve('../examples/pst/pst_quality-attached-message_1m.pdf'));await page.locator('#tree button[data-message-id]').last().click();await ready();
+ await open(resolve('../examples/pst/pst_test_1m.pdf'));await page.locator('#tree button[data-message-id]').last().click();await ready();
  await page.locator('#export-csv').click();await page.locator('#metadata-all').click();await page.locator('#metadata-scope').selectOption('current');pending=page.waitForEvent('download');await page.locator('#metadata-save').click();download=await pending;csv=await readFile(await download.path(),'utf8');assert.equal(csv.trim().split('\r\n').length,2);await ready();
  // Entire collection includes child-PDF streams and keeps shared aliases deduplicated.
- await open(resolve('../examples/pst/pst_quality-attached-message_1c.pdf'));
+ await open(resolve('../examples/pst/pst_test_1c.pdf'));
  await page.locator('#export-csv').click();await page.locator('#metadata-format').selectOption('xmp');await page.locator('#metadata-load').click();await page.waitForFunction(()=>!document.querySelector('#metadata-save').disabled,null,{timeout:180000});
  assert.ok(await page.locator('#metadata-packets input').count()>2);pending=page.waitForEvent('download');await page.locator('#metadata-save').click();download=await pending;
  const collection=JSON.parse(execFileSync('python3',['-c',"import zipfile,json,sys; print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())",await download.path()],{encoding:'utf8'}));assert.ok(new Set(collection.streams.map(s=>s.document)).size>=3);assert.equal(collection.complete,true);

@@ -9,6 +9,7 @@ import pikepdf
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import eapdf_fixture_pdf as v
+from regenerate_email_samples import SAMPLE_INPUTS, sample_stem
 
 
 def main():
@@ -16,8 +17,8 @@ def main():
     output.mkdir(exist_ok=True)
     cases = []
     for profile in ('c', 'ci'):
-        samples = json.loads((ROOT / 'examples/eml/manifest.json').read_text())['samples']
-        source = ROOT / 'examples/eml' / next(row['file'] for row in samples if row['profile'] == '1' + profile)
+        stem = sample_stem('eml', SAMPLE_INPUTS['eml'], '1' + profile)
+        source = ROOT / 'examples/eml' / f'{stem}.pdf'
         with pikepdf.open(source) as pdf:
             root, _ = v.parse_xmp(v.read_metadata_stream(pdf))
             filename = v.flatten_attachments(root)[0]['Filename']

@@ -1,20 +1,14 @@
 # Technical guide
 
-[EA-PDF Main 2.7.0-beta.5](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.5)
-includes the Creator, Validator, Desktop Viewer 0.12.0, and Full browser reader 1.18.0.
+[EA-PDF Main 2.8.0-beta.1](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.1)
+includes the Creator, Validator, Desktop Viewer 0.13.0, and Full browser reader 1.22.0.
 
 ## From the command line
 
-Download the [Creator CLI JAR](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.5/emailtopdfa-2.7.0-beta.5.jar).
-
-```sh
-java -Xmx2g -jar emailtopdfa-2.7.0-beta.5.jar --jobs 2 --out /tmp/eapdf-output message.eml
-```
-
-For a collection, add `--archive-profile c --archive-output /tmp/eapdf-output/archive_1c.pdf`.
-Use `m`, `mi` or `ci` for the other archive formats. See
-[conversion instructions](docs/CONVERSION_OPERATIONS.md), [Gmail setup](docs/GMAIL.md)
-and [configuration](config/README.md).
+The [command-line guide](https://thinkbox-digital.github.io/eapdf/manual/command-line/)
+has download links, commands to convert and validate an email, and the Validator
+exit codes. See [conversion operations](docs/CONVERSION_OPERATIONS.md),
+[Gmail setup](docs/GMAIL.md), and [configuration](config/README.md) for batch work.
 
 ## Reload local readers
 
@@ -31,6 +25,29 @@ Use Java 21 and Maven:
 
 ```sh
 mvn -Deapdf.build.directory=/tmp/eapdf-build verify
+```
+
+On the local Linux workstation, if `mvn` is missing from PATH, use
+Java 21 from `/usr/lib/jvm/java-21-openjdk-amd64` and Maven from
+`/media/lepore/Work/thinkbox/idea-IU-262.10968.63/plugins/maven-plugin/lib/maven3/bin`.
+If Maven 3.9.16 cannot resolve its default plugins offline, copy each POM
+beside its original and pass the copy to Maven with `-f`. Pin
+`maven-resources-plugin` to 3.3.1 and, for the viewer, pin
+`maven-surefire-plugin` to 3.6.1. Both versions are in the workstation's
+Maven cache. Build to `/tmp` with `-Deapdf.build.directory`. Keep the
+original resource files in place because staging file symlinks can cause
+Maven to package their targets' path strings.
+
+To build the local large-text JARs, use freshly built standalone JARs for
+the same checkout. The Creator and Validator use dedicated entry points.
+The viewer packages larger fonts in its desktop stylesheets.
+
+```sh
+cp "/tmp/eapdf-build/emailtopdfa-$(cat VERSION)-gui.jar" /tmp/eapdf-desktop-converter-large-text.jar
+jar --update --file /tmp/eapdf-desktop-converter-large-text.jar --main-class 'eapdf.EapdfGui$LargeText'
+cp "$VALIDATOR_JAR" /tmp/eapdf-validator-large-text.jar
+jar --update --file /tmp/eapdf-validator-large-text.jar --main-class 'eapdf.ValidatorGui$LargeText'
+python3 desktop-viewer/package-large-text.py "$DESKTOP_JAR" /tmp/eapdf-desktop-viewer-large-text.jar
 ```
 
 Reader builds need Node.js; see the [reader guide](browser-viewer/README.md#build).
@@ -56,6 +73,8 @@ Xvfb, `xwininfo`, the browser viewer's Node dependencies, and Playwright Chromiu
 For Firefox set `FIREFOX_PATH`
 and `GECKODRIVER_PATH` if the executables are outside PATH. Place the Creator GUI
 JAR alongside the Creator CLI JAR with the same stem followed by `-gui.jar`.
+If a workspace sandbox prevents Xvfb from binding its local display socket,
+run the acceptance check on a private Xvfb display outside that sandbox.
 
 ```sh
 xvfb-run -a python3 -B scripts/check_release_packages.py \

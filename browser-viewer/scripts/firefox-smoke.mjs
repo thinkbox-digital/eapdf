@@ -110,7 +110,7 @@ try {
   await execute("const z=document.querySelector('#zoom'); z.value='1.5'; z.dispatchEvent(new Event('change'));");
   await until(() => execute("return document.querySelector('#viewport').getAttribute('aria-busy') === 'false';"));
   assert.equal(await execute("return document.querySelector('#canvas').width;"), Math.ceil(320 * (96/72) * 1.5));
-  await open(process.env.EAPDF_SAMPLE ?? '../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf');
+  await open(process.env.EAPDF_SAMPLE ?? '../examples/eml/eml_sample_1s.pdf');
   await writeFile('test-results/firefox-eapdf.png', Buffer.from(await call('/screenshot', undefined, 'GET'), 'base64'));
   await execute("return import('./browser-session.js').then(({BrowserSession})=>{const child=BrowserSession.prototype.child;window.indexChildOpens=0;BrowserSession.prototype.child=async function(...args){window.indexChildOpens++;return child.apply(this,args);};});");
   for (const profile of ['1c','1ci']) {
@@ -126,7 +126,7 @@ try {
     assert.match(await execute("return document.querySelector('#breadcrumbs').textContent;"),/Power VaR/);
   }
   await execute("document.querySelector('#close').click();");
-  await open(process.env.EAPDF_SAMPLE ?? '../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf');
+  await open(process.env.EAPDF_SAMPLE ?? '../examples/eml/eml_sample_1s.pdf');
   for(const profile of ['1mi','1ci']){
     await execute("document.querySelector('#close').click();");
     await open(resolve(process.env.EAPDF_SIGNED_INDEX_FIXTURES??'tests/fulltext-index',`mbox_sample_${profile}.pdf`));
@@ -139,7 +139,7 @@ try {
     assert.ok(await execute("return document.querySelectorAll('#text-layer .current-match').length>0;"),'Indexed destination highlights in Firefox');
   }
   await execute("document.querySelector('#close').click();");
-  await open(process.env.EAPDF_SAMPLE ?? '../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf');
+  await open(process.env.EAPDF_SAMPLE ?? '../examples/eml/eml_sample_1s.pdf');
   await execute("document.querySelector('#search-scope').value='document';");
   let uiResults;
   if (process.env.M5_UI === '1') {

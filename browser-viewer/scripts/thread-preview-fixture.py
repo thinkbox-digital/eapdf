@@ -23,10 +23,10 @@ def change(pdf,start=0):
     pdf.Root.Metadata.write(ET.tostring(xml))
 work=Path(sys.argv[1])
 for profile in ['m','mi']:
-    with pikepdf.open(f'../examples/pst/pst_quality-attached-message_1{profile}.pdf') as pdf:
+    with pikepdf.open(f'../examples/pst/pst_test_1{profile}.pdf') as pdf:
         change(pdf);pdf.save(work/f'preview_1{profile}.pdf')
 for profile in ['c','ci']:
-    with pikepdf.open(f'../examples/eml/eml_Agenda_and_timeline_slides_archive_1{profile}.pdf') as pdf:
+    with pikepdf.open(f'../examples/eml/eml_eml_01_403_archive_1{profile}.pdf') as pdf:
         change(pdf);index=0
         for obj in pdf.objects:
             if isinstance(obj,pikepdf.Dictionary) and obj.get('/Type')==pikepdf.Name('/Filespec') and str(obj.get('/UF','')).endswith('.pdf'):

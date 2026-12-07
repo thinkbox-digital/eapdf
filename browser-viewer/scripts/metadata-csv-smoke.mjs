@@ -31,7 +31,7 @@ try{
  await page.waitForFunction(()=>!document.querySelector('#file').disabled);
  assert.equal(await page.locator('#export-csv').isDisabled(),true);
  for(const profile of ['1s','1mi','1c','1ci']){
-  const stem='eml_Agenda_and_timeline_slides'+(profile==='1s'?'':'_archive')+'_'+profile;
+  const stem='eml_eml_01_403'+(profile==='1s'?'':'_archive')+'_'+profile;
   await page.locator('#file').setInputFiles(resolve('../examples/eml/'+stem+'.pdf'));await ready();
   const download=page.waitForEvent('download');await page.locator('#export-csv').click();await page.locator('#metadata-save').click();const saved=await download;await ready();
   const csv=await readFile(await saved.path(),'utf8');assert.match(csv,/"From","To","Cc","Bcc","Subject","Sent"/);

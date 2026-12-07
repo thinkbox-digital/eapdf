@@ -6,7 +6,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const inputs=process.argv.slice(2).map(p=>resolve(p));
-if(!inputs.length)for(const profile of ['c','ci'])inputs.push(resolve(`../examples/eml/eml_Agenda_and_timeline_slides_archive_1${profile}.pdf`));
+if(!inputs.length)for(const profile of ['c','ci'])inputs.push(resolve(`../examples/eml/eml_eml_01_403_archive_1${profile}.pdf`));
 const extension=resolve('dist/chromium');
 const context=await chromium.launchPersistentContext('',{headless:true,viewport:{width:1600,height:1000},executablePath:process.env.CHROMIUM_PATH??'/snap/chromium/current/usr/lib/chromium-browser/chrome',args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`]});
 try{

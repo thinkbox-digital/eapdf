@@ -11,13 +11,18 @@ Esc to stop. You can open another file after the viewer finishes cleaning up.
 ## Read and navigate
 
 - Browse messages, expand **PDF bookmarks**, or switch to Conversations in
-  the navigation pane. Drag a divider or focus it and use Left and Right.
+  the navigation pane. Messages appear oldest first, with unavailable sent
+  dates at the end. Sibling folders appear alphabetically.
+  Drag a divider or focus it and use Left and Right.
   Fresh layouts give each sidebar 27% of the width, matching the Full
   extension. Use **Show messages** and **Show files** to restore either
   hidden pane.
 - Select a message to jump to its body pages and see its associated files.
   Use Up and Down in the message pane to open adjacent rows. In the PDF pane,
-  Up and Down scroll the document. Filter by subject, sender or date.
+  Up and Down scroll the document. Filter by subject, sender or date using
+  whole words. Click **×** to clear the filter.
+  Collection rows show the sender and sent date when the collection records
+  them. The filter also checks member filenames.
   **All files** restores the full file list.
 - Open a collection member in the same window. Folders start collapsed.
   Opening a member reveals its containing folders while keeping the collection
@@ -30,6 +35,7 @@ Esc to stop. You can open another file after the viewer finishes cleaning up.
   saving a PDF keeps a maximized window in place.
 - Open embedded PDFs, preview supported images or inert text, and save the
   original bytes of any readable asset with the eye and download icons.
+  The viewer can open embedded PDFs up to 64 MiB each.
   PNG, JPEG, and GIF previews use size-limited thumbnails. GIF previews show
   the first frame. If an image cannot be previewed, use **Save Original**.
   Text previews show up to 1,000,000 bytes; use the download icon to retain

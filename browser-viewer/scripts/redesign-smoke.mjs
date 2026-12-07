@@ -9,16 +9,18 @@ import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const temporary=await mkdtemp(join(tmpdir(),'eapdf-redesign-')),extension=resolve('dist/chromium'),screens=resolve('test-results/redesign/after');
-const source=resolve('../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf'),single=join(temporary,'single-empty.pdf');
+const source=resolve('../examples/eml/eml_sample_1s.pdf'),single=join(temporary,'single-empty.pdf');
 // Isolate the zero-byte edge case in a copy of a real email; preserve originals.
 execFileSync('python3',['-c',`import pikepdf,sys
 with pikepdf.open(sys.argv[1]) as p:
  for o in p.objects:
-  if isinstance(o,pikepdf.Dictionary) and o.get('/Type')==pikepdf.Name('/Filespec') and str(o.get('/F','')).endswith('.pptx'):
+  if isinstance(o,pikepdf.Dictionary) and o.get('/Type')==pikepdf.Name('/Filespec') and str(o.get('/F',''))=='attachment.txt':
    for _, s in o['/EF'].items():
     s.write(b'');s['/Params']['/Size']=0
+   break
+ else: raise ValueError('Expected sample attachment was not found')
  p.save(sys.argv[2])`,source,single]);
-const shapes=[['single',single,1],['mbox',resolve('../examples/mbox/mbox_enron-sample_1m.pdf'),2],['pst',resolve('../examples/pst/pst_quality-attached-message_1c.pdf'),7]];
+const shapes=[['single',single,1],['mbox',resolve('../examples/mbox/mbox_enron-sample_1m.pdf'),2],['pst',resolve('../examples/pst/pst_test_1c.pdf'),71]];
 const originals=[source,...shapes.slice(1).map(s=>s[1])],hash=async p=>createHash('sha256').update(await readFile(p)).digest('hex'),hashes=await Promise.all(originals.map(hash));
 const context=await chromium.launchPersistentContext('',{headless:true,acceptDownloads:true,viewport:{width:1440,height:900},executablePath:process.env.CHROMIUM_PATH??'/snap/chromium/current/usr/lib/chromium-browser/chrome',args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`]});
 const report={status:'PASS',screens:[],checks:[],sourceHashes:Object.fromEntries(originals.map((p,i)=>[p,hashes[i]]))};
@@ -52,7 +54,7 @@ try{
  }
  for(const [shape,path,count] of shapes){
   await page.setViewportSize({width:1440,height:900});await page.locator('#file').setInputFiles(path);await ready();
-  if(shape==='pst')await page.waitForFunction(()=>document.querySelector('#subject-index-cancel').hidden,{timeout:90000});
+  if(shape==='pst')await page.waitForFunction(()=>document.querySelector('#subject-index-cancel').hidden,null,{timeout:120000});
   assert.equal(await page.locator('#message-count').textContent(),String(count));assert.equal(await page.locator('#search-panel').isVisible(),false);
   await page.keyboard.press('Tab');await page.locator('#open-search').focus();assert.deepEqual(await page.locator('#open-search').evaluate(e=>{const s=getComputedStyle(e);return [s.outlineWidth,s.outlineOffset,s.outlineColor];}),['2px','2px','rgb(31, 78, 140)']);
   if(shape==='single'){const notice=page.locator('.empty-file-notice');assert.equal(await notice.count(),0,'A zero-byte attachment in 1s must not claim source omission');assert.equal(await page.locator('.file-card').filter({hasText:'0 B'}).locator('.file-actions button').count(),1,'Empty attachments retain their download control');}
@@ -69,13 +71,13 @@ try{
   const download=page.locator('#files [data-file-id]:not(:disabled)').first();const event=page.waitForEvent('download');await download.click();assert.ok((await readFile(await(await event).path())).length>0);await ready();
   const view=page.locator('#files [data-view-file-id]').first();await view.click();await ready();await page.locator('#attachment-viewer').waitFor({state:'visible'});await page.locator('#attachment-close').click();
   if(shape==='pst'){
-   await page.locator('#open-search').click();await page.locator('#search-scope').selectOption('collection');await page.locator('#search').fill('Feature');await page.keyboard.press('Enter');await ready();assert.ok(await page.locator('#collection-matches .collection-hit').count());await page.screenshot({path:join(screens,'search-panel.png')});await page.locator('#find').click();await ready();await page.locator('#close-search').click();
-   await page.locator('#message-filter').fill('Feature');await page.locator('#filter-results button').first().waitFor();await page.locator('#filter-results button').first().click();await ready();assert.match(await page.locator('#files-title').textContent(),/email/);assert.ok(await page.locator('#selection-details').textContent());
+   await page.locator('#open-search').click();await page.locator('#search-scope').selectOption('collection');await page.locator('#search').fill('Power Mart');await page.keyboard.press('Enter');await ready();assert.ok(await page.locator('#collection-matches .collection-hit').count());await page.screenshot({path:join(screens,'search-panel.png')});await page.locator('#find').click();await ready();await page.locator('#close-search').click();
+   await page.locator('#message-filter').fill('Power Mart');await page.locator('#filter-results button').first().waitFor();await page.locator('#filter-results button').first().click();await ready();assert.match(await page.locator('#files-title').textContent(),/email/);assert.ok(await page.locator('#selection-details').textContent());
   }
   report.checks.push(`${shape}: opening, responsive layout, target sizes, names, contrast, keyboard search, CSV, view/download`);
  }
  for(const profile of ['s','si','m','mi','c','ci']){
-  const stem=['s','si'].includes(profile)?'eml_Agenda_and_timeline_slides':'eml_Agenda_and_timeline_slides_archive';
+  const stem=['s','si'].includes(profile)?'eml_eml_01_403':'eml_eml_01_403_archive';
   await page.locator('#file').setInputFiles(resolve(`../examples/eml/${stem}_1${profile}.pdf`));await ready();
   await page.locator('#files details').evaluateAll(ds=>ds.forEach(d=>d.open=true));
   const notices=page.locator('.empty-file-notice');assert.equal(await notices.count(),profile.endsWith('i')?1:0,`Source omission notice for 1${profile}`);

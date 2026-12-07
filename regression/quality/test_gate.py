@@ -14,8 +14,9 @@ import check_conversion_quality as quality
 
 class ConversionQualityGateTests(unittest.TestCase):
     def setUp(self):
-        self.case = json.loads((ROOT / 'regression/quality/oracle-email.json').read_text())
-        self.source = ROOT / 'examples/eml/eml_Agenda_and_timeline_slides_1s.pdf'
+        corpus = json.loads((ROOT / 'regression/quality/corpus.json').read_text())
+        self.case = next(case for case in corpus['cases'] if case['input'] == 'in/sample.eml')
+        self.source = ROOT / 'examples/eml/eml_sample_1s.pdf'
         self.temporary = tempfile.TemporaryDirectory(prefix='eapdf-oracle-test-')
         self.addCleanup(self.temporary.cleanup)
         self.output = Path(self.temporary.name) / 'changed.pdf'
@@ -36,14 +37,14 @@ class ConversionQualityGateTests(unittest.TestCase):
 
     def test_missing_recipient_is_rejected(self):
         def edit(pdf):
-            xml = pdf.get_xml_metadata().replace('mailto:oonjoku@us.ibm.com', 'mailto:missing@example.org')
+            xml = pdf.get_xml_metadata().replace('mailto:' + self.case['to'][0], 'mailto:missing@example.org')
             pdf.set_xml_metadata(xml)
         with self.assertRaisesRegex(AssertionError, 'Recipients'):
             quality.check_pdf(self.change(edit), self.case)
 
     def test_missing_paragraph_is_rejected(self):
         def edit(pdf):
-            for box in pdf[0].search_for('Attached is a basic agenda'):
+            for box in pdf[0].search_for(self.case['body_phrases'][0]):
                 pdf[0].add_redact_annot(box)
             pdf[0].apply_redactions()
         with self.assertRaisesRegex(AssertionError, 'Body text missing'):

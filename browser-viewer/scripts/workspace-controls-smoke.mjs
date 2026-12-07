@@ -26,7 +26,7 @@ try{
  await page.setViewportSize({width:390,height:844});await ready();assert.equal(await page.locator('#resize-navigation').isVisible(),false);assert.equal(await page.locator('#resize-details').isVisible(),false);
  await page.setViewportSize({width:1600,height:1000});
  for(const profile of ['c','ci','m','mi']){
-  await page.locator('#file').setInputFiles(resolve(`../examples/eml/eml_Agenda_and_timeline_slides_archive_1${profile}.pdf`));await ready();
+  await page.locator('#file').setInputFiles(resolve(`../examples/eml/eml_eml_01_403_archive_1${profile}.pdf`));await ready();
   await page.waitForFunction(()=>!document.querySelector('#archive-stats').hidden);
   const fields=(await page.locator('#archive-stats').textContent()).split(' · ');
   assert.equal(fields[0],'2 messages');assert.equal(fields[1],['c','ci'].includes(profile)?'1 folders':'Unknown folders');assert.match(fields[2],/^\d+ attachments$/);

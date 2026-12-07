@@ -32,7 +32,7 @@ try{
       return doc;
     };
   });
-  await page.locator('#file').setInputFiles(resolve('../examples/pst/pst_quality-attached-message_1m.pdf'));
+  await page.locator('#file').setInputFiles(resolve('../examples/pst/pst_test_1m.pdf'));
   await ready();
   await page.waitForFunction(()=>document.querySelector('.pdf-page[data-page="1"][data-rendered]'));
   await page.waitForFunction(()=>document.querySelector('.pdf-page[data-page="2"]')?.textContent.includes('Injected page-render failure'));

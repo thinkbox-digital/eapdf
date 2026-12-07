@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +30,42 @@ class OutlookSourceTests {
   // Required synthetic fixture: missing resources fail instead of silently skipping coverage.
   static byte[] nativeReplyFixture() throws Exception {
     return Files.readAllBytes(Path.of("../src/test/resources/eapdf/outlook-regression/native-reply.msg"));
+  }
+
+  private static byte[] attachmentFixture(boolean transportHeaders) throws IOException {
+    try (var storage = new POIFSFileSystem(); var output = new ByteArrayOutputStream()) {
+      var root = storage.getRoot();
+      var properties = ByteBuffer.allocate(48).order(ByteOrder.LITTLE_ENDIAN);
+      properties.putInt(16, 1).putInt(20, 1); // One recipient and one attachment.
+      long sent = (11644473600L + java.time.Instant.parse("2026-01-01T00:00:00Z").getEpochSecond()) * 10_000_000L;
+      properties.position(32).putInt(0x00390040).putInt(6).putLong(sent); // PidTagClientSubmitTime
+      root.createDocument("__properties_version1.0", new ByteArrayInputStream(properties.array()));
+      writeMsgText(root, "001A", "IPM.Note");
+      writeMsgText(root, "0037", "Attachment evidence");
+      writeMsgText(root, "1035", "<attachment@example.org>");
+      writeMsgText(root, "0E04", "Recipient");
+      writeMsgText(root, "5D01", "sender@example.org");
+      if (transportHeaders) writeMsgText(root, "007D", "Subject: Attachment evidence\r\n\r\n");
+
+      var recipient = (DirectoryNode) root.createDirectory("__recip_version1.0_#00000000");
+      var recipientProperties = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN);
+      recipientProperties.position(8).putInt(0x0c150003).putInt(6).putInt(1); // PidTagRecipientType (To)
+      recipient.createDocument("__properties_version1.0", new ByteArrayInputStream(recipientProperties.array()));
+      writeMsgText(recipient, "3001", "Recipient");
+      writeMsgText(recipient, "39FE", "recipient@example.org");
+
+      var attachment = (DirectoryNode) root.createDirectory("__attach_version1.0_#00000000");
+      var attachmentProperties = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN);
+      attachmentProperties.position(8).putInt(0x37050003).putInt(6).putInt(1); // PidTagAttachMethod (by value)
+      attachment.createDocument("__properties_version1.0", new ByteArrayInputStream(attachmentProperties.array()));
+      writeMsgText(attachment, "3707", "example.txt");
+      writeMsgText(attachment, "370E", "text/plain");
+      writeMsgText(attachment, "3712", "unreferenced@example.org");
+      attachment.createDocument("__substg1.0_37010102",
+          new ByteArrayInputStream("Example attachment bytes".getBytes(StandardCharsets.UTF_8)));
+      storage.writeFilesystem(output);
+      return output.toByteArray();
+    }
   }
 
   @Test void storageAtTheDepthLimitRetainsItsEvidence() throws Exception {
@@ -164,10 +202,9 @@ class OutlookSourceTests {
     }
   }
 
-  @ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(strings = {
-      "test_internal.msg", "sample.eml"})
-  void unsupportedEvidenceDoesNotBecomeAPass(String name) throws Exception {
-    assertNull(OutlookSource.inspect(source(name)));
+  @Test void unsupportedEvidenceDoesNotBecomeAPass() throws Exception {
+    assertNull(OutlookSource.inspect(attachmentFixture(false)));
+    assertNull(OutlookSource.inspect(source("sample.eml")));
   }
 
   @ParameterizedTest @CsvSource({"Subject,Wrong,MESSAGE_METADATA_MATCH_SOURCE", "SizeInBytes,1,MESSAGE_METADATA_MATCH_SOURCE",
@@ -218,7 +255,7 @@ class OutlookSourceTests {
     assertFalse(core.addresses().containsKey("From"), "An unresolved represented author must not borrow the delegate mailbox");
     assertNull(OutlookSource.inspect(nativeReplyFixture()));
     assertNull(OutlookSource.nativeCore(source("TxtSampleEmail.msg")));
-    assertEquals(1, OutlookSource.nativeCore(source("test_internal.msg")).attachments().size());
+    assertEquals(1, OutlookSource.nativeCore(attachmentFixture(false)).attachments().size());
   }
 
   @ParameterizedTest @CsvSource({"Subject,Wrong,MESSAGE_METADATA_MATCH_SOURCE", "SizeInBytes,1,MESSAGE_METADATA_MATCH_SOURCE",
@@ -314,7 +351,7 @@ class OutlookSourceTests {
   }
 
   @Test void unknownRecipientTypeAndDifferentRepresentedAuthorRemainUnknown() throws Exception {
-    try (var storage = new POIFSFileSystem(new ByteArrayInputStream(source("message.msg")))) {
+    try (var storage = new POIFSFileSystem(new ByteArrayInputStream(attachmentFixture(false)))) {
       var directory = (org.apache.poi.poifs.filesystem.DirectoryNode) storage.getRoot().getEntry("__recip_version1.0_#00000000");
       byte[] bytes;
       try (var input = directory.createDocumentInputStream("__properties_version1.0")) { bytes = input.readAllBytes(); }
@@ -338,9 +375,9 @@ class OutlookSourceTests {
     var nested = OutlookSource.nativeCore(source("EmailWithInnerMailAndAttachments.MSG"));
     assertNotNull(nested); assertNotNull(nested.attachments());
     assertTrue(nested.attachments().stream().anyMatch(a -> !a.nestedContent().isEmpty()));
-    var ordinary = OutlookSource.inspect(source("2019.10.07 Weary comments.msg"));
+    var ordinary = OutlookSource.inspect(attachmentFixture(true));
     assertNotNull(ordinary); assertNotNull(ordinary.attachments());
-    assertFalse(ordinary.attachments().isEmpty());
+    assertEquals(List.of("example.txt"), ordinary.attachments().getFirst().names());
   }
 
   private static void assertFailure(JavaValidation.Report report, String code) {
@@ -349,7 +386,7 @@ class OutlookSourceTests {
   }
 
   private JavaValidation.Report nativeComparison(java.util.function.BiConsumer<org.w3c.dom.Element, org.w3c.dom.Element> change) throws Exception {
-    byte[] bytes = source("message.msg"); var core = OutlookSource.nativeCore(bytes); assertNotNull(core);
+    byte[] bytes = attachmentFixture(false); var core = OutlookSource.nativeCore(bytes); assertNotNull(core);
     var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance(); factory.setNamespaceAware(true);
     var document = factory.newDocumentBuilder().newDocument();
     var email = document.createElementNS(EaPdfChecks.RDF, "rdf:li"); document.appendChild(email);

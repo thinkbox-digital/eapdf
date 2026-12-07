@@ -257,6 +257,16 @@
     -fx-background-color: -ea-surface;
 }
 
+.viewer-sidebar .filter-field {
+    -fx-padding: 0 44px 0 12px;
+}
+
+.viewer-sidebar .button.filter-clear {
+    -fx-min-width: 32px;
+    -fx-min-height: 32px;
+    -fx-padding: 0;
+}
+
 .page-count, .search-count {
     -fx-text-fill: -ea-muted;
 }
@@ -661,6 +671,14 @@
 
 .collection-results {
     -fx-padding: 0;
+}
+
+.archive-hit-list {
+    -fx-fixed-cell-size: 68px;
+}
+
+.archive-hit-list .message-detail {
+    -fx-max-height: 34px;
 }
 
 .archive-hit-list .list-cell:filled {

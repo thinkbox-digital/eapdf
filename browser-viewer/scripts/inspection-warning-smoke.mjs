@@ -18,7 +18,7 @@ try{
    if(window.testPartial){doc.inspection.coverage.associatedFiles='unavailable';doc.inspection.diagnostics.push({code:'OBJECT_LIMIT',state:'unavailable',message:'Injected bounded scan failure',evidence:[]});}
   };
  });
- const fixture=resolve('../examples/pst/pst_quality-attached-message_1m.pdf');
+ const fixture=resolve('../examples/pst/pst_test_1m.pdf');
  for(const partial of [false,true,false]){
   await page.evaluate(value=>{window.testPartial=value;},partial);
   await page.locator('#file').setInputFiles(fixture);

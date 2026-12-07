@@ -79,11 +79,22 @@ class PdfSigningTests {
   }
 
   @Test void rsaAndEcSignRealPdfWithoutChangingPagesMetadataOrAttachments() throws Exception {
+    Path input = directory.resolve("indexed-collection.pdf");
+    Files.copy(Path.of("examples/eml/eml_eml_01_403_archive_1c.pdf"), input);
+    var indexConfig = EapdfConfig.get().searchIndex;
+    boolean enabled = indexConfig.enabled, fullTextEnabled = indexConfig.fullTextEnabled;
+    try {
+      indexConfig.enabled = true;
+      indexConfig.fullTextEnabled = true;
+      FullTextSearchIndex.add(input);
+    } finally {
+      indexConfig.enabled = enabled;
+      indexConfig.fullTextEnabled = fullTextEnabled;
+    }
+    FullTextSearchIndex.verifyUnsignedBinding(input);
     for (String algorithm : List.of("RSA", "EC")) {
       Identity identity = identity(algorithm, Instant.now().plusSeconds(86400), KeyUsage.digitalSignature);
       var config = store(identity, algorithm + ".p12", false);
-      Path input = Path.of("examples/eml/eml_Agenda_and_timeline_slides_archive_1c.pdf");
-      FullTextSearchIndex.verifyUnsignedBinding(input);
       Path signed = directory.resolve(algorithm + ".pdf"); Files.copy(input, signed);
       var signer = PdfSigning.load(config, PASSWORD);
       signer.signInPlace(signed); PdfSigning.verify(signed, identity.certificate());
@@ -179,7 +190,7 @@ class PdfSigningTests {
   @Test void changesAndTrailingBytesAreRejected() throws Exception {
     Identity identity = identity("RSA", Instant.now().plusSeconds(86400), KeyUsage.digitalSignature);
     var signer = PdfSigning.load(store(identity, "test.p12", false), PASSWORD);
-    Path signed = directory.resolve("signed.pdf"); signer.sign(Path.of("examples/eml/eml_Agenda_and_timeline_slides_1s.pdf"), signed);
+    Path signed = directory.resolve("signed.pdf"); signer.sign(Path.of("examples/eml/eml_eml_01_403_1s.pdf"), signed);
     byte[] valid = Files.readAllBytes(signed);
     byte[] changed = valid.clone(); changed[10] ^= 1; Files.write(signed, changed);
     assertThrows(Exception.class, () -> PdfSigning.verify(signed, identity.certificate()));
@@ -206,7 +217,7 @@ class PdfSigningTests {
     boolean before = settings.enabled;
     settings.enabled = true;
     try {
-      Path source = Path.of("in/Agenda and timeline slides.eml");
+      Path source = Path.of("src/test/resources/eapdf/email/inventory-source.eml");
       var record = EmlReader.readRfc822Bytes(Files.readAllBytes(source), source.toString(), source.toString(), "", List.of(), false);
       Path child = directory.resolve("child.pdf");
       PdfMailWriter.buildSingleMessagePdf(child, record, TestSupport.fontPath(), TestSupport.iccPath(),
@@ -222,7 +233,7 @@ class PdfSigningTests {
     assertThrows(IOException.class, () -> signer.signInPlace(target));
     assertEquals("previous output", Files.readString(target));
     try (var files = Files.list(directory)) { assertEquals(2, files.count()); }
-    signer.sign(Path.of("examples/eml/eml_Agenda_and_timeline_slides_1s.pdf"), target);
+    signer.sign(Path.of("examples/eml/eml_eml_01_403_1s.pdf"), target);
     byte[] once = Files.readAllBytes(target);
     assertThrows(IOException.class, () -> signer.signInPlace(target));
     assertArrayEquals(once, Files.readAllBytes(target));

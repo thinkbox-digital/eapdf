@@ -16,7 +16,7 @@ final class PdfMetadataWriter {
   private static final String RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
   private static final String MAIL = "http://www.pdfa.org/eapdf/ns/meta/";
   private static final String FOAF = "http://xmlns.com/foaf/0.1/";
-  record Asset(String filename, int size, String mime, String checksumMd5, String relationship, boolean sourceSetMember) {}
+  record Asset(String filename, long size, String mime, String checksumMd5, String relationship, boolean sourceSetMember) {}
   interface Assets {
     boolean include(EmailRecord record, AssociatedFile file);
     int size(EmailRecord record, AssociatedFile file);
@@ -29,6 +29,15 @@ final class PdfMetadataWriter {
   private final Assets assets;
   PdfMetadataWriter(EapdfConfig config, Assets assets) { this.CONFIG=config; this.assets=assets; }
 
+  private static void addSourceAsset(ArrayProperty sources, Asset asset, boolean singleMessage) {
+    AbstractStructuredType source = resource(sources);
+    text(source, "Filename", asset.filename);
+    text(source, "SizeInBytes", Long.toString(asset.size));
+    text(source, "ContentType", asset.mime);
+    text(source, "Checksum", asset.checksumMd5);
+    if (singleMessage) text(source, "NumberMessages", "1");
+  }
+
   boolean pdfUaFeaturesEnabled() {
     return CONFIG.accessibility != null && CONFIG.accessibility.addPdfUaFeatures;
   }
@@ -40,13 +49,13 @@ final class PdfMetadataWriter {
 
   String buildXmpMetadata(EmailRecord record) throws Exception { return buildXmpMetadata(record, null); }
   String buildXmpMetadata(EmailRecord record, String override) throws Exception {
-    return buildMetadata(List.of(record), chooseEaPdfConformance(record, override), false);
+    return buildMetadata(List.of(record), chooseEaPdfConformance(record, override), false, List.of());
   }
   String buildXmpMetadata(List<EmailRecord> records, String profile) throws Exception {
-    return buildMetadata(records, profile, true);
+    return buildMetadata(records, profile, true, List.of());
   }
 
-  private String buildMetadata(List<EmailRecord> records, String profile, boolean archive) throws Exception {
+  String buildMetadata(List<EmailRecord> records, String profile, boolean archive, List<Asset> mailboxAssets) throws Exception {
     if (records.isEmpty()) throw Common.fail("Cannot create EA-PDF metadata without email records");
     for (EmailRecord record : records) {
       Common.finalizeRecordMetadata(record);
@@ -93,13 +102,9 @@ final class PdfMetadataWriter {
     if (archive) {
       if (!"ci".equals(profile)) for (Asset asset : assets.archive(records)) {
         if (!"Source".equals(asset.relationship) && !asset.sourceSetMember) continue;
-        AbstractStructuredType source = resource(sources);
-        text(source, "Filename", asset.filename);
-        text(source, "SizeInBytes", Integer.toString(asset.size));
-        text(source, "ContentType", asset.mime);
-        text(source, "Checksum", asset.checksumMd5);
-        if ("Source".equals(asset.relationship)) text(source, "NumberMessages", "1");
+        addSourceAsset(sources, asset, "Source".equals(asset.relationship));
       }
+      for (Asset asset : mailboxAssets) addSourceAsset(sources, asset, false);
     } else for (AssociatedFile file : first.associatedFiles) {
       if (!assets.include(first, file)) continue;
       AbstractStructuredType source = resource(sources);

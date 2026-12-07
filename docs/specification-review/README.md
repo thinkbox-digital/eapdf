@@ -6,8 +6,8 @@ and the Main creator and validator release **2.4.0-beta.5**. The brief records t
 published requirements, current handling, and proposed decisions for the
 specification authors.
 
-The [historical rule review for specification authors](EA_PDF_Rule_Review_for_Specification_Authors.docx)
-preserves the earlier rule-by-rule analysis and source exhibits. Its maintenance
+The [rule review for specification authors](EA_PDF_Rule_Review_for_Specification_Authors.docx)
+shows the current rule numbers and preserves the earlier analysis and source exhibits. Its maintenance
 script, `scripts/sync_eapdf_author_review.py`, needs the original local review
 inputs.
 

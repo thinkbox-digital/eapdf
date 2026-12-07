@@ -9,7 +9,7 @@ try{
  const worker=context.serviceWorkers()[0]??await context.waitForEvent('serviceworker');const page=await context.newPage();await context.setOffline(true);
  await page.goto(`chrome-extension://${new URL(worker.url()).host}/viewer.html`);
  await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='fixture';document.body.append(input);});
- await page.locator('#fixture').setInputFiles(resolve('../examples/pst/pst_quality-attached-message_1c.pdf'));
+ await page.locator('#fixture').setInputFiles(resolve('../examples/pst/pst_test_1c.pdf'));
  const result=await page.evaluate(async()=>{
   const {BrowserSession}=await import('./browser-session.js');const blob=document.querySelector('#fixture').files[0],sessions=[];
   try{

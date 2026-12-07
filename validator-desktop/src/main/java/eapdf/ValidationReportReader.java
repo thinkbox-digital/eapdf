@@ -56,7 +56,27 @@ final class ValidationReportReader {
       JsonElement details = item.get("details");
       String code = required(item, "code");
       return new Finding(level, code, required(item, "message"),
-          details == null || details.isJsonNull() ? "" : JavaValidation.JSON.toJson(displayDetails(code, level, details)));
+          details == null || details.isJsonNull() ? "" : formatDetails(displayDetails(code, level, details)));
+    }
+
+    private static String formatDetails(JsonElement details) {
+      if (!(details instanceof JsonObject object) || !(object.get("assessment") instanceof JsonPrimitive assessment)
+          || !assessment.isString()) return JavaValidation.JSON.toJson(details);
+      String explanation = switch (assessment.getAsString()) {
+        case "unavailable" -> "Could not assess.";
+        case "all_branches_contradicted" -> "The observed value conflicts with every allowed case.";
+        default -> assessment.getAsString();
+      };
+      var text = new StringBuilder("Validator assessment: ").append(explanation);
+      boolean recommendation = new JsonPrimitive("SHOULD").equals(object.get("strength"));
+      if (recommendation) text.append("\nSpecification: Recommendation (SHOULD).");
+      var remaining = new JsonObject();
+      object.entrySet().forEach(entry -> {
+        if (!"assessment".equals(entry.getKey()) && !(recommendation && "strength".equals(entry.getKey())))
+          remaining.add(entry.getKey(), entry.getValue());
+      });
+      if (!remaining.isEmpty()) text.append("\n\n").append(JavaValidation.JSON.toJson(remaining));
+      return text.toString();
     }
 
     private static JsonElement displayDetails(String code, String level, JsonElement details) {

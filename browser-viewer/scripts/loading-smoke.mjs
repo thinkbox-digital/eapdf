@@ -27,7 +27,7 @@ try{
   });
   const dialog=page.locator('#loading-dialog');
   const input=page.locator('#file');
-  const fixture=resolve('../examples/pst/pst_quality-attached-message_1m.pdf');
+  const fixture=resolve('../examples/pst/pst_test_1m.pdf');
   await input.setInputFiles(fixture);
   assert.equal(await dialog.isVisible(),false,'no immediate dialog flash');
   await dialog.waitFor({state:'visible'});

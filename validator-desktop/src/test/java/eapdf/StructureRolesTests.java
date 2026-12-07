@@ -57,7 +57,7 @@ class StructureRolesTests {
     return report.items.asList().stream().map(v->v.getAsJsonObject()).anyMatch(v->code.equals(v.get("code").getAsString())&&"FAIL".equals(v.get("level").getAsString()));
   }
   @Test void realExampleMappedRootAcceptedAndWrongNamespaceTargetRejected() throws Exception {
-    try(var doc=Loader.loadPDF(Path.of("..","examples","eml","eml_Agenda_and_timeline_slides_1s.pdf").toFile())) {
+    try(var doc=Loader.loadPDF(Path.of("..","examples","eml","eml_eml_01_403_1s.pdf").toFile())) {
       var tree=EaPdfChecks.dict(doc.getDocumentCatalog().getCOSObject(),"StructTreeRoot");
       COSBase k=EaPdfChecks.get(tree,"K");if(k instanceof COSArray a)k=a.getObject(0);var top=(COSDictionary) k;
       top.removeItem(COSName.getPDFName("NS"));top.setName(COSName.S,"CustomRoot");EaPdfChecks.dict(tree,"RoleMap").setName("CustomRoot","Document");

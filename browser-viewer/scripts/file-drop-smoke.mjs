@@ -4,7 +4,7 @@ import {resolve,join} from 'node:path';
 import {mkdtemp,copyFile,readFile,writeFile,mkdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
-const source=resolve('../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf');
+const source=resolve('../examples/eml/eml_eml_01_403_1s.pdf');
 const before=createHash('sha256').update(await readFile(source)).digest('hex');
 const work=await mkdtemp(join(tmpdir(),'eapdf-file-drop-'));
 const extension=resolve('dist/chromium');

@@ -96,7 +96,7 @@ class ValidatorGuiTests {
     assertEquals("ISO32005_UPSTREAM", groups.get(1).code());
     assertEquals("EMBEDDED_STREAM", groups.get(2).code());
     assertEquals(2, groups.get(2).count());
-    assertTrue(groups.get(2).detailText().contains("Details 1 (2 occurrences):"));
+    assertTrue(groups.get(2).detailText().contains("Report details 1 (2 occurrences):"));
     assertEquals(groups.get(2).detailText().indexOf("same details"), groups.get(2).detailText().lastIndexOf("same details"));
   }
   @Test void ruleFilterUsesLiteralCaseInsensitiveKeywordsAndCanonicalNumbers() {
@@ -125,6 +125,34 @@ class ValidatorGuiTests {
     assertEquals(root.toString(), result.json());
     assertTrue(result.findings().getFirst().message().startsWith("<html>"));
     assertTrue(result.findings().getFirst().details().contains("\"pages\": 1"));
+  }
+
+  @Test void displaysValidatorAssessmentAsANoteAndPreservesSavedJson() throws Exception {
+    var root = JsonParser.parseString(REPORT).getAsJsonObject();
+    root.getAsJsonArray("items").add(JsonParser.parseString("""
+        {"level":"WARN","code":"XMP_CREATOR_SEMANTICS","message":"Creator attribution could not be independently verified.",
+         "details":{"assessment":"unavailable"}}
+        """));
+    String json = root.toString();
+    Path original = Files.writeString(temporary.resolve("original.json"), json);
+    var result = ValidatorGui.Result.parse(original);
+    try {
+      String shown = ValidatorGui.groupFindings(result.findings()).stream()
+          .filter(group -> "XMP_CREATOR_SEMANTICS".equals(group.code())).findFirst().orElseThrow().detailText();
+      assertTrue(shown.contains("— WARN\n\nCreator attribution could not be independently verified."));
+      assertTrue(shown.contains("Validator assessment: Could not assess."));
+      assertFalse(shown.contains("{"));
+      Path saved = temporary.resolve("saved.json");
+      result.save(saved);
+      assertEquals(json, Files.readString(saved));
+    } finally { result.close(); }
+    var mixed = ValidatorGui.Result.finding(JsonParser.parseString("""
+        {"level":"WARN","code":"XMP_CREATOR_SEMANTICS","message":"Assessment example.",
+         "details":{"assessment":"unavailable","strength":"SHOULD","observed":"example"}}
+        """).getAsJsonObject());
+    assertTrue(mixed.details().contains("Specification: Recommendation (SHOULD)."));
+    assertTrue(mixed.details().contains("\"observed\": \"example\""));
+    assertFalse(mixed.details().contains("\"assessment\""));
   }
 
   @Test void rejectsPassWithMissingOrUnsuccessfulPdfa() {

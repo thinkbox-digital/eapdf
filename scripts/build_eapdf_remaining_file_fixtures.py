@@ -32,7 +32,7 @@ def main():
     output = ROOT / 'tests/fixtures/eapdf/validator-file-requirements'
     output.mkdir(parents=True, exist_ok=True)
     source = ROOT / 'tests/fixtures/eapdf/upstream-issues/valid.pdf'
-    container = ROOT / 'examples/eml/eml_Agenda_and_timeline_slides_archive_1ci.pdf'
+    container = ROOT / 'examples/eml/eml_eml_01_403_archive_1ci.pdf'
     cases = []
 
     def save(name, base, mutate, expected):

@@ -17,11 +17,11 @@ try{
   BrowserSession.prototype.open=async function(...args){window.exportOpenCount++;if(window.exportDelay)await new Promise(r=>setTimeout(r,window.exportDelay));if(window.exportFailure)throw Error('Export test failure');return open.apply(this,args);};
   BrowserSession.prototype.child=async function(...args){window.parentRefreshes.push(args[3]);const d=await child.apply(this,args);window.exportChildDocs.push(d);return d;};
  });
- await page.locator('#file').setInputFiles(resolve('../examples/pst/pst_quality-attached-message_1m.pdf'));await ready();
+ await page.locator('#file').setInputFiles(resolve('../examples/mbox/mbox_enron-sample_1m.pdf'));await ready();
  const before=await page.evaluate(()=>window.exportOpenCount);
  let saved=page.waitForEvent('download');await page.locator('#export-csv').click();await page.locator('#metadata-save').click();const flat=await saved;await ready();
  assert.equal(await page.evaluate(()=>window.exportOpenCount),before,'flat export must reuse loaded metadata');assert.match(await readFile(await flat.path(),'utf8'),/"Folder paths"/);
- await page.locator('#file').setInputFiles(resolve('../examples/pst/pst_quality-attached-message_1c.pdf'));await ready();
+ await page.locator('#file').setInputFiles(resolve('../examples/mbox/mbox_enron-sample_1c.pdf'));await ready();
  const canvasVisible=await page.locator('#canvas').isVisible();
  await page.evaluate(()=>{window.exportDelay=1800;});let downloads=0;page.on('download',()=>downloads++);
  for(const mode of ['Cancel','Escape']){
@@ -32,7 +32,7 @@ try{
  assert.equal(downloads,0);
  await page.evaluate(()=>{window.exportDelay=0;window.exportFailure=true;});await page.locator('#export-csv').click();await page.locator('#metadata-save').click();await ready();assert.match(await page.locator('#status').textContent(),/Export test failure/);assert.equal(await page.locator('#export-dialog').isVisible(),false);
  await page.evaluate(()=>{window.exportFailure=false;window.exportWorkers=0;window.Worker=new Proxy(window.Worker,{construct(target,args){window.exportWorkers++;return Reflect.construct(target,args);}});});saved=page.waitForEvent('download');await page.locator('#export-csv').click();await page.locator('#metadata-save').click();await saved;await ready();
- assert.match(await page.locator('#status').textContent(),/Exported finding aid for 7 messages/);
+ assert.match(await page.locator('#status').textContent(),/Exported finding aid for 2 messages/);
  assert.equal(await page.evaluate(()=>window.exportWorkers),2,'the export uses a parent worker and reuses a child worker');
  assert.ok(await page.evaluate(()=>window.parentRefreshes.length>0&&window.parentRefreshes.every(v=>v===false)));
  assert.ok(await page.evaluate(()=>window.exportChildDocs.every(d=>!d.active&&!d.parent.children.has(d.parentFileId+'|'+d.parentStreamPath))));

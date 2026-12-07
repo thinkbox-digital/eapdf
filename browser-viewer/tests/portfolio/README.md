@@ -11,7 +11,7 @@ and the tests use the checked-in bytes. Firefox runs the check with `M5_UI=1`.
 
 ## Catalog inspection
 
-The following results were checked with pikepdf 10.18.2 by resolving the PDF
+The following results were checked with pikepdf 10.18.4 by resolving the PDF
 trailer’s catalog, examining collection and file dictionaries and reading the
 identification metadata. The browser uses its own PDF.js parser.
 

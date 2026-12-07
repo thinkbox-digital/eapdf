@@ -244,12 +244,20 @@ final class PageContentChecks {
     boolean taggedCoverage = !AttachmentChecks.leaves(document).isEmpty() && structure != null && get(markInfo, "Marked") == COSBoolean.TRUE && errors.isEmpty()
         && pages.values().stream().allMatch(page -> page.unmarked == 0 && page.structuredPaint > 0)
         && objectPages.keySet().stream().allMatch(objectOwners::containsKey);
-    report.recommend("CUSTOM_CONTENTSETS_TAGGEDPDF_RECOMMENDED", taggedCoverage, "Declared content-set pages should have connected structure, tagged paint and annotation references.", null);
+    report.recommend("CUSTOM_CONTENTSETS_TAGGEDPDF_RECOMMENDED", taggedCoverage, taggedCoverage
+        ? "The coverage check found connected structure, tagged page content and annotation references."
+        : "The content-set page check did not find complete Tagged PDF coverage. This check examines connected structure, tagged page content and annotation references.", null);
+    Map<String, String> unassessedRecommendation = Map.of("assessment", "unavailable", "strength", "SHOULD");
     if (structureSeen.stream().anyMatch(element -> name(get(element, "S")).startsWith("Mail_")))
-      report.add("WARN", "HEADER_FIELDS_TAGGED_RECOMMENDED", "Complete rendered-header tagging needs a source-to-rendered-field inventory.", Map.of("assessment", "unavailable", "strength", "SHOULD"));
+      report.add("WARN", "HEADER_FIELDS_TAGGED_RECOMMENDED", "The validator could not assess whether all rendered email header names and values were tagged. This requires matching the original header fields to their rendered counterparts.", unassessedRecommendation);
     else report.na("HEADER_FIELDS_TAGGED_RECOMMENDED", "No custom EA-PDF tags activate this conditional recommendation.", null);
-    for (String code : List.of("UNSPECIFIED_COLOR_SRGB_ASSUMED", "REFERENCED_ASSETS_AS_ASSOCIATED_FILES", "REFERENCED_ASSETS_ASSOCIATED_TO_APPROPRIATE_OBJECT", "LOGICAL_STRUCTURE_EQUIVALENCE_RECOMMENDED")) {
-      report.add("WARN", code, "This recommendation needs original-source and conversion-policy evidence.", Map.of("assessment", "unavailable", "strength", "SHOULD"));
+    for (var finding : List.of(
+        Map.entry("UNSPECIFIED_COLOR_SRGB_ASSUMED", "whether the converter interpreted unspecified email colors as sRGB"),
+        Map.entry("REFERENCED_ASSETS_AS_ASSOCIATED_FILES", "whether individually preserved rendering assets were associated with the Source relationship"),
+        Map.entry("REFERENCED_ASSETS_ASSOCIATED_TO_APPROPRIATE_OBJECT", "whether individually preserved rendering assets were associated with the appropriate PDF objects"),
+        Map.entry("LOGICAL_STRUCTURE_EQUIVALENCE_RECOMMENDED", "whether the PDF preserved the logical structure of the original email"))) {
+      report.add("WARN", finding.getKey(), "The validator could not assess " + finding.getValue()
+          + ". This requires original-source and conversion-policy evidence.", unassessedRecommendation);
     }
     report.supported("CUSTOM_TAG_OPERAND_MATCH");
     if (Set.of("c", "ci").contains(report.profile) && !report.seen.contains("CORE_FIELDS_TEXT_OBJECTS")) {

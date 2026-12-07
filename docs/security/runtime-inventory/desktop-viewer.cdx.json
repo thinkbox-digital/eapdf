@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "EA-PDF desktop viewer",
-      "version": "0.11.2"
+      "version": "0.13.0"
     },
     "properties": [
       {
@@ -704,12 +704,12 @@
     },
     {
       "type": "file",
-      "name": "eapdf-desktop-viewer-full-0.11.2.jar",
-      "bom-ref": "artifact:eapdf-desktop-viewer-full-0.11.2.jar",
+      "name": "eapdf-desktop-viewer-0.13.0.jar",
+      "bom-ref": "artifact:eapdf-desktop-viewer-0.13.0.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1ce6ab43563f1f65196f3ae91b502cbe2c8505f915b849f8d395975272c56f88"
+          "content": "b34dc88a4db33a812d64886649a38638134c77a82c328f02c421fa4513afe716"
         }
       ]
     }

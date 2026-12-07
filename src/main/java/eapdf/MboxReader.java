@@ -10,8 +10,7 @@ import java.util.Locale;
 class MboxReader {
   static List<EmailRecord> readMbox(String path, String globalId, List<String> archiveEmails, boolean debug) throws Exception {
     List<EmailRecord> out = new ArrayList<>();
-    String sourceName = Paths.get(path).getFileName().toString();
-    String stem = Common.safeFileStem(sourceName.replaceFirst("\\.[^.]+$", ""));
+    String stem = EmailToPDFA.inputStem(path);
     int[] sequence = {0};
     String format = System.getProperty("eapdf.mboxFormat", System.getenv().getOrDefault("EAPDF_MBOX_FORMAT", "auto"));
     try (var input = Files.newInputStream(Paths.get(path))) {

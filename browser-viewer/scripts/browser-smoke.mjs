@@ -79,7 +79,7 @@ try {
   await ready('ordinary.pdf.*Page 1 of 2');
   checks.push('invalid PDF produces a visible error; reopening recovers with no stale page');
 
-  const sample = resolve(process.env.EAPDF_SAMPLE ?? '../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf');
+  const sample = resolve(process.env.EAPDF_SAMPLE ?? '../examples/eml/eml_sample_1s.pdf');
   let exists = false;
   try { await access(sample); exists = true; } catch { /* Standalone fixture suite may omit private repository samples. */ }
   if (!exists && process.env.EAPDF_SAMPLE) throw new Error(`Requested EA-PDF sample not found: ${sample}`);

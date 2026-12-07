@@ -27,7 +27,7 @@ class ValidationResourceTests {
         }
     }
     @Test void upstreamValidationReleasesDocumentAndModelCaches() {
-        Path sample = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_1s.pdf").toAbsolutePath().normalize();
+        Path sample = Path.of("..", "examples", "eml", "eml_eml_01_403_1s.pdf").toAbsolutePath().normalize();
         var result = JavaValidation.pdfa(sample, null);
         assertEquals("PASS", result.get("status").getAsString());
         assertNull(org.verapdf.tools.StaticResources.getDocument(), "Closed parser must not retain the archive");
@@ -43,7 +43,7 @@ class ValidationResourceTests {
         Object previous = context.get();
         context.remove();
         try {
-            Path sample = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_1s.pdf").toAbsolutePath().normalize();
+            Path sample = Path.of("..", "examples", "eml", "eml_eml_01_403_1s.pdf").toAbsolutePath().normalize();
             assertEquals("PASS", JavaValidation.pdfa(sample, null).get("status").getAsString());
             assertNull(context.get(), "A closed upstream pass must not retain its rule context for the EA-PDF stage");
             assertEquals("PASS", JavaValidation.iso(sample).get("status").getAsString());
@@ -181,7 +181,7 @@ class ValidationResourceTests {
         }
     }
     @Test void cliWorkerPublishesItsReportAndSidecars() throws Exception {
-        Path sample = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_1s.pdf").toAbsolutePath().normalize();
+        Path sample = Path.of("..", "examples", "eml", "eml_eml_01_403_1s.pdf").toAbsolutePath().normalize();
         Path report = temporary.resolve("cli-report.json");
         assertEquals(0, ValidationWorker.run(sample, report));
         var full = JsonParser.parseString(Files.readString(report)).getAsJsonObject();

@@ -31,7 +31,7 @@ class AssociationTraversalTests {
         Collections.newSetFromMap(new IdentityHashMap<>()), Collections.newSetFromMap(new IdentityHashMap<>()), 1000));
   }
   @Test void boundedDiscoveryMatchesCanonicalGraphAssociationsOnRealArchives() throws Exception {
-    for(String source:java.util.List.of("../examples/pst/pst_quality-attached-message_1m.pdf","../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf")) {
+    for(String source:java.util.List.of("../examples/pst/pst_test_1m.pdf","../examples/eml/eml_eml_01_403_1s.pdf")) {
       var path=java.nio.file.Path.of(source);
       try(var doc=IndexedPdfLoader.load(path)) {
         Set<COSDictionary> expected=EaPdfChecks.identitySet();

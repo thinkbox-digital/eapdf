@@ -5,6 +5,7 @@ import {forgetFullTextIndex} from './fulltext-index.js';
 import {forgetEmbeddedIndex} from './embedded-index.js';
 import {indexMessages,type MessageIndex} from './message-index.js';
 import {fileLabel} from './navigation.js';
+import {collectionMessageHeaders, collectionTextKeys} from './message-order.js';
 import {SupplementLinks,contentKey} from './supplement-links.js';
 import {observation} from './domain/observations.js';
 import {sourceMessageId} from './source-email.js';
@@ -19,6 +20,7 @@ import type {DocumentPartsInspection} from './pdfjs-document-parts.js';
 
 export type BrowserDocument = InspectedDocument & {
   portfolio?:PortfolioData; name:string; parent:BrowserDocument|null; parentFileId?:string; parentStreamPath?:string;
+  collectionHeaders:ReadonlyMap<string,Record<string,string>>;
   ancestorIds:readonly string[]; active:boolean;
 };
 type Entry={metadataBytes:number;messageIndex?:MessageIndex;needsRefresh?:boolean;restarting?:Promise<void>;managed?:ReturnType<typeof loadManagedPdf>;blob?:Blob;parts:DocumentPartsInspection;assets:DocumentAssets;facts:Map<string,StreamFacts>;header:string|null;size:number;lastUse:number;supplementLinks?:Map<string,readonly string[]>;supplementError?:string;supplementScan?:Promise<void>};
@@ -123,7 +125,7 @@ export class BrowserSession {
         stage?.("Reading email structure…");
         const parts=await pdf.getDocumentParts();
         stage?.("Inspecting embedded files…");
-        const assets=await pdf.getDocumentAssets({maxObjects:Math.max(1,this.limits.maxObjects),maxMetadataBytes:Math.max(1,this.limits.maxMetadataBytes)});
+        const assets=await pdf.getDocumentAssets({maxObjects:Math.max(1,this.limits.maxObjects),maxMetadataBytes:Math.max(1,this.limits.maxMetadataBytes),collectionTextKeys});
         return [parts,assets] as const;
       })(),inspectionTimeout);
       const header=/%PDF-(\d\.\d)/.exec(new TextDecoder('latin1').decode(await blob.slice(0,1024).arrayBuffer()))?.[1]??null;
@@ -131,7 +133,8 @@ export class BrowserSession {
       const entry:Entry={metadataBytes:0,managed,blob:parent?undefined:blob,parts,assets,facts:new Map(),header,size:blob.size,lastUse:++this.clock};
       stage?.("Reading email metadata…");
       const interpreted=await this.interpretAsync({documentId:id,byteLength:blob.size,headerVersion:header,pageCount:pdf.numPages,parts,assets,streams:entry.facts,limits:this.limits,parseXml:xml=>new DOMParser().parseFromString(xml,'application/xml')});
-      const doc:BrowserDocument={pdf,...interpreted,payloads:new Map(),children:new Map(),run:managed.run,name,parent,parentFileId:fileId,parentStreamPath:streamPath,ancestorIds:ancestors,active:true};
+      const collectionHeaders=collectionMessageHeaders(interpreted.inspection,interpreted.details,assets);
+      const doc:BrowserDocument={pdf,...interpreted,collectionHeaders,payloads:new Map(),children:new Map(),run:managed.run,name,parent,parentFileId:fileId,parentStreamPath:streamPath,ancestorIds:ancestors,active:true};
       this.entries.set(doc,entry);this.accountMetadata(doc,entry);this.pending.delete(managed);this.trim(doc);return doc;
     }catch(error){managed.close();this.pending.delete(managed);throw error;}
     finally { hash.abort();this.hashes.delete(hash); }
@@ -226,7 +229,7 @@ export class BrowserSession {
                 if(child.coverage.associatedFiles!=='present'||child.coverage.metadata!=='present'||parts.status==='partial')throw new Error('Child inspection is incomplete.');
                 if(child.identification.declaredProfile.value!=='s'||child.messages.length!==1)throw new Error('Child is not an unambiguous single-email PDF.');
                 if(cacheable){
-                  const childDoc:BrowserDocument={pdf,...interpreted,run:managed.run,payloads:new Map(),children:new Map(),name:fileLabel(file),parent:doc,ancestorIds:[...doc.ancestorIds,doc.inspection.documentId],active:true};
+                  const childDoc:BrowserDocument={pdf,...interpreted,collectionHeaders:new Map(),run:managed.run,payloads:new Map(),children:new Map(),name:fileLabel(file),parent:doc,ancestorIds:[...doc.ancestorIds,doc.inspection.documentId],active:true};
                   const result=await indexMessages(this,childDoc,this.check,()=>{});
                   const path=[{fileId:file.id,streamPath:stream.locator.path}],name=doc.name+' / '+fileLabel(file);
                   const rows=result.messages.map(row=>({...row,path,document:name}));
@@ -272,7 +275,7 @@ export class BrowserSession {
     if(entry.supplementError&&!doc.inspection.diagnostics.some(d=>d.code==='SUPPLEMENT_ASSOCIATION_INCOMPLETE'))doc.inspection={...doc.inspection,diagnostics:[...doc.inspection.diagnostics,{code:'SUPPLEMENT_ASSOCIATION_INCOMPLETE',state:'unavailable',message:entry.supplementError,evidence:[]}]};
   }
   private accountMetadata(doc:BrowserDocument,entry:Entry):void{
-    entry.metadataBytes=retainedSize([entry.parts,entry.assets,entry.facts,entry.messageIndex,entry.supplementLinks,doc.portfolio,doc.inspection,doc.details,doc.embeddedIndex,doc.fullTextIndex]);
+    entry.metadataBytes=retainedSize([entry.parts,entry.assets,entry.facts,entry.messageIndex,entry.supplementLinks,doc.portfolio,doc.inspection,doc.details,doc.collectionHeaders,doc.embeddedIndex,doc.fullTextIndex]);
   }
   private trim(keep:BrowserDocument):void {
     const protectedDocs=new Set<BrowserDocument>();
@@ -312,7 +315,7 @@ export class BrowserSession {
     const input=ViewerFeature.LargeArchives&&blob.size>=16*1024**2?new Uint8Array(await blob.arrayBuffer()):blob;this.check();
     const managed=loadManagedPdf(input);this.pending.add(managed);
     try{
-      const pdf=await managed.run(managed.task.promise,60000),assets=await managed.run(pdf.getDocumentAssets({maxObjects:Math.max(1,this.limits.maxObjects),maxMetadataBytes:Math.max(1,this.limits.maxMetadataBytes)}),ViewerFeature.LargeArchives&&pdf.numPages>=10000?900000:60000);this.check();
+      const pdf=await managed.run(managed.task.promise,60000),assets=await managed.run(pdf.getDocumentAssets({maxObjects:Math.max(1,this.limits.maxObjects),maxMetadataBytes:Math.max(1,this.limits.maxMetadataBytes),collectionTextKeys}),ViewerFeature.LargeArchives&&pdf.numPages>=10000?900000:60000);this.check();
       entry.assets=assets;entry.managed=managed;entry.lastUse=++this.clock;this.accountMetadata(doc,entry);doc.pdf=pdf;doc.run=managed.run;doc.active=true;this.trim(doc);
     }catch(error){managed.close();throw error;}finally{this.pending.delete(managed);}
   }

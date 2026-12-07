@@ -49,7 +49,7 @@ class DecodedObjectStreamCacheTests {
     }
   }
   @Test void evictedStreamsCanBeReopenedWithoutChangingRealPdfaResults() throws Exception {
-    for(String source:java.util.List.of("../examples/pst/pst_quality-attached-message_1m.pdf","../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf")) {
+    for(String source:java.util.List.of("../examples/pst/pst_test_1m.pdf","../examples/eml/eml_eml_01_403_1s.pdf")) {
       // Repack a copy of real content with small object streams to force eviction;
       // originals and their embedded source bytes remain unchanged.
       var path=temporary.resolve(Path.of(source).getFileName());
@@ -62,7 +62,7 @@ class DecodedObjectStreamCacheTests {
   }
   @Test void missingEmbeddedFontStillFailsWithTheSameAssertions() throws Exception {
     var path=temporary.resolve("missing-font.pdf");boolean changed=false;
-    try(var document=org.apache.pdfbox.Loader.loadPDF(Path.of("../examples/pst/pst_quality-attached-message_1m.pdf").toFile())) {
+    try(var document=org.apache.pdfbox.Loader.loadPDF(Path.of("../examples/pst/pst_test_1m.pdf").toFile())) {
       for(var page:document.getPages()) {
         if(changed)break;
         for(var name:page.getResources().getFontNames()) {

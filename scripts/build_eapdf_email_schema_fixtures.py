@@ -13,7 +13,7 @@ import eapdf_fixture_pdf as v
 
 
 def main():
-    source = ROOT / 'examples/eml/eml_Agenda_and_timeline_slides_1si.pdf'
+    source = ROOT / 'examples/eml/eml_eml_01_403_1si.pdf'
     output = ROOT / 'tests/fixtures/eapdf/validator-email-schema'
     output.mkdir(parents=True, exist_ok=True)
     recipes = [('valid', None, None, None, []),

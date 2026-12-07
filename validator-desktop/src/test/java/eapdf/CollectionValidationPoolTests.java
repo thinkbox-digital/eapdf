@@ -38,7 +38,7 @@ class CollectionValidationPoolTests {
             return new JsonPrimitive(value.getAsString().replaceAll("[^\\s\"']*eapdf-validator-child-[0-9]+\\.pdf", "CHILD.pdf"));
         return value;
     }
-    @ParameterizedTest @ValueSource(strings={"mbox/mbox_enron-sample_1c.pdf", "mbox/mbox_enron-sample_1ci.pdf", "pst/pst_quality-attached-message_1c.pdf"})
+    @ParameterizedTest @ValueSource(strings={"mbox/mbox_enron-sample_1c.pdf", "mbox/mbox_enron-sample_1ci.pdf", "pst/pst_test_1c.pdf"})
     void realCollectionsRetainEverySerialFinding(String name) throws Exception {
         Path input = collection(name); String before = hash(input);
         String old = System.getProperty("VALIDATOR_CHILD_PROCESSES");
@@ -84,7 +84,7 @@ class CollectionValidationPoolTests {
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();
             JsonObject task = new JsonObject();
             task.addProperty("id", "native-log-regression");
-            task.addProperty("input", collection("eml/eml_Agenda_and_timeline_slides_1s.pdf").toString());
+            task.addProperty("input", collection("eml/eml_eml_01_403_1s.pdf").toString());
             task.addProperty("output", report.toString()); task.addProperty("response", response.toString());
             task.addProperty("depth", 1); task.add("ancestors", new JsonArray());
             try (var writer = process.outputWriter()) { writer.write(task.toString()); writer.newLine(); }
@@ -99,7 +99,7 @@ class CollectionValidationPoolTests {
         }
     }
     @Test void crashedWorkerCannotProduceAPassingResult() throws Exception {
-        Path input = collection("pst/pst_quality-attached-message_1c.pdf");
+        Path input = collection("pst/pst_test_1c.pdf");
         try (var pool = new CollectionValidationPool()) {
             var job = pool.submit(input, Set.of(hash(input)), 1);
             long deadline = System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
@@ -110,7 +110,7 @@ class CollectionValidationPoolTests {
         }
     }
     @Test void closeStopsActiveAndQueuedJobs() throws Exception {
-        Path input = collection("pst/pst_quality-attached-message_1c.pdf");
+        Path input = collection("pst/pst_test_1c.pdf");
         var pool = new CollectionValidationPool(); var jobs = new ArrayList<Future<CollectionValidationPool.Result>>();
         List<Long> pids;
         try {

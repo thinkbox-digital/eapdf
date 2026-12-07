@@ -9,6 +9,8 @@ and use the arrow keys to resize. The pane-heading chevrons hide Messages or
 Files. Show messages and Show files restore them above the document. Page, zoom
 and Parent controls sit above the PDF. The top bar shows the open filename or
 the path to the active embedded PDF.
+Messages appear oldest first, with unavailable sent dates at the end. Sibling
+folders appear alphabetically.
 Click a message to read its body and known assets; All files restores the complete
 document inventory. Parent returns to the previous page in the containing PDF.
 Scroll normally; text selection and accessible PDF structure remain available.

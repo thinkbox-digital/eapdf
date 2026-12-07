@@ -29,7 +29,7 @@ class JavaValidationTests {
       assertFalse(upstream.getFirst().has("rule_number"));
     }
   }
-  private static final Path SAMPLE = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_1s.pdf").toAbsolutePath().normalize();
+  private static final Path SAMPLE = Path.of("..", "examples", "eml", "eml_eml_01_403_1s.pdf").toAbsolutePath().normalize();
   @TempDir Path temporary;
 
   @Test void emptyStructureElementsMayOmitKidsButInvalidKidsStillFail() throws Exception {
@@ -61,10 +61,10 @@ class JavaValidationTests {
     Path marked = temporary.resolve("source-incomplete.pdf");
     try (var document = Loader.loadPDF(SAMPLE.toFile())) {
       String xml = new String(document.getDocumentCatalog().getMetadata().toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
-      xml = xml.replace("</rdf:RDF>", "<rdf:Description rdf:about='' xmlns:c='https://thinkbox.digital/ns/eapdf/conversion/1.0/'>"
-          + "<c:status>INCOMPLETE</c:status><c:problems><rdf:Seq><rdf:li>Missing source attachment</rdf:li></rdf:Seq></c:problems>"
-          + "</rdf:Description></rdf:RDF>");
-      document.getDocumentCatalog().getMetadata().importXMPMetadata(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      String changed = xml.replaceFirst("<conversion:status>[^<]*</conversion:status>",
+          "<conversion:status>INCOMPLETE</conversion:status>");
+      assertNotEquals(xml, changed, "Fixture must record a conversion status");
+      document.getDocumentCatalog().getMetadata().importXMPMetadata(changed.getBytes(java.nio.charset.StandardCharsets.UTF_8));
       document.save(marked.toFile());
     }
     JsonObject report = JavaValidation.validate(marked);
@@ -88,6 +88,16 @@ class JavaValidationTests {
     // The fully compared ordinary sample can PASS; unavailable required evidence still prevents PASS.
     assertEquals("PASS", report.getAsJsonObject("summary").get("status").getAsString());
     assertTrue(has(report, "VALIDATION_INCOMPLETE", "N/A"));
+    assertTrue(has(report, "XMP_CREATEDATE", "PASS"));
+    assertFalse(report.getAsJsonArray("items").asList().stream().anyMatch(value ->
+        "XMP_CREATEDATE_SEMANTICS".equals(value.getAsJsonObject().get("code").getAsString())));
+    assertTrue(has(report, "XMP_CREATOR", "PASS"));
+    var attribution = report.getAsJsonArray("items").asList().stream().map(value -> value.getAsJsonObject())
+        .filter(value -> "XMP_CREATOR_SEMANTICS".equals(value.get("code").getAsString())).findFirst().orElseThrow();
+    assertEquals("WARN", attribution.get("level").getAsString());
+    assertEquals("unavailable", attribution.getAsJsonObject("details").get("assessment").getAsString());
+    assertTrue(attribution.get("message").getAsString().contains("Thinkbox.DIGITAL"));
+    assertTrue(attribution.get("message").getAsString().contains("passed the required metadata check in Rule 162"));
     for (var expected : java.util.Map.of(
         "EAPDF_VERSION", "XMP integer 1", "EAPDF_REV", "XMP integer 2024",
         "EAPDF_CONFORMANCE_VALUE", "s, si, m, mi, c or ci",
@@ -190,7 +200,9 @@ class JavaValidationTests {
     byte[] rules = Files.readAllBytes(Path.of("..", "validator_rule_text.json"));
     assertArrayEquals(rules, JavaValidation.resource("validator_rule_text.json",
         HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(rules))));
-    assertEquals(229, JavaValidation.RULES.size());
+    assertEquals(228, JavaValidation.RULES.size());
+    int number = 0;
+    for (String code : JavaValidation.RULES.keySet()) assertEquals(++number, JavaValidation.ruleNumber(code), code);
     byte[] profile = JavaValidation.resource("config/verapdf/ISO-32005.xml", "9e49c6f93e2d62c150f6ac1c842e90f1e5bf6a7a336420db0f94eda384c58624");
     assertArrayEquals(Files.readAllBytes(Path.of("..", "config", "verapdf", "ISO-32005.xml")), profile);
   }

@@ -29,7 +29,7 @@ class ArchiveMemoryTests {
   }
 
   @Test void repeatedRealPagesShareFontsWithoutChangingTextOrPageOrder() throws Exception {
-    Path sample = Path.of("examples/eml/eml_Agenda_and_timeline_slides_1s.pdf");
+    Path sample = Path.of("examples/eml/eml_eml_01_403_1s.pdf");
     try (var source = Loader.loadPDF(sample.toFile()); var target = new PDDocument(CompactStreamCache::new)) {
       var pool = new ArchiveResourcePool();
       String text = new PDFTextStripper().getText(source);

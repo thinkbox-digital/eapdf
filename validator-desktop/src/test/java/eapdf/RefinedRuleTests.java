@@ -21,7 +21,7 @@ import org.w3c.dom.Element;
 
 /** Small mutations of the real EML example isolate additional EA-PDF assertions. */
 class RefinedRuleTests {
-  private static final Path SAMPLE = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_1s.pdf");
+  private static final Path SAMPLE = Path.of("..", "examples", "eml", "eml_sample_1s.pdf");
 
   private static JavaValidation.Report inspect(PDDocument document) throws Exception {
     var report = new JavaValidation.Report(SAMPLE.toString());
@@ -318,7 +318,7 @@ class RefinedRuleTests {
   }
 
   @Test void failedChildInspectionDoesNotTurnPartialCountsIntoExactZero() throws Exception {
-    Path collection = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_archive_1c.pdf");
+    Path collection = Path.of("..", "examples", "eml", "eml_eml_01_403_archive_1c.pdf");
     try (var document = Loader.loadPDF(collection.toFile())) {
       COSArray entries = (COSArray) get(dict(dict(document.getDocumentCatalog().getCOSObject(), "Names"), "EmbeddedFiles"), "Names");
       COSDictionary member = null;

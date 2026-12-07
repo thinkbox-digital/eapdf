@@ -17,7 +17,7 @@ class IndexedPdfLoaderTests {
   @TempDir Path directory;
 
   @Test void realArchiveAndSingleMessageMatchPdfboxTextMetadataAndEmbeddedBytes() throws Exception {
-    for (String source : List.of("examples/pst/pst_quality-attached-message_1m.pdf", "examples/eml/eml_Agenda_and_timeline_slides_1s.pdf")) {
+    for (String source : List.of("examples/pst/pst_test_1m.pdf", "examples/eml/eml_eml_01_403_1s.pdf")) {
       Path path = Path.of(source);
       MetadataScanner.validate(path, false);
       byte[] before = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(path));

@@ -3,6 +3,8 @@ package eapdf;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,7 +43,10 @@ final class PreservationInventory {
   final String attachmentDisposition;
   final Map<String, Message> messages;
 
-  private PreservationInventory(String profile, Map<String, Message> messages) {
+  final List<Asset> mailboxAssets;
+
+  private PreservationInventory(String profile, Map<String, Message> messages, List<Asset> mailboxAssets) {
+    this.mailboxAssets = List.copyOf(mailboxAssets);
     this.profile = profile;
     this.isolated = profile.endsWith("i");
     this.sourceDisposition = isolated ? "omitted by isolation policy; not fingerprinted" : "retained";
@@ -50,6 +55,18 @@ final class PreservationInventory {
   }
 
   static PreservationInventory capture(List<EmailRecord> records, String profile) throws Exception {
+    return capture(records, profile, List.of());
+  }
+
+  static PreservationInventory capture(List<EmailRecord> records, String profile, List<Path> mailboxes) throws Exception {
+    if (!mailboxes.isEmpty() && !EmailToPDFA.supportsSourceMailbox(profile))
+      throw Common.fail("Embedding a source mailbox requires profile m or c");
+    List<Asset> mailboxAssets = new ArrayList<>();
+    for (Path path : mailboxes) {
+      try (InputStream input = Files.newInputStream(path)) {
+        mailboxAssets.add(new Asset("Source", fingerprint(input)));
+      }
+    }
     ProcessingLimits.checkCount(records.size());
     Map<String, Message> messages = new LinkedHashMap<>();
     boolean isolated = profile.endsWith("i");
@@ -94,7 +111,7 @@ final class PreservationInventory {
       require(previous == null, "Duplicate input Mail_GUID: " + record.mailGuid);
     }
     require(!messages.isEmpty(), "No expected input messages");
-    return new PreservationInventory(profile, messages);
+    return new PreservationInventory(profile, messages, mailboxAssets);
   }
 
   private static Headers captureHeaders(EmailRecord record) {
@@ -216,6 +233,7 @@ final class PreservationInventory {
           "Attachment metadata inventory differs from input for " + message.guid());
 
       Map<Asset, Integer> expectedAssets = new HashMap<>();
+      if (root) for (Asset asset : mailboxAssets) addAsset(expectedAssets, asset);
       for (Message message : present.values()) for (Asset asset : message.assets()) addAsset(expectedAssets, asset);
       Map<Asset, Integer> actualAssets = new HashMap<>();
       IdentityHashMap<COSStream, Fingerprint> streams = new IdentityHashMap<>();

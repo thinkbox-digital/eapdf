@@ -73,7 +73,7 @@ try{
  await edge(1);assert.equal(await name(),archive);assert.match(await page.locator('#status').textContent(),/nested collection/);
  // Keyboard navigation uses the same boundary rules when the page pane has focus.
  await open(resolve('tests/inspection/source-examples/eml/eml_sample_1ci.pdf'));
- await open(resolve('../examples/pst/pst_quality-attached-message_1s.pdf'));const standalone=await name();await edge(1);assert.equal(await name(),standalone);
+ await open(resolve('../examples/pst/pst_test_1s.pdf'));const standalone=await name();await edge(1);assert.equal(await name(),standalone);
  console.log('PASS nested collection stop and standalone file boundary');
  execFileSync('python3',['-c',`
 import pikepdf,sys

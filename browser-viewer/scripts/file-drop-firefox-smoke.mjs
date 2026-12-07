@@ -24,7 +24,7 @@ try{
  const uuid=await execute(id=>JSON.parse(Services.prefs.getCharPref('extensions.webextensions.uuids'))[id],[addon]);
  await call('/moz/context',{context:'content'});const url=`moz-extension://${uuid}/viewer.html`;await call('/url',{url});
  await until(()=>execute(()=>!!document.querySelector('#file')&&document.querySelector('#viewport').getAttribute('aria-busy')==='false'));
- const source=resolve('../examples/eml/eml_Agenda_and_timeline_slides_1s.pdf'),bytes=await readFile(source),sha256=createHash('sha256').update(bytes).digest('hex');const checks=[];
+ const source=resolve('../examples/eml/eml_eml_01_403_1s.pdf'),bytes=await readFile(source),sha256=createHash('sha256').update(bytes).digest('hex');const checks=[];
  for(const [name,selector] of [['left-empty','#navigation-panel'],['left-filter','#message-filter'],['left-message','#tree button'],['left-consuming-control','#message-filter'],['center','#viewport'],['right','#files'],['toolbar','.app-header']]){
   const cancelled=await execute((selector,name,encoded)=>{
    const target=document.querySelector(selector);if(!target)throw new Error('Missing '+selector);

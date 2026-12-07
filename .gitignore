@@ -47,7 +47,6 @@ in/email/test3_old.eml
 # New local email corpora stay private; existing tracked fixtures remain tracked.
 /in/*
 !/in/enron-sample.mbox
-!/in/quality-attached-message.pst
 
 # Adapted veraPDF implementation and its regression tests are source, not reports.
 !/validator-desktop/src/main/java/org/verapdf/pdfa/validation/
@@ -122,3 +121,6 @@ in/email/test3_old.eml
 
 # Local development history, correspondence and unpublished plans.
 /docs/private/
+
+# Restricted inputs stay local.
+/restricted_examples/
