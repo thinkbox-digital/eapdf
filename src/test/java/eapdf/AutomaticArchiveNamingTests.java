@@ -68,6 +68,29 @@ class AutomaticArchiveNamingTests {
   }
 
   @Test
+  void sourceMailboxIsOptionalAndExtractableFromTheOuterPdf() throws Exception {
+    Path mailbox = directory.resolve("Inbox");
+    StringBuilder original = new StringBuilder();
+    for (String email : inputs("Source")) {
+      original.append("From author@example.org Fri Oct 23 12:00:00 2026\r\n")
+          .append(Files.readString(Path.of(email))).append("\r\n\r\n");
+    }
+    Files.writeString(mailbox, original);
+    for (String profile : List.of("m", "c")) {
+      for (boolean embed : List.of(false, true)) {
+        Path archive = directory.resolve(profile + "-" + embed + ".pdf");
+        EmailToPDFA.runArchive(List.of(mailbox.toString()), directory.toString(), archive.toString(),
+            TestSupport.fontPath(), TestSupport.iccPath(), "", List.of(), false, directory.toString(), profile, null, embed);
+        try (var document = Loader.loadPDF(archive.toFile())) {
+          var files = document.getDocumentCatalog().getNames().getEmbeddedFiles().getNames();
+          assertEquals(embed, files.containsKey("Inbox"));
+          if (embed) assertArrayEquals(Files.readAllBytes(mailbox), files.get("Inbox").getEmbeddedFile().toByteArray());
+        }
+      }
+    }
+  }
+
+  @Test
   void explicitlyRequestedArchivePathRetainsReplacementBehavior() throws Exception {
     Path output = directory.resolve("explicit");
     Path archive = output.resolve("selected.pdf");

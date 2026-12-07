@@ -673,6 +673,14 @@
     -fx-padding: 0;
 }
 
+.archive-hit-list {
+    -fx-fixed-cell-size: 68px;
+}
+
+.archive-hit-list .message-detail {
+    -fx-max-height: 34px;
+}
+
 .archive-hit-list .list-cell:filled {
     -fx-alignment: top-left;
     -fx-cursor: hand;

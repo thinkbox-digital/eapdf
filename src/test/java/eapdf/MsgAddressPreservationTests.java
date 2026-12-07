@@ -4,12 +4,14 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.poifs.filesystem.DirectoryNode;
 import org.apache.poi.poifs.filesystem.POIFSFileSystem;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,8 @@ import org.junit.jupiter.api.io.TempDir;
 class MsgAddressPreservationTests {
   static final String FROM = "\"Sender\" (retained & original) <sender@example.org>";
   static final String TO = "\"Recipient\" (source wording) <recipient@example.org>";
+  private static final Path TRANSPORT_RECIPIENT_ORDER =
+      Path.of("src/test/resources/eapdf/outlook-regression/transport-recipient-order.msg");
   @TempDir Path tempDir;
 
   static void fixture(Path path, boolean transport, boolean recipient) throws Exception {
@@ -127,7 +131,7 @@ class MsgAddressPreservationTests {
 
   @Test
   void syntheticOutlookMessageRetainsItsTransportRecipientOrder() throws Exception {
-    Path source = Path.of("src/test/resources/eapdf/outlook-regression/transport-recipient-order.msg");
+    Path source = TRANSPORT_RECIPIENT_ORDER;
     EmailRecord record = MsgReader.readMsg(source.toString(), "", List.of(), false);
     Assertions.assertEquals(List.of("first@example.org", "second@example.org"),
         record.toAgents.stream().map(agent -> agent.email).toList());
@@ -139,10 +143,43 @@ class MsgAddressPreservationTests {
 
   @Test
   void nativeCaseDifferencesDoNotLoseTheOriginalHeaderOrderOrSpelling() throws Exception {
-    Path source = Path.of("in/sediment.msg");
+    Path source = tempDir.resolve("mixed-case-cc.msg");
+    try (var storage = new POIFSFileSystem(new ByteArrayInputStream(Files.readAllBytes(TRANSPORT_RECIPIENT_ORDER)))) {
+      var root = storage.getRoot();
+      String headers;
+      try (var input = root.createDocumentInputStream("__substg1.0_007D001F")) {
+        headers = new String(input.readAllBytes(), StandardCharsets.UTF_16LE);
+      }
+      // Keep the byte length of the stored header and recipient address unchanged.
+      byte[] ccHeaders = headers.replace("\r\nTo:", "\r\nCc:").getBytes(StandardCharsets.UTF_16LE);
+      root.createOrUpdateDocument("__substg1.0_007D001F", new ByteArrayInputStream(ccHeaders));
+      var firstRecipient = (DirectoryNode) root.getEntry("__recip_version1.0_#00000001");
+      var secondRecipient = (DirectoryNode) root.getEntry("__recip_version1.0_#00000000");
+      firstRecipient.createOrUpdateDocument("__substg1.0_3003001F",
+          new ByteArrayInputStream(MsgBodySelectionTests.unicode("First@Example.org")));
+      for (var recipient : List.of(firstRecipient, secondRecipient)) {
+        byte[] bytes;
+        try (var input = recipient.createDocumentInputStream("__properties_version1.0")) {
+          bytes = input.readAllBytes();
+        }
+        ByteBuffer properties = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+        for (int offset = 8; offset + 16 <= bytes.length; offset += 16) {
+          if (properties.getInt(offset) == 0x0c150003) {
+            properties.putInt(offset + 8, 2); // PidTagRecipientType: Cc
+          }
+        }
+        recipient.createOrUpdateDocument("__properties_version1.0", new ByteArrayInputStream(bytes));
+      }
+      try (var output = Files.newOutputStream(source)) {
+        storage.writeFilesystem(output);
+      }
+    }
     EmailRecord record = MsgReader.readMsg(source.toString(), "", List.of(), false);
-    Assertions.assertEquals("jami.macneil@maine.gov", record.ccAgents.get(0).email);
-    Assertions.assertEquals("eric.p.hamlin@maine.gov", record.ccAgents.get(2).email);
+    Assertions.assertEquals(List.of("first@example.org", "second@example.org"),
+        record.ccAgents.stream().map(agent -> agent.email).toList());
+    Assertions.assertEquals(List.of("Native first", "Native second"),
+        record.ccAgents.stream().map(agent -> agent.name).toList());
+    Assertions.assertEquals("Header first <first@example.org>, Header second <second@example.org>", record.rawCc);
     Assertions.assertArrayEquals(Files.readAllBytes(source), record.sourceBytes);
   }
 

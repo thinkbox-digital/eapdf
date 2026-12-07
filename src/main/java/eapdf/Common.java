@@ -499,10 +499,10 @@ static String sourceContentType(AssociatedFile file) {
 
 static String sourceDerivation(EmailRecord record) {
   if ("pst".equals(record.sourceType)) return "PST preprocessing: exported the selected message to RFC 822 from "
-      + "the PST source; the original PST container and unexported storage properties are not embedded.";
+      + "the PST source; the original PST container and unexported storage properties are not embedded in the exported RFC 822 message.";
   if ("mbox".equals(record.sourceType)) {
     String description = "MBOX preprocessing: extracted an RFC 822 message and reversed mailbox quoting from "
-        + "the MBOX source; the original mailbox container and envelope are not embedded.";
+        + "the MBOX source; the original mailbox container and envelope are not embedded in the extracted RFC 822 message.";
     if (record.mboxProvenance != null) {
       var provenance = record.mboxProvenance;
       var entry = provenance.entry();

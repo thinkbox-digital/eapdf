@@ -17,10 +17,10 @@ import pikepdf
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE_INPUTS = {
-    "eml": ("in/Agenda and timeline slides.eml", "in/eml_01_403.eml"),
+    "eml": ("in/eml_01_403.eml", "in/2.eml"),
     "msg": ("in/TxtSampleEmailWithAttachment.msg",
-            "in/test.MSG"),
-    "pst": ("in/quality-attached-message.pst",),
+            "in/TxtSampleEmail.msg"),
+    "pst": ("in/test.pst",),
     "mbox": ("in/enron-sample.mbox",),
 }
 PROFILES = ("1s", "1si", "1m", "1mi", "1c", "1ci")
@@ -177,6 +177,8 @@ def build_format(kind, inputs, workspace, reports, version, classpath, jobs, hea
                        "eapdf.EmailToPDFA", "--jobs", str(jobs), "--out", str(destination)]
             if profile in ("1m", "1mi", "1c", "1ci"):
                 command.extend(["--archive-profile", profile[1:], "--archive-output", str(pdf)])
+                if mailbox and profile in ("1m", "1c"):
+                    command.append("--embed-source-mailbox")
             elif profile == "1si":
                 command.append("--omit-source")
             command.append(str(input_directory if len(selected_inputs) > 1 else ROOT / selected_inputs[0]))
@@ -246,16 +248,15 @@ def build_format(kind, inputs, workspace, reports, version, classpath, jobs, hea
         "validation": "Standalone Java validator, bundled real PDF/A and selected ISO structure checks, including collection children; default validator limits unchanged.",
         "parallelism": {"creator_jobs": jobs, "creator_heap_mb": heap_mb, "concurrent_formats": workers},
         "samples": sorted(records, key=lambda row: PROFILES.index(row["profile"])), "sidecars": sidecars}, indent=2) + "\n")
-    outputs.append((manifest, ROOT / "examples" / kind / "manifest.json"))
+    outputs.append((manifest, kind_reports / "manifest.json"))
     return outputs
 
 
 def main():
     version = (ROOT / "VERSION").read_text().strip()
     classpath = os.environ.get("EAPDF_GENERATOR_CLASSPATH", str(ROOT / "target" / f"emailtopdfa-{version}.jar"))
-    parent = os.environ.get("EAPDF_SAMPLE_REPORT_DIR")
-    if parent:
-        Path(parent).mkdir(parents=True, exist_ok=True)
+    parent = Path(os.environ.get("EAPDF_SAMPLE_REPORT_DIR") or ROOT / "output")
+    parent.mkdir(parents=True, exist_ok=True)
     reports = Path(tempfile.mkdtemp(prefix="eapdf-sample-reports-", dir=parent))
     with ZipFile(validator_jar()) as jar:
         if jar.read("validator/validator_rule_text.json") != (ROOT / "validator_rule_text.json").read_bytes():

@@ -239,8 +239,8 @@ pass EA-PDF and PDF/A validation across the six profiles; the missing-date
 negative example retains its expected `MESSAGE_SENT_XMP` failure; the 1,433-message
 Enron archive is explicitly `INCOMPLETE` because bundled veraPDF encounters the
 same runtime exception recorded in beta.18. It is not a conformance-passing
-fixture. The [example inventory](../examples/README.md) and manifests record these
-distinctions, source hashes and output hashes. Accessibility and supported search
+fixture. The beta.19 example inventory and manifests recorded these distinctions,
+source hashes and output hashes. Accessibility and supported search
 indexes are enabled; optional finding aids and PREMIS are disabled. The 44
 superseded optional sidecars were removed after verifying their recorded hashes.
 

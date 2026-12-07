@@ -70,7 +70,7 @@ final class PdfAttachmentSupport {
   }
 
   private static PDComplexFileSpecification embedStandaloneCatalogStream(PDDocument doc, String filename, java.io.InputStream input,
-      int size, String checksum, String description, String mime, String relationship, boolean addFirst) throws Exception {
+      long size, String checksum, String description, String mime, String relationship, boolean addFirst) throws Exception {
     PDDocumentCatalog cat = doc.getDocumentCatalog();
     COSDictionary catd = cat.getCOSObject();
     COSArray afArray = (COSArray) catd.getDictionaryObject(COSName.getPDFName("AF"));
@@ -92,15 +92,16 @@ final class PdfAttachmentSupport {
     boolean collection = catd.containsKey(COSName.getPDFName("Collection"));
     String key = uniqueAttachmentKey(nameMap, collection ? Common.collectionFilename(filename) : filename);
     PDComplexFileSpecification fs = new PDComplexFileSpecification();
-    fs.setFile(collection ? key : Common.portablePdfFilename(filename));
-    fs.setFileUnicode(collection ? key : Common.portablePdfFilename(filename));
+    fs.setFile(key);
+    fs.setFileUnicode(key);
 
     PDEmbeddedFile ef = new PDEmbeddedFile(doc, input, COSName.FLATE_DECODE);
     ef.setSubtype(mime);
-    ef.setSize(size);
+
     Calendar now = Calendar.getInstance(TimeZone.getTimeZone("UTC"));
     ef.setCreationDate(now);
     ef.setModDate(now);
+    ef.getCOSObject().getCOSDictionary(COSName.PARAMS).setLong(COSName.SIZE, size);
     setEmbeddedChecksum(ef, checksum);
     fs.setEmbeddedFile(ef);
     fs.setEmbeddedFileUnicode(ef);

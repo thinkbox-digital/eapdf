@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
@@ -69,6 +70,21 @@ public final class CreatorDesktopSmoke {
       JTextField output = onEdt(() -> pathField(local, "Output directory (required)"));
 
       SwingUtilities.invokeAndWait(() -> {
+        JCheckBox mailbox = find(local, JCheckBox.class, box -> box.getText().equals("Embed source mailbox"));
+        JComboBox<?> profile = find(local, JComboBox.class, combo -> combo.getItemCount() == 6);
+        require(!mailbox.isEnabled() && !mailbox.isSelected(), "Mailbox embedding must default to off");
+        input.setText(work.resolve("archive.pst").toString());
+        profile.setSelectedIndex(2);
+        require(mailbox.isEnabled(), "Mailbox option must be available for PST to m");
+        mailbox.setSelected(true);
+        profile.setSelectedIndex(3);
+        require(!mailbox.isEnabled() && !mailbox.isSelected(), "Isolated profile retained the mailbox option");
+        profile.setSelectedIndex(4);
+        require(mailbox.isEnabled(), "Mailbox option must be available for PST to c");
+        input.setText(inputPath.toString());
+        require(!mailbox.isEnabled(), "EML input enabled mailbox embedding");
+        profile.setSelectedIndex(0);
+        input.setText("");
         find(local, JCheckBox.class, box -> box.getText().startsWith("Accessibility")).setSelected(true);
         find(local, JCheckBox.class, box -> box.getText().equals("Sign output")).setSelected(false);
       });

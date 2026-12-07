@@ -6,17 +6,17 @@
 
 Turn saved emails and mailboxes into PDFs you can read, search and archive. Supports EML, MSG, PST, MBOX and Gmail.
 
-[User manual](docs/manual/user-manual.html) · [PDF manual](docs/EA-PDF_User_Manual.pdf) · [EA-PDF Main 2.7.0-beta.7 downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7)
+[User manual](docs/manual/user-manual.html) · [PDF manual](docs/EA-PDF_User_Manual.pdf) · [EA-PDF Main 2.8.0-beta.1 downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.1)
 
-![EA-PDF Desktop Viewer displaying the anonymized Seating Question email in a 1m archive](docs/screenshots/readme-viewer-1m.png)
+![EA-PDF Desktop Viewer displaying an email from the Planning Meeting 1c collection](docs/screenshots/readme-viewer-1c.png)
 
 ## Download
 | Item | Use it to |
 | --- | --- |
-| [Creator](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/emailtopdfa-2.7.0-beta.7-gui.jar) | Convert email to PDF in a desktop window. |
-| [Validator](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-validator-2.7.0-beta.7.jar) | Check a PDF and save a report. |
-| [Desktop Viewer 0.14.0](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-desktop-viewer-full-0.14.0.jar) | Open PDFs, browse email and attachments, and save files. |
-| Full browser reader 1.21.0 for [Chromium](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-viewer-1.21.0-chromium.zip) and [Firefox](https://github.com/thinkbox-digital/eapdf/releases/download/v2.7.0-beta.7/eapdf-viewer-1.21.0-firefox.zip) | Read PDFs in your browser. |
+| [Creator](https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.1/emailtopdfa-2.8.0-beta.1-gui.jar) | Convert email to PDF in a desktop window. |
+| [Validator](https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.1/eapdf-validator-2.8.0-beta.1.jar) | Check a PDF and save a report. |
+| [Desktop Viewer 0.15.0](https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.1/eapdf-desktop-viewer-full-0.15.0.jar) | Open PDFs, browse email and attachments, and save files. |
+| Full browser reader 1.22.0 for [Chromium](https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.1/eapdf-viewer-1.22.0-chromium.zip) and [Firefox](https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.1/eapdf-viewer-1.22.0-firefox.zip) | Read PDFs in your browser. |
 | [Examples (ZIP)](https://thinkbox-digital.github.io/eapdf/ea-pdf-examples.zip) | Download sample EA-PDF messages, archives and collections. |
 
 ## Get started
@@ -37,13 +37,13 @@ To read a PDF, double-click the Desktop Viewer JAR, then choose **Open PDF…** 
 | **1si / 1mi / 1ci** | The same layouts with original sources and native attachment contents omitted. |
 
 Visible text, addresses, metadata and inline images can remain in the isolated formats. Review the PDF before sharing it.
-For PST, MBOX and Gmail, retained sources are exported messages. Keep the original mailbox separately.
+For PST, MBOX and Gmail, retained sources are exported messages. For PST and MBOX conversions to 1m or 1c, select **Embed source mailbox** or pass `--embed-source-mailbox` to include the complete original mailbox. The Creator also retains the mailbox when recovering from conversion problems. The resulting PDF may be extremely large.
 
 All formats use PDF 2.0 / PDF/A-4f. See the [format guide](docs/manual/user-manual.html#basics).
 
 ## Project documentation
 
-- Screenshots of the [Creator](docs/screenshots/creator-1280x1024.png), [Validator](docs/screenshots/validator-1280x800.png), [Desktop Viewer](docs/screenshots/readme-viewer-1m.png), and [browser viewer](docs/screenshots/viewer-1280x800.png)
+- Screenshots of the [Creator](docs/screenshots/creator.png), [Validator](docs/screenshots/validator.png), [Desktop Viewer](docs/screenshots/readme-viewer-1c.png), and [browser viewer](docs/screenshots/browser-viewer.png) using the [Planning Meeting 1c collection](examples/eml/eml_planning_meeting_archive_1c.pdf)
 - [Software architecture diagram (PDF)](docs/EA-PDF_Software_Architecture.pdf)
 - [Configuration guide](config/README.md)
 

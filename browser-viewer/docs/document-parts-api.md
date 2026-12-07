@@ -85,7 +85,7 @@ renders pages only. There is no M2 email tree or DPart panel.
 
 To inspect the API manually, open DevTools **for the viewer tab** and run this
 snippet. It adds a temporary second file picker to that tab; click it to select
-`examples/eml/eml_Agenda_and_timeline_slides_1s.pdf` or `eml_sample_1m.pdf`. It does not alter app code.
+`examples/eml/eml_eml_01_403_1s.pdf` or `eml_sample_1m.pdf`. It does not alter app code.
 
 ```js
 const picker = document.createElement("input");

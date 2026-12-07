@@ -13,6 +13,7 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Rectangle;
 import java.io.File;
 import java.nio.CharBuffer;
 import java.nio.file.Files;
@@ -41,17 +42,21 @@ import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.JViewport;
+import javax.swing.Scrollable;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.filechooser.FileFilter;
+import javax.swing.plaf.FontUIResource;
 
 public class EapdfGui {
   private static final java.util.regex.Pattern JAVA_FAILURE = java.util.regex.Pattern.compile(
       "^(?:Exception in thread \"[^\"]+\" |Caused by: )([\\w.$]+)(?::\\s*(.*))?$");
   private final JFrame frame = new JFrame("ThinkBox EMailToPDF GUI");
+  private final boolean largeText;
   private final JTextArea logArea = new JTextArea();
   private final JTextArea summaryArea = new JTextArea();
   private final JProgressBar progressBar = new JProgressBar();
@@ -76,13 +81,41 @@ public class EapdfGui {
   private boolean conversionLimitations;
   private final Path launchDirectory = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
 
+  public EapdfGui() {
+    this(false);
+  }
+
+  private EapdfGui(boolean largeText) {
+    this.largeText = largeText;
+  }
+
   public static void main(String[] args) {
+    launch(false);
+  }
+
+  public static final class LargeText {
+    private LargeText() {}
+
+    public static void main(String[] args) {
+      launch(true);
+    }
+  }
+
+  private static void launch(boolean largeText) {
     SwingUtilities.invokeLater(() -> {
       try {
         UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
       } catch (Exception ignored) {
       }
-      new EapdfGui().show();
+      if (largeText) {
+        var defaults = UIManager.getDefaults();
+        for (Object key : new ArrayList<>(defaults.keySet())) {
+          if (key instanceof String name && name.endsWith(".font") && defaults.getFont(key) instanceof Font font) {
+            UIManager.put(key, new FontUIResource(font.deriveFont(Font.PLAIN, font.getSize2D() * 1.75f)));
+          }
+        }
+      }
+      new EapdfGui(largeText).show();
     });
   }
 
@@ -108,21 +141,57 @@ public class EapdfGui {
     top.add(buildHeader(), BorderLayout.NORTH);
     top.add(buildTabs(), BorderLayout.CENTER);
 
-    frame.add(top, BorderLayout.NORTH);
-    frame.add(buildLogPanel(), BorderLayout.CENTER);
-
-    frame.setMinimumSize(new Dimension(1200, 955));
+    Dimension minimumSize = largeText ? new Dimension(780, 580) : new Dimension(1200, 955);
+    if (largeText) {
+      JPanel content = new ConverterScrollPanel();
+      content.add(top, BorderLayout.NORTH);
+      content.add(buildLogPanel(), BorderLayout.CENTER);
+      JScrollPane scroll = new JScrollPane(content);
+      scroll.setBorder(BorderFactory.createEmptyBorder());
+      frame.add(scroll, BorderLayout.CENTER);
+    } else {
+      frame.add(top, BorderLayout.NORTH);
+      frame.add(buildLogPanel(), BorderLayout.CENTER);
+      frame.setMinimumSize(minimumSize);
+    }
     addMissingTooltips(frame.getContentPane(), "Conversion options");
     frame.pack();
     var screen = frame.getGraphicsConfiguration().getBounds();
     var screenInsets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(frame.getGraphicsConfiguration());
     int availableWidth = screen.width - screenInsets.left - screenInsets.right;
     int availableHeight = screen.height - screenInsets.top - screenInsets.bottom;
-    frame.setMinimumSize(new Dimension(Math.min(1200, availableWidth), Math.min(955, availableHeight)));
+    frame.setMinimumSize(new Dimension(Math.min(minimumSize.width, availableWidth),
+        Math.min(minimumSize.height, availableHeight)));
     frame.setSize(Math.min((int)Math.round(frame.getWidth() * 1.2), availableWidth),
         Math.min((int)Math.round(frame.getHeight() * 1.2), availableHeight));
     frame.setLocationRelativeTo(null);
     frame.setVisible(true);
+  }
+
+  private static final class ConverterScrollPanel extends JPanel implements Scrollable {
+    ConverterScrollPanel() {
+      super(new BorderLayout(12, 12));
+    }
+
+    @Override public Dimension getPreferredScrollableViewportSize() {
+      return getPreferredSize();
+    }
+
+    @Override public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+      return 24;
+    }
+
+    @Override public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+      return Math.max(24, visibleRect.height - 24);
+    }
+
+    @Override public boolean getScrollableTracksViewportWidth() {
+      return true;
+    }
+
+    @Override public boolean getScrollableTracksViewportHeight() {
+      return getParent() instanceof JViewport viewport && viewport.getHeight() >= getPreferredSize().height;
+    }
   }
 
   private JPanel buildHeader() {
@@ -130,13 +199,26 @@ public class EapdfGui {
     panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
 
     JLabel title = new JLabel("EA-PDF Desktop Converter");
-    title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
-    JLabel subtitle = new JLabel("Authentic email archives—with original content, structured metadata, and provenance preserved for the future.");
-    subtitle.setFont(subtitle.getFont().deriveFont(14f));
-
+    title.setFont(largeText ? title.getFont().deriveFont(Font.PLAIN, 38f)
+        : title.getFont().deriveFont(Font.BOLD, 24f));
     panel.add(title);
     panel.add(Box.createVerticalStrut(4));
-    panel.add(subtitle);
+    String tagline = "Authentic email archives—with original content, structured metadata, and provenance preserved for the future.";
+    if (largeText) {
+      JTextArea subtitle = new JTextArea(tagline, 2, 0);
+      subtitle.setFont(title.getFont().deriveFont(23f));
+      subtitle.setEditable(false);
+      subtitle.setFocusable(false);
+      subtitle.setOpaque(false);
+      subtitle.setLineWrap(true);
+      subtitle.setWrapStyleWord(true);
+      subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+      panel.add(subtitle);
+    } else {
+      JLabel subtitle = new JLabel(tagline);
+      subtitle.setFont(subtitle.getFont().deriveFont(14f));
+      panel.add(subtitle);
+    }
     return panel;
   }
 
@@ -189,7 +271,8 @@ public class EapdfGui {
     findingsButton.setEnabled(false);
     findingsButton.addActionListener(event -> findings.show(frame));
     actions.add(findingsButton);
-    progressBar.setPreferredSize(new Dimension(120, 18));
+    int progressHeight = largeText ? progressBar.getFontMetrics(progressBar.getFont()).getHeight() + 4 : 18;
+    progressBar.setPreferredSize(new Dimension(120, progressHeight));
     progressBar.setStringPainted(true);
     progressBar.setString("0/?");
     actions.add(progressBar);
@@ -230,6 +313,28 @@ public class EapdfGui {
     addPathRow(panel, gc, 1, "Output directory (required)", outDirField, e -> choosePath(outDirField, JFileChooser.DIRECTORIES_ONLY, false, inputField));
     addRow(panel, gc, 2, "Output format", buildProfilePicker(profileBox, true));
 
+    JCheckBox embedMailbox = new JCheckBox("Embed source mailbox");
+    embedMailbox.setToolTipText("Embed the original PST or MBOX file in m and c profiles only. The resulting PDF may be extremely large.");
+    Runnable updateMailbox = () -> {
+      Choice profile = (Choice) profileBox.getSelectedItem();
+      String input = inputField.getText().trim();
+      boolean eligible = false;
+      if (profile != null && EmailToPDFA.supportsSourceMailbox(profile.code) && !input.isEmpty()) {
+        try {
+          Path path = Path.of(input);
+          eligible = Files.isDirectory(path) || EmailToPDFA.isMailbox(path);
+        } catch (java.nio.file.InvalidPathException ignored) {}
+      }
+      embedMailbox.setEnabled(eligible);
+      if (!eligible) embedMailbox.setSelected(false);
+    };
+    profileBox.addActionListener(event -> updateMailbox.run());
+    inputField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+      public void insertUpdate(javax.swing.event.DocumentEvent event) { updateMailbox.run(); }
+      public void removeUpdate(javax.swing.event.DocumentEvent event) { updateMailbox.run(); }
+      public void changedUpdate(javax.swing.event.DocumentEvent event) { updateMailbox.run(); }
+    });
+    addRow(panel, gc, 3, "", embedMailbox);
     JButton runButton = new JButton("Convert Local Input");
     runButton.setToolTipText("Convert the selected local email source using the profile and feature options above.");
     runButtons.add(runButton);
@@ -262,6 +367,7 @@ public class EapdfGui {
       if (choice != null && choice.archiveMode) {
         args.add("--archive-profile");
         args.add(choice.code);
+        if (embedMailbox.isSelected()) args.add("--embed-source-mailbox");
       } else if (choice != null && choice.omitSource) {
         args.add("--omit-source");
       }
@@ -269,8 +375,8 @@ public class EapdfGui {
       runJavaMain("Local Email", "eapdf.EmailToPDFA", args, configControls.snapshot(), null);
     });
 
-    addRunRow(panel, gc, 3, runButton);
-    addRow(panel, gc, 4, "Optional settings", buildRunConfigPanel(configControls));
+    addRunRow(panel, gc, 4, runButton);
+    addRow(panel, gc, 5, "Optional settings", buildRunConfigPanel(configControls));
     return panel;
   }
 
@@ -285,6 +391,9 @@ public class EapdfGui {
     description.setLineWrap(true);
     description.setWrapStyleWord(true);
     description.setFont(UIManager.getFont("Label.font").deriveFont(Font.PLAIN));
+    if (largeText) {
+      description.setMinimumSize(new Dimension(0, description.getPreferredSize().height));
+    }
     Runnable update = () -> {
       Choice choice = (Choice) choices.getSelectedItem();
       if (choice == null) return;
@@ -783,7 +892,7 @@ public class EapdfGui {
     return new RunConfigControls(pdfUa, searchIndex, cfg.signing);
   }
 
-  private JPanel buildRunConfigPanel(RunConfigControls controls) {
+  private Component buildRunConfigPanel(RunConfigControls controls) {
     JButton creator = new JButton("Creator identity...");
     creator.setToolTipText("Identify the person or organization responsible for creating the archive.");
     creator.addActionListener(event -> {
@@ -812,8 +921,18 @@ public class EapdfGui {
         controls.signing.reason = reason.getText().trim();
       }
     });
-    return inlinePanel(controls.pdfUa, controls.searchIndex,
-        controls.signOutput, certificate, creator);
+    JPanel settings = inlinePanel(controls.pdfUa, controls.searchIndex, controls.signOutput, certificate, creator);
+    if (!largeText) return settings;
+
+    JScrollPane scroll = new JScrollPane(settings,
+        JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+    scroll.setBorder(BorderFactory.createEmptyBorder());
+    scroll.getHorizontalScrollBar().setUnitIncrement(24);
+    Dimension rowSize = settings.getPreferredSize();
+    int height = rowSize.height + scroll.getHorizontalScrollBar().getPreferredSize().height;
+    scroll.setPreferredSize(new Dimension(rowSize.width, height));
+    scroll.setMinimumSize(new Dimension(0, height));
+    return scroll;
   }
 
   static Path writeGuiConfig(RunConfigOverrides overrides) throws Exception {

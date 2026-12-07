@@ -152,7 +152,7 @@ def _run_task(task, args, evidence, workspace, config, hashes, heap, warning=Fal
         environment.setdefault('EAPDF_MAX_TEMP_BYTES',disk['VALIDATOR_MAX_SCRATCH_BYTES'])
         environment.setdefault('EAPDF_MAX_OUTPUT_BYTES',disk['VALIDATOR_MAX_WORK_FILE_BYTES'])
         result['conversion_limits']={key:environment[key] for key in ('EAPDF_MAX_TEMP_BYTES','EAPDF_MAX_OUTPUT_BYTES')}
-        command=['java','-XX:ActiveProcessorCount='+str(args.jobs),'-Djava.io.tmpdir='+str(scratch),'-jar',str(args.creator_jar),'--jobs',str(args.jobs),'--out',str(generated)]
+        command=['java','-Djava.awt.headless=true','-XX:ActiveProcessorCount='+str(args.jobs),'-Djava.io.tmpdir='+str(scratch),'-jar',str(args.creator_jar),'--jobs',str(args.jobs),'--out',str(generated)]
         if profile=='1si': command+=['--omit-source']
         elif profile not in ('1s','1si'): command+=['--archive-profile',profile[1:],'--archive-output',str(generated/(name+'.pdf'))]
         command.append(str(source))
@@ -187,7 +187,7 @@ def _run_task(task, args, evidence, workspace, config, hashes, heap, warning=Fal
                 stale.unlink(missing_ok=True)
             validation_env=validation_environment(environment,pdf,getattr(args,'workers',1))
             document['validation_limits']={key:validation_env[key] for key in ('VALIDATOR_MAX_WORK_FILE_BYTES','VALIDATOR_MAX_SCRATCH_BYTES')}
-            validation=execute(['java','-Xmx'+str(max(256,heap//1024**2))+'m','-XX:ActiveProcessorCount='+str(args.jobs),'-Djava.io.tmpdir='+str(scratch),'-cp',str(args.validator_jar),'eapdf.JavaValidation',str(pdf),str(report)],folder/(filename+'.validation.log'),args.timeout,validation_env)
+            validation=execute(['java','-Djava.awt.headless=true','-Xmx'+str(max(256,heap//1024**2))+'m','-XX:ActiveProcessorCount='+str(args.jobs),'-Djava.io.tmpdir='+str(scratch),'-cp',str(args.validator_jar),'eapdf.JavaValidation',str(pdf),str(report)],folder/(filename+'.validation.log'),args.timeout,validation_env)
             status=validation_status(report)
             if (validation.get('timeout') or validation['exit_code'] not in (0,2)
                     or status == 'PASS' and validation['exit_code'] != 0):

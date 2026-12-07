@@ -131,6 +131,8 @@ def main():
             command = ['java', '-Xmx768m', '-Duser.timezone=' + corpus['timezone'], '-jar', args.creator.resolve(), ROOT / case['input'], '--out', destination, '--jobs', '2']
             if case.get('archive_profile'):
                 command += ['--archive-profile', case['archive_profile']]
+            if case.get('retain_mailbox_source'):
+                command.append('--embed-source-mailbox')
             run(command, destination / 'conversion.log', environment)
             if case.get('required_warning'):
                 require(case['required_warning'] in (destination / 'conversion.log').read_text(), 'Known precision loss was not reported')

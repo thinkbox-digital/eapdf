@@ -22,14 +22,20 @@ final class MailboxArchive implements AutoCloseable {
   private final List<RetainedFile> failedMessageFiles = new ArrayList<>();
   private final List<PdfConversionFindings.Finding> renderingFindings = new ArrayList<>();
   private final PayloadStore payloads;
+  private final boolean embedCompleteMailbox;
 
   MailboxArchive(List<String> inputs, boolean retainSources) throws IOException {
+    this(inputs, retainSources, false);
+  }
+
+  MailboxArchive(List<String> inputs, boolean retainSources, boolean embedCompleteMailbox) throws IOException {
     for (String input : inputs) {
       Path path = Path.of(input);
       EmailToPDFA.InputKind kind = EmailToPDFA.inputKind(path);
       if (kind == EmailToPDFA.InputKind.MBOX || kind == EmailToPDFA.InputKind.PST) mailboxes.put(path, kind);
     }
     this.payloads = retainSources ? new PayloadStore() : null;
+    this.embedCompleteMailbox = embedCompleteMailbox;
   }
 
   EmailToPDFA.InputKind kind(String input) {
@@ -39,7 +45,11 @@ final class MailboxArchive implements AutoCloseable {
   boolean hasProblems() { return !problems.isEmpty(); }
 
   boolean hasRetainedFiles() {
-    return payloads != null && (!mailboxes.isEmpty() || !failedMessageFiles.isEmpty());
+    return !retainedFiles().isEmpty();
+  }
+
+  private Map<Path, EmailToPDFA.InputKind> completeMailboxesToRetain() {
+    return embedCompleteMailbox || hasProblems() || !renderingFindings.isEmpty() ? mailboxes : Map.of();
   }
 
   boolean hasProblems(String input) {
@@ -96,7 +106,7 @@ final class MailboxArchive implements AutoCloseable {
 
   List<Path> retainedFiles() {
     if (payloads == null) return List.of();
-    var files = new ArrayList<>(mailboxes.keySet());
+    var files = new ArrayList<>(completeMailboxesToRetain().keySet());
     for (Problem problem : problems) if (problem.payload != null) files.add(problem.payload);
     for (RetainedFile file : failedMessageFiles) files.add(file.path);
     return files;
@@ -105,7 +115,7 @@ final class MailboxArchive implements AutoCloseable {
   List<PdfMetadataWriter.Asset> embed(PDDocument doc) throws Exception {
     if (payloads == null) return List.of();
     var assets = new ArrayList<PdfMetadataWriter.Asset>();
-    for (var source : mailboxes.entrySet()) {
+    for (var source : completeMailboxesToRetain().entrySet()) {
       ProcessingLimits.checkCancelled();
       Path mailbox = source.getKey();
       String mime = source.getValue() == EmailToPDFA.InputKind.MBOX

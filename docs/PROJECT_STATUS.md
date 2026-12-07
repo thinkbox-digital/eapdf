@@ -5,7 +5,7 @@ The standalone browser build records the source revision and exposes the same re
 
 **Dependency update.** The Creator uses OpenHTMLtoPDF 1.2.1-eapdf.2 with
 all five EA-PDF patches. The Java Validator uses veraPDF validation-model
-1.31.245, parser 1.31.76, and core 1.31.59.
+1.31.250, parser 1.31.77, and core 1.31.61.
 See the [renderer patch review](RENDERER.md#dependency-provenance).
 
 The OpenHTMLtoPDF clean rebuild matched the locked artifacts. The veraPDF source
@@ -17,7 +17,7 @@ canvas smoke test using the pinned Node and npm versions.
 
 JAXB 2.3.2 retains the established packaging. Version 2.3.9 introduces
 overlapping Istack classes and overlaps with Secure's TXW runtime.
-The Desktop Viewer remains on JavaFX 23.0.2 for Java 21 compatibility.
+The Desktop Viewer remains on JavaFX 23.0.2 for Java 21 compatibility; JavaFX 27 requires JDK 25.
 
 **Current bug fix.** Creator, Java validator, and Desktop Viewer builds use the
 PDFBox 3.0.8-eapdf.2 backport for CID width ranges. The viewer releases its
@@ -30,10 +30,10 @@ collection child. The gate also runs the packaged Creator and Validator GUIs and
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.7.0-beta.7** includes the Full browser reader **1.21.0** and
-Desktop Viewer **0.14.0**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7) ·
-[Release notes](releases/2.7.0-beta.7.md) · [Code layout](ARCHITECTURE.md)
+Main release **2.8.0-beta.1** includes the Full browser reader **1.22.0** and
+Desktop Viewer **0.15.0**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.1) ·
+[Release notes](releases/2.8.0-beta.1.md) · [Code layout](ARCHITECTURE.md)
 
 The 2.7.0-beta.5 qualification passed 555 Creator tests, 228 Java Validator
 tests, and 28 Python regression tests. The Creator and Validator suites skipped
