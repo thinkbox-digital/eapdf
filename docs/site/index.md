@@ -11,11 +11,11 @@ Turn saved emails and mailboxes into PDFs you can read, search, and archive. The
 
 [Work from the command line](manual/command-line.md) · [Download sample PDFs](ea-pdf-examples.zip)
 
-![EA-PDF Desktop Viewer showing an email in a combined archive](screenshots/readme-viewer-1m.png)
+![EA-PDF Desktop Viewer showing an email in the Planning Meeting 1c collection](screenshots/readme-viewer-1c.png)
 
 ## Download
 
-Find the [desktop apps and browser readers](downloads.md), or try the Desktop Viewer with a [sample archive](examples/eml/eml_seating_archive_1m.pdf).
+Find the [desktop apps and browser readers](downloads.md), or try the Desktop Viewer with the [Planning Meeting 1c collection](examples/eml/eml_planning_meeting_archive_1c.pdf).
 
 ## Choose an output
 
@@ -32,6 +32,6 @@ Names, addresses, message text, metadata, and inline images can remain in isolat
 
 [User manual](manual/user-manual.html) · [PDF manual](EA-PDF_User_Manual.pdf) · [Technical guide](https://github.com/thinkbox-digital/eapdf/blob/main/TECHNICAL_GUIDE.md)
 
-- Screenshots of the [Creator](screenshots/creator-1280x1024.png), [Validator](screenshots/validator-1280x800.png), [Desktop Viewer](screenshots/readme-viewer-1m.png), and [browser viewer](screenshots/viewer-1280x800.png)
+- Screenshots of the [Creator](screenshots/creator.png), [Validator](screenshots/validator.png), [Desktop Viewer](screenshots/readme-viewer-1c.png), and [browser viewer](screenshots/browser-viewer.png)
 - [Software architecture diagram (PDF)](EA-PDF_Software_Architecture.pdf)
 - [Apache License 2.0](https://github.com/thinkbox-digital/eapdf/blob/main/LICENSE)
