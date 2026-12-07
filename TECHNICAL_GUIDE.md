@@ -93,8 +93,9 @@ from the Validator GUI, and launches the Desktop Viewer with JavaFX from its
 JAR. Successful checks write `SHA256SUMS` beside the logs and reports.
 
 For a GitHub release, dispatch **Release package acceptance** on the
-`v<VERSION>` tag with **publish** enabled. Its publish job uploads the
-verified packages after rechecking their hashes.
+`v<VERSION>` tag with **publish** enabled. The publish job rechecks the uploaded
+packages against their hashes, publishes the new release, and deletes superseded
+release entries and assets. Previous Git tags remain available.
 
 Chrome Web Store submission looks up a successful package acceptance run for
 the release tag's commit on protected `main` and compares the ZIP's checksum
