@@ -218,28 +218,44 @@ jobs:
           mapfile -t files < <(cut -c 67- SHA256SUMS)
           test "${#files[@]}" -eq "$(find . -maxdepth 1 -type f ! -name SHA256SUMS | wc -l)"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE_TAG" --jq .sha)" = "$VERIFIED_COMMIT"
-          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-            --jq '.[] | [.id, .tag_name, .draft, (.immutable // false)] | @tsv')
+          version_tag='^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$'
+          if [[ ! "$RELEASE_TAG" =~ $version_tag ]]; then
+            echo "::error::Unsupported release tag $RELEASE_TAG."
+            exit 1
+          fi
+          releases_url="repos/$GITHUB_REPOSITORY/releases?per_page=100"
+          releases=$(gh api --paginate "$releases_url" \
+            --jq '.[] | [.id, .tag_name, (.immutable // false)] | @tsv')
           superseded=()
           candidate_exists=false
-          while IFS=$'\t' read -r id tag draft immutable; do
+          while IFS=$'\t' read -r id tag immutable; do
+            [[ -n "$id" ]] || continue
             if [[ "$tag" == "$RELEASE_TAG" ]]; then
+              if [[ "$candidate_exists" == true ]]; then
+                echo "::error::Multiple release entries exist for $RELEASE_TAG."
+                exit 1
+              fi
               candidate_exists=true
-            elif [[ "$draft" == false && "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
-              # GNU version sort orders a tilde before the corresponding stable version.
-              highest=$(printf '%s\n' "${tag/-/\~}" "${RELEASE_TAG/-/\~}" | LC_ALL=C sort -V | tail -n 1)
-              if [[ "$highest" != "${RELEASE_TAG/-/\~}" ]]; then
-                echo "::error::Cannot publish $RELEASE_TAG while the newer $tag is public."
-                exit 1
-              fi
-              if [[ "$immutable" == true ]]; then
-                echo "::error::Cannot return immutable release $tag to draft."
-                exit 1
-              fi
-              superseded+=("$id")
+              continue
             fi
+            if [[ ! "$tag" =~ $version_tag ]]; then
+              echo "::error::Cannot determine the version of release $id (tag: $tag)."
+              exit 1
+            fi
+            # GNU version sort orders a tilde before the corresponding stable version.
+            highest=$(printf '%s\n' "${tag/-/\~}" "${RELEASE_TAG/-/\~}" | LC_ALL=C sort -V | tail -n 1)
+            if [[ "$highest" != "${RELEASE_TAG/-/\~}" ]]; then
+              echo "::error::Cannot publish $RELEASE_TAG while the newer release $tag exists."
+              exit 1
+            fi
+            if [[ "$immutable" == true ]]; then
+              echo "::error::Cannot delete immutable superseded release $tag."
+              exit 1
+            fi
+            superseded+=("$id")
           done <<< "$releases"
-          options=(--repo "$GITHUB_REPOSITORY" --verify-tag --draft --notes-file ../notes/release-notes.md)
+          title="EA-PDF Main ${RELEASE_TAG#v}"
+          options=(--repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$title" --notes-file ../notes/release-notes.md)
           if [[ "$RELEASE_TAG" == *-* ]]; then options+=(--prerelease); fi
           if [[ "$candidate_exists" == false ]]; then
             gh release create "${options[@]}" -- "$RELEASE_TAG" SHA256SUMS "${files[@]}"
@@ -250,8 +266,13 @@ jobs:
           (cd "$download" && sha256sum --strict -c SHA256SUMS)
           test "$(find "$download" -maxdepth 1 -type f | wc -l)" -eq "$(( ${#files[@]} + 1 ))"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE_TAG" --jq .sha)" = "$VERIFIED_COMMIT"
-          gh release edit --repo "$GITHUB_REPOSITORY" --draft=false --notes-file ../notes/release-notes.md -- "$RELEASE_TAG"
+          gh release edit --repo "$GITHUB_REPOSITORY" --draft=false --title "$title" --notes-file ../notes/release-notes.md -- "$RELEASE_TAG"
           test "$(gh release view --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" --json isDraft --jq .isDraft)" = false
           for id in "${superseded[@]}"; do
-            test "$(gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=true --jq .draft)" = true
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
           done
+          remaining=$(gh api --paginate "$releases_url" --jq '.[] | [.tag_name, .draft] | @tsv')
+          if [[ "$remaining" != "$RELEASE_TAG"$'\tfalse' ]]; then
+            echo "::error::Expected $RELEASE_TAG to be the sole release entry."
+            exit 1
+          fi
