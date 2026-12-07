@@ -15,6 +15,12 @@ final class MetadataSearchIndex {
   private MetadataSearchIndex() {}
 
   static void embed(PDDocument doc, List<PdfCollectionSupport.CollectionMember> members,
+      Map<EmailRecord, PDComplexFileSpecification> files) throws Exception {
+    if (PdfMailWriter.CONFIG.searchIndex.enabled)
+      embed(doc, members, files, doc.getDocumentCatalog().getNames().getEmbeddedFiles().getNames());
+  }
+
+  static void embed(PDDocument doc, List<PdfCollectionSupport.CollectionMember> members,
       Map<EmailRecord, PDComplexFileSpecification> files, Map<String, PDComplexFileSpecification> names) throws Exception {
     if (!PdfMailWriter.CONFIG.searchIndex.enabled) return;
     try {

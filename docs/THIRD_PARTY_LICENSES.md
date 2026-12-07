@@ -56,7 +56,7 @@ release bytes; do not carry forward an old packaging result as a new audit.
 
 ## Python and ancillary tools
 
-Release fixture inspection uses hash-locked pikepdf 10.18.3. See each tool’s
+Release fixture inspection uses hash-locked pikepdf 10.18.4. See each tool’s
 dependency list for exact versions and declared licenses.
 
 ReportLab records a BSD-family license and pikepdf records MPL-2.0. Confirm transitive dependencies and bundled/native

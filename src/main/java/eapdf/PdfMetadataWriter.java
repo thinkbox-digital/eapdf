@@ -16,7 +16,7 @@ final class PdfMetadataWriter {
   private static final String RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
   private static final String MAIL = "http://www.pdfa.org/eapdf/ns/meta/";
   private static final String FOAF = "http://xmlns.com/foaf/0.1/";
-  record Asset(String filename, int size, String mime, String checksumMd5, String relationship, boolean sourceSetMember) {}
+  record Asset(String filename, long size, String mime, String checksumMd5, String relationship, boolean sourceSetMember) {}
   interface Assets {
     boolean include(EmailRecord record, AssociatedFile file);
     int size(EmailRecord record, AssociatedFile file);
@@ -28,6 +28,15 @@ final class PdfMetadataWriter {
   private final EapdfConfig CONFIG;
   private final Assets assets;
   PdfMetadataWriter(EapdfConfig config, Assets assets) { this.CONFIG=config; this.assets=assets; }
+
+  private static void addSourceAsset(ArrayProperty sources, Asset asset, boolean singleMessage) {
+    AbstractStructuredType source = resource(sources);
+    text(source, "Filename", asset.filename);
+    text(source, "SizeInBytes", Long.toString(asset.size));
+    text(source, "ContentType", asset.mime);
+    text(source, "Checksum", asset.checksumMd5);
+    if (singleMessage) text(source, "NumberMessages", "1");
+  }
 
   boolean pdfUaFeaturesEnabled() {
     return CONFIG.accessibility != null && CONFIG.accessibility.addPdfUaFeatures;
@@ -105,12 +114,7 @@ final class PdfMetadataWriter {
     if (archive) {
       if (!"ci".equals(profile)) for (Asset asset : assets.archive(records)) {
         if (!"Source".equals(asset.relationship) && !asset.sourceSetMember) continue;
-        AbstractStructuredType source = resource(sources);
-        text(source, "Filename", asset.filename);
-        text(source, "SizeInBytes", Integer.toString(asset.size));
-        text(source, "ContentType", asset.mime);
-        text(source, "Checksum", asset.checksumMd5);
-        if ("Source".equals(asset.relationship)) text(source, "NumberMessages", "1");
+        addSourceAsset(sources, asset, "Source".equals(asset.relationship));
       }
     } else for (AssociatedFile file : first.associatedFiles) {
       if (!assets.include(first, file)) continue;
@@ -120,13 +124,7 @@ final class PdfMetadataWriter {
       text(source, "ContentType", assets.mime(file, file.filename));
       text(source, "Checksum", file.checksumMd5);
     }
-    for (Asset asset : supplementalAssets) {
-      AbstractStructuredType source = resource(sources);
-      text(source, "Filename", asset.filename);
-      text(source, "SizeInBytes", Integer.toString(asset.size));
-      text(source, "ContentType", asset.mime);
-      text(source, "Checksum", asset.checksumMd5);
-    }
+    for (Asset asset : supplementalAssets) addSourceAsset(sources, asset, false);
     ArrayProperty attachments = array(mail, "attachments", Cardinality.Bag);
     for (EmailRecord record : records) for (AssociatedFile file : record.associatedFiles) {
       if (!file.emailAttachment) continue;

@@ -74,6 +74,7 @@ import javax.swing.plaf.FontUIResource;
 /** Desktop interface for checking one EA-PDF with the bundled Java validation engine. */
 public final class ValidatorGui {
   static final float GUI_FONT_SIZE = 16f;
+  private static final float LARGE_TEXT_FONT_SIZE = 26f;
 
   static String projectVersion() {
     try (InputStream resource = ValidatorGui.class.getResourceAsStream("/eapdf-validator-build.properties")) {
@@ -88,14 +89,29 @@ public final class ValidatorGui {
     return "dev";
   }
 
-  private static void configureFonts() {
+  private void configureFonts() {
     for (Object key : new ArrayList<>(UIManager.getDefaults().keySet())) {
       Object value = UIManager.get(key);
-      if (value instanceof Font font)
-        UIManager.put(key, new FontUIResource(font.deriveFont(GUI_FONT_SIZE)));
+      if (value instanceof Font font) {
+        Font resized = largeText ? font.deriveFont(Font.PLAIN, LARGE_TEXT_FONT_SIZE) : font.deriveFont(GUI_FONT_SIZE);
+        UIManager.put(key, new FontUIResource(resized));
+      }
     }
   }
+
   public static void main(String[] args) {
+    launch(args, false);
+  }
+
+  public static final class LargeText {
+    private LargeText() {}
+
+    public static void main(String[] args) {
+      launch(args, true);
+    }
+  }
+
+  private static void launch(String[] args, boolean largeText) {
     if (JavaValidation.helpRequested(args)) {
       System.out.print(JavaValidation.CLI_USAGE);
       return;
@@ -107,7 +123,7 @@ public final class ValidatorGui {
     SwingUtilities.invokeLater(() -> {
       try { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); }
       catch (Exception ignored) { }
-      new ValidatorGui(new JavaValidatorEngine()).show();
+      new ValidatorGui(new JavaValidatorEngine(), largeText).show();
     });
   }
   private static final class ResultIcon implements Icon {
@@ -309,6 +325,7 @@ public final class ValidatorGui {
   }
 
   private final Engine engine;
+  private final boolean largeText;
   private final JFrame frame = new JFrame("EA-PDF Validator");
   private final JTextField file = new JTextField();
   private final JButton browse = new JButton("Browse…");
@@ -337,7 +354,12 @@ public final class ValidatorGui {
   private Path checkedInput;
 
   ValidatorGui(Engine engine) {
+    this(engine, false);
+  }
+
+  private ValidatorGui(Engine engine, boolean largeText) {
     this.engine = engine;
+    this.largeText = largeText;
   }
 
   void show() {
@@ -377,7 +399,8 @@ public final class ValidatorGui {
     warnings.setToolTipText("Toggle warnings-only view. Rule keywords still apply.");
     warnings.setVisible(false);
     status.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
-    status.setFont(status.getFont().deriveFont(Font.BOLD, GUI_FONT_SIZE));
+    status.setFont(largeText ? status.getFont().deriveFont(Font.PLAIN, LARGE_TEXT_FONT_SIZE)
+        : status.getFont().deriveFont(Font.BOLD, GUI_FONT_SIZE));
     JPanel validationSummary = new JPanel(new BorderLayout(8, 0));
     validationSummary.add(status, BorderLayout.CENTER);
     validationSummary.add(warnings, BorderLayout.EAST);
@@ -410,10 +433,11 @@ public final class ValidatorGui {
     table.setShowHorizontalLines(false); table.setShowVerticalLines(true);
     table.setGridColor(new Color(210, 214, 218)); table.setFillsViewportHeight(true);
     table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    table.getColumnModel().getColumn(0).setMinWidth(115);
-    table.getColumnModel().getColumn(0).setPreferredWidth(125);
-    table.getColumnModel().getColumn(0).setMaxWidth(135);
-    table.getColumnModel().getColumn(1).setMaxWidth(90);
+    int resultWidth = largeText ? 155 : 115;
+    table.getColumnModel().getColumn(0).setMinWidth(resultWidth);
+    table.getColumnModel().getColumn(0).setPreferredWidth(resultWidth + 10);
+    table.getColumnModel().getColumn(0).setMaxWidth(resultWidth + 20);
+    table.getColumnModel().getColumn(1).setMaxWidth(largeText ? 125 : 90);
     table.getColumnModel().getColumn(2).setPreferredWidth(260);
     table.getColumnModel().getColumn(3).setPreferredWidth(560);
     detail.setEditable(false);

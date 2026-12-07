@@ -4,15 +4,15 @@
   "reference": {
     "engine": "qpdf via pikepdf; independent of PDF.js and validator verdicts",
     "python": "3.12",
-    "pikepdf": "10.18.2",
-    "jsonschema": "4.24.0",
+    "pikepdf": "10.18.4",
+    "jsonschema": "4.26.0",
     "qpdf": "12.4.2",
     "dependencies": {
-      "pikepdf": "10.18.2",
-      "jsonschema": "4.24.0",
+      "pikepdf": "10.18.4",
+      "jsonschema": "4.26.0",
       "Pillow": "13.0.0",
-      "lxml": "6.1.3",
-      "packaging": "26.3",
+      "lxml": "6.2.1",
+      "packaging": "26.4",
       "Deprecated": "3.0.1",
       "wrapt": "2.5.2",
       "attrs": "26.1.0",
@@ -25,7 +25,7 @@
       "browser-viewer/reference/fixtures.py": "c93232762cd3a3149bfedeffb4f9c627a2a7c85b475c99914c3758bb2aab1b23",
       "browser-viewer/reference/inspect_pdf.py": "f44d890f832f9d63a6e1f4c89a38ac1faf2194d8e820a84f570f6f35f20cb1c7",
       "browser-viewer/reference/make_controls.py": "469c7f7a42da19b0ee45c67c03f7eca682b86e181f6226171cda845f27a90415",
-      "browser-viewer/reference/requirements.txt": "38af5cfa60005ae5d7a7047a0f25e823ff5068e699b483a10e76bdcba44ae7b5",
+      "browser-viewer/reference/requirements.txt": "83d7969a63eeb1a26b13b5f2f54b4c4eedfec4a44cafef53ed5a1b5213854a01",
       "browser-viewer/scripts/inspection-contract.mjs": "331a0ad0bab761a509d7f2613806704293a7b3c035a7ea57e64c7e2a5da5c9d4",
       "browser-viewer/schema/inspection-v1.schema.json": "d7e7d86bbeb51e412d460cab646baf8d3fd9bf560c3a1389b3b2346927fad7de"
     }

@@ -21,6 +21,8 @@ public class EmailToPDFA {
         --omit-source                    Create one isolated PDF per message (1si).
         --archive-profile <m|mi|c|ci>    Combine 2+ messages (m/mi) or create a collection (c/ci).
                                          mi and ci omit source emails and attachment contents.
+        --embed-source-mailbox            Embed original PST and MBOX inputs in m or c output only.
+                                         The resulting PDF may be extremely large.
         --archive-output <file.pdf>      Explicit archive path. May replace an existing PDF.
         -j, --jobs <number>              Worker limit for separate PDFs (default: 1).
         -g, --global-id <id>             Set the archive's global identifier.
@@ -73,7 +75,7 @@ public class EmailToPDFA {
       ConversionProgress.inputsSelected(inputs.size());
       if (archiveProfile != null) {
         runArchive(inputs, outDir, archiveOutput, fontPath, iccPath, globalId, archiveEmails, debug, debugDir, archiveProfile,
-            Files.isDirectory(Paths.get(in)) ? Paths.get(in) : null);
+            Files.isDirectory(Paths.get(in)) ? Paths.get(in) : null, Boolean.TRUE.equals(opt.get("embed-source-mailbox")));
         return;
       }
       boolean multiInput = inputs.size() > 1;
@@ -89,7 +91,7 @@ public class EmailToPDFA {
 
   static Map<String,Object> parseArgs(String[] args) {
     Common.validateCliArguments(args, Set.of("--out", "--global-id", "-g", "--email", "-e", "--jobs", "-j", "--archive-profile", "--archive-output", "--debug-dir"),
-        Set.of("--omit-source", "--debug"), true);
+        Set.of("--omit-source", "--debug", "--embed-source-mailbox"), true);
     Map<String,Object> m = new LinkedHashMap<>();
     List<String> rest = new ArrayList<>();
     List<String> emails = new ArrayList<>();
@@ -99,6 +101,7 @@ public class EmailToPDFA {
       if ((a.equals("--global-id") || a.equals("-g")) && i+1<args.length) { m.put("global-id", args[++i]); continue; }
       if ((a.equals("--email") || a.equals("-e")) && i+1<args.length) { emails.add(args[++i]); continue; }
       if ((a.equals("--jobs") || a.equals("-j")) && i+1<args.length) { m.put("jobs", Common.numericOption(a, args[++i], 1)); continue; }
+      if (a.equals("--embed-source-mailbox")) { m.put("embed-source-mailbox", true); continue; }
       if (a.equals("--omit-source")) { m.put("omit-source", true); continue; }
       if (a.equals("--archive-profile") && i+1<args.length) { m.put("archive-profile", args[++i]); continue; }
       if (a.equals("--archive-output") && i+1<args.length) { m.put("archive-output", args[++i]); continue; }
@@ -109,6 +112,8 @@ public class EmailToPDFA {
     if (!rest.isEmpty()) m.put("in", rest.get(0));
     m.put("email", emails);
     Common.validateArchiveOptions(m);
+    if (m.containsKey("embed-source-mailbox") && !supportsSourceMailbox((String)m.get("archive-profile")))
+      throw Common.fail("--embed-source-mailbox requires --archive-profile m or c");
     return m;
   }
 
@@ -154,6 +159,15 @@ public class EmailToPDFA {
     if (files.isEmpty()) throw Common.fail("no supported messages found under: " + path);
     System.out.println("inputs accepted: " + files.size());
     return files;
+  }
+
+  static boolean supportsSourceMailbox(String profile) {
+    return "m".equals(profile) || "c".equals(profile);
+  }
+
+  static boolean isMailbox(Path path) {
+    InputKind kind = inputKind(path);
+    return kind == InputKind.MBOX || kind == InputKind.PST;
   }
 
   static InputKind inputKind(Path path) {
@@ -208,17 +222,20 @@ public class EmailToPDFA {
   static void runArchive(List<String> inputs, String outDir, String archiveOutput, String fontPath, String iccPath,
                          String globalId, List<String> archiveEmails, boolean debug, String debugDir,
                          String archiveProfile) throws Exception {
-    runArchive(inputs, outDir, archiveOutput, fontPath, iccPath, globalId, archiveEmails, debug, debugDir, archiveProfile, null);
+    runArchive(inputs, outDir, archiveOutput, fontPath, iccPath, globalId, archiveEmails, debug, debugDir, archiveProfile, null, false);
   }
 
   static void runArchive(List<String> inputs, String outDir, String archiveOutput, String fontPath, String iccPath,
                          String globalId, List<String> archiveEmails, boolean debug, String debugDir,
-                         String archiveProfile, Path inputRoot) throws Exception {
+                         String archiveProfile, Path inputRoot, boolean embedMailbox) throws Exception {
     if (!"m".equals(archiveProfile) && !"mi".equals(archiveProfile)
         && !"c".equals(archiveProfile) && !"ci".equals(archiveProfile)) {
       throw Common.fail("unsupported --archive-profile (expected m, mi, c, or ci): " + archiveProfile);
     }
-    try (var mailbox = new MailboxArchive(inputs, !archiveProfile.endsWith("i"))) {
+    if (embedMailbox && (!supportsSourceMailbox(archiveProfile) || inputs.stream().map(Path::of).noneMatch(EmailToPDFA::isMailbox))) {
+      throw Common.fail("--embed-source-mailbox requires a PST or MBOX input and profile m or c");
+    }
+    try (var mailbox = new MailboxArchive(inputs, !archiveProfile.endsWith("i"), embedMailbox)) {
       runArchive(inputs, outDir, archiveOutput, fontPath, iccPath, globalId, archiveEmails, debug, debugDir,
           archiveProfile, inputRoot, mailbox);
     }

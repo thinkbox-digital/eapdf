@@ -313,6 +313,8 @@ the job publishes the PDFs and prints their paths. Other jobs continue concurren
 
 Final PDFs go directly into `out/eml/`, `out/msg/`, `out/mbox/`, and `out/pst/`
 in the selected project.
+Main runs the creator and validator in Java headless mode so rendering can run
+without access to the desktop display.
 Each run snapshots its versioned creator and validator JARs so later upgrades
 do not interrupt it. Source hashes, logs, progress and standalone Java validation reports go into the
 run’s evidence directory under that project's `output/`. Each process has isolated temporary

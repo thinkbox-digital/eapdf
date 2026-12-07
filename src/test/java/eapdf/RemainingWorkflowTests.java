@@ -24,7 +24,10 @@ class RemainingWorkflowTests {
         new String[]{"--out", "--debug"}, new String[]{"one.eml", "two.eml"},
         new String[]{"--jobs", "zero", "input.eml"}, new String[]{"--jobs", "-1", "input.eml"},
         new String[]{"--jobs", "0", "input.eml"}, new String[]{"--archive-profile", "s", "input.eml"},
-        new String[]{"--archive-output", "archive.pdf", "input.eml"})) {
+        new String[]{"--archive-output", "archive.pdf", "input.eml"},
+        new String[]{"--embed-source-mailbox", "input.pst"},
+        new String[]{"--embed-source-mailbox", "--archive-profile", "mi", "input.mbox"},
+        new String[]{"--archive-profile", "ci", "--embed-source-mailbox", "input.pst"})) {
       Assertions.assertThrows(Common.UserFacingException.class, () -> EmailToPDFA.parseArgs(arguments));
     }
     Assertions.assertEquals(2, EmailToPDFA.parseArgs(new String[]{"-j", "2", "--email", "a@example.org", "input.eml"}).get("jobs"));

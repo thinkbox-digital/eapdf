@@ -1,7 +1,7 @@
 # Technical guide
 
-[EA-PDF Main 2.7.0-beta.7](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7)
-includes the Creator, Validator, Desktop Viewer 0.14.0, and Full browser reader 1.21.0.
+[EA-PDF Main 2.8.0-beta.1](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.1)
+includes the Creator, Validator, Desktop Viewer 0.15.0, and Full browser reader 1.22.0.
 
 ## From the command line
 
@@ -25,6 +25,29 @@ Use Java 21 and Maven:
 
 ```sh
 mvn -Deapdf.build.directory=/tmp/eapdf-build verify
+```
+
+On the local Linux workstation, if `mvn` is missing from PATH, use
+Java 21 from `/usr/lib/jvm/java-21-openjdk-amd64` and Maven from
+`/media/lepore/Work/thinkbox/idea-IU-262.10968.63/plugins/maven-plugin/lib/maven3/bin`.
+If Maven 3.9.16 cannot resolve its default plugins offline, copy each POM
+beside its original and pass the copy to Maven with `-f`. Pin
+`maven-resources-plugin` to 3.3.1 and, for the viewer, pin
+`maven-surefire-plugin` to 3.6.1. Both versions are in the workstation's
+Maven cache. Build to `/tmp` with `-Deapdf.build.directory`. Keep the
+original resource files in place because staging file symlinks can cause
+Maven to package their targets' path strings.
+
+To build the local large-text JARs, use freshly built standalone JARs for
+the same checkout. The Creator and Validator use dedicated entry points.
+The viewer packages larger fonts in its desktop stylesheets.
+
+```sh
+cp "/tmp/eapdf-build/emailtopdfa-$(cat VERSION)-gui.jar" /tmp/eapdf-desktop-converter-large-text.jar
+jar --update --file /tmp/eapdf-desktop-converter-large-text.jar --main-class 'eapdf.EapdfGui$LargeText'
+cp "$VALIDATOR_JAR" /tmp/eapdf-validator-large-text.jar
+jar --update --file /tmp/eapdf-validator-large-text.jar --main-class 'eapdf.ValidatorGui$LargeText'
+python3 desktop-viewer/package-large-text.py "$DESKTOP_JAR" /tmp/eapdf-desktop-viewer-large-text.jar
 ```
 
 Reader builds need Node.js; see the [reader guide](browser-viewer/README.md#build).
