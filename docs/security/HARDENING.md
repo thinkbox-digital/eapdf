@@ -77,8 +77,8 @@ resource controls use util-linux `prlimit`; other platforms have different contr
 
 ## Dependencies, updates and packaging
 
-[EA-PDF Main 2.7.0-beta.7](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7)
-includes CycloneDX SBOMs for the published packages. The checked-in
+The release acceptance workflow retains CycloneDX SBOMs for the published
+packages in its `release-acceptance-evidence` artifact. The checked-in
 [runtime inventories](runtime-inventory/DEPENDENCY_LICENSES.md) record an earlier
 build. The SBOMs identify pre-shading JAR hashes separately from application
 artifact hashes. Both extension builds include SBOMs, notices, license source
