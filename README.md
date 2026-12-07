@@ -45,6 +45,7 @@ All formats use PDF 2.0 / PDF/A-4f. See the [format guide](docs/manual/user-manu
 
 - Screenshots of the [Creator](docs/screenshots/creator-1280x1024.png), [Validator](docs/screenshots/validator-1280x800.png), [Desktop Viewer](docs/screenshots/readme-viewer-1m.png), and [browser viewer](docs/screenshots/viewer-1280x800.png)
 - [Software architecture diagram (PDF)](docs/EA-PDF_Software_Architecture.pdf)
+- [Configuration guide](config/README.md)
 
 Developers can use the [technical guide](TECHNICAL_GUIDE.md).
 
