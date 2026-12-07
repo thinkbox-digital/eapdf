@@ -10,6 +10,7 @@ ROOT=Path(__file__).resolve().parents[2]
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work',type=Path,default=Path('/tmp/eapdf-user-manual'))
+    parser.add_argument('--collection',action='store_true',help='Name the inputs for the README collection capture')
     args=parser.parse_args();args.work.mkdir(parents=True,exist_ok=True,mode=0o700)
     directory=args.work/'emails';directory.mkdir(exist_ok=True,mode=0o700)
     messages=[('October planning meeting','Hello Alex,\n\nOur planning meeting is on Thursday at 10:00.\nPlease read the attached agenda before the meeting.\n\nThank you,\nMorgan'),('Re: October planning meeting','Hello Morgan,\n\nThursday at 10:00 works for me. I will bring the updated schedule.\n\nBest wishes,\nAlex')]
@@ -25,7 +26,10 @@ def main():
             # Explicit boundary makes future recreation independent of email's random boundary.
             message.add_attachment(b'Planning meeting agenda\n1. Review the schedule\n2. Assign next steps\n',maintype='text',subtype='plain',filename='agenda.txt')
             message.set_boundary('eapdf-manual-fictional-agenda-20261031')
-        (directory/f'20261028_{index+1}.eml').write_bytes(message.as_bytes())
+        filename = f'20261028_{index+1}.eml'
+        if args.collection:
+            filename = 'eml_planning_meeting.eml' if index == 0 else 'eml_planning_meeting_reply.eml'
+        (directory/filename).write_bytes(message.as_bytes())
     config=json.loads((ROOT/'config/eapdf_config.json').read_text())
     config['creator']='Example Archives - manual demonstration'
     config['signing']['enabled']=False

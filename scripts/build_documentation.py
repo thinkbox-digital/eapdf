@@ -38,11 +38,12 @@ HOMEPAGE_ASSETS = {
     'docs/manual/user-manual.html': 'manual/user-manual.html',
     'docs/EA-PDF_User_Manual.pdf': 'EA-PDF_User_Manual.pdf',
     'docs/EA-PDF_Software_Architecture.pdf': 'EA-PDF_Software_Architecture.pdf',
-    'docs/screenshots/readme-viewer-1m.png': 'screenshots/readme-viewer-1m.png',
-    'docs/screenshots/creator-1280x1024.png': 'screenshots/creator-1280x1024.png',
-    'docs/screenshots/validator-1280x800.png': 'screenshots/validator-1280x800.png',
-    'docs/screenshots/viewer-1280x800.png': 'screenshots/viewer-1280x800.png',
+    'docs/screenshots/readme-viewer-1c.png': 'screenshots/readme-viewer-1c.png',
+    'docs/screenshots/creator.png': 'screenshots/creator.png',
+    'docs/screenshots/validator.png': 'screenshots/validator.png',
+    'docs/screenshots/browser-viewer.png': 'screenshots/browser-viewer.png',
     'examples/eml/eml_seating_archive_1m.pdf': 'examples/eml/eml_seating_archive_1m.pdf',
+    'examples/eml/eml_planning_meeting_archive_1c.pdf': 'examples/eml/eml_planning_meeting_archive_1c.pdf',
 }
 
 

@@ -30,7 +30,9 @@ Normal conversions also retain the input stem; `auriza.mbox` produces
   EA-PDF failure, `MESSAGE_SENT_XMP`.
 - The [seating archive](eml/eml_seating_archive_1m.pdf) contains two anonymized
   messages from a public email corpus and passes the same checks as the
-  primary set. The Main README shows the first message open in Desktop Viewer.
+  primary set.
+- The [Planning Meeting collection](eml/eml_planning_meeting_archive_1c.pdf)
+  contains the two fictional messages used in the Main README screenshots.
 
 ## Source files
 

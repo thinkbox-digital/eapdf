@@ -8,7 +8,7 @@ Turn saved emails and mailboxes into PDFs you can read, search and archive. Supp
 
 [User manual](docs/manual/user-manual.html) · [PDF manual](docs/EA-PDF_User_Manual.pdf) · [EA-PDF Main 2.7.0-beta.7 downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.7.0-beta.7)
 
-![EA-PDF Desktop Viewer displaying the anonymized Seating Question email in a 1m archive](docs/screenshots/readme-viewer-1m.png)
+![EA-PDF Desktop Viewer displaying an email from the Planning Meeting 1c collection](docs/screenshots/readme-viewer-1c.png)
 
 ## Download
 | Item | Use it to |
@@ -43,7 +43,7 @@ All formats use PDF 2.0 / PDF/A-4f. See the [format guide](docs/manual/user-manu
 
 ## Project documentation
 
-- Screenshots of the [Creator](docs/screenshots/creator-1280x1024.png), [Validator](docs/screenshots/validator-1280x800.png), [Desktop Viewer](docs/screenshots/readme-viewer-1m.png), and [browser viewer](docs/screenshots/viewer-1280x800.png)
+- Screenshots of the [Creator](docs/screenshots/creator.png), [Validator](docs/screenshots/validator.png), [Desktop Viewer](docs/screenshots/readme-viewer-1c.png), and [browser viewer](docs/screenshots/browser-viewer.png) using the [Planning Meeting 1c collection](examples/eml/eml_planning_meeting_archive_1c.pdf)
 - [Software architecture diagram (PDF)](docs/EA-PDF_Software_Architecture.pdf)
 - [Configuration guide](config/README.md)
 
