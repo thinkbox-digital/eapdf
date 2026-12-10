@@ -230,7 +230,7 @@ Java 21 or later and bundles JavaFX for supported host platforms.
 The tested desktop environment is mainly Linux with Java 21. Reader extensions
 are unsigned; Firefox installation is temporary. Browser-store distribution,
 other desktop platforms, live Gmail onboarding and human accessibility review
-still need separate checks. PDF/UA machine checks are not a human review.
+still need separate checks. PDF/UA-2 machine checks are not a human review.
 
 A file opening successfully does not prove preservation or conformance.
 Large-file limits are not a promise that every allowed file will fit in memory.

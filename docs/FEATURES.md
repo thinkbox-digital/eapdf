@@ -49,7 +49,7 @@ and [browser security](../browser-viewer/docs/security.md).
 The standalone Java validator combines EA-PDF checks with veraPDF checks and
 recursive member assessment.
 
-Accessibility structures are not proof of PDF/UA conformance. Document/profile
+Accessibility structures are not proof of PDF/UA-2 conformance. Document/profile
 identification, preservation fidelity, human accessibility, signature trust and
 attachment safety are separate questions. See [coverage](VALIDATOR_COVERAGE.md),
 [security boundaries](security/HARDENING.md), [signing](DIGITAL_SIGNATURES.md) and

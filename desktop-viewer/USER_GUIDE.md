@@ -56,7 +56,7 @@ Esc to stop. You can open another file after the viewer finishes cleaning up.
   shows separate format labels for the outer container and the member. Hover
   over a format label to see its PRONOM PUID. The right side shows the desktop
   build version. The viewer uses the PDF 1.0–1.7, PDF 2.0, PDF Portfolio, and
-  PDF/UA signatures in The
+  PDF/UA-1 and PDF/UA-2 signatures in The
   National Archives' [PRONOM DROID Signature File V125](https://pronom.nationalarchives.gov.uk/signatures/DROID_SignatureFile_V125.xml)
   ([Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)).
   PDF/A labels and their PUIDs use the declared catalog XMP profile. An

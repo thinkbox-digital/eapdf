@@ -270,7 +270,7 @@ This is a beta for ordinary email creation and validation on the tested Linux se
 - refreshed dependency/version/license tables and third-party notices for the upgraded stack
 - CLI/GUI artifacts and release documentation now use version `1.4.0`
 - all six tracked email PDF samples are refreshed using the current generator
-- accessibility remains labeled partial: automatic structure checks do not establish PDF/UA certification or replace assistive-technology review
+- accessibility remains labeled partial: automatic structure checks do not establish PDF/UA-2 conformance or replace assistive-technology review
 
 ## 1.3.1 - 2026-03-27
 
@@ -293,7 +293,7 @@ This is a beta for ordinary email creation and validation on the tested Linux se
 
 ### Added
 
-- GUI feature checkboxes for branding, finding aid, PREMIS, and PDF/UA settings in [EapdfGui.java](/media/lepore/Work/thinkbox/convert/src/main/java/eapdf/EapdfGui.java)
+- GUI feature checkboxes for branding, finding aid, PREMIS, and PDF/UA-2 settings in [EapdfGui.java](/media/lepore/Work/thinkbox/convert/src/main/java/eapdf/EapdfGui.java)
 - tooltip help text for the new GUI feature toggles
 
 ### Changed
@@ -310,7 +310,7 @@ This is a beta for ordinary email creation and validation on the tested Linux se
 ### Added
 
 - JSON config-driven feature control via [config/eapdf_config.json](/media/lepore/Work/thinkbox/convert/config/eapdf_config.json)
-- optional PDF/UA-style catalog/accessibility features
+- optional PDF/UA-2-style catalog/accessibility features
 - optional PREMIS metadata embedding
 - optional PREMIS pretty-printed sidecar XML output
 - Gmail setup documentation in [GMAIL.md](/media/lepore/Work/thinkbox/convert/docs/GMAIL.md)

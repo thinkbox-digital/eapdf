@@ -48,7 +48,7 @@ conformance value, and writes a PDF 2.0 header. It does not supply 4f attachment
 
 The patched `usePdfUaAccessibility(tagged, 2)` supplies PDF/UA-2 structures for
 existing accessibility/header tagging paths. The public configuration switch
-`accessibility.addPdfUaFeatures` continues to control final PDF/UA identification;
+`accessibility.addPdfUaFeatures` continues to control final PDF/UA-2 identification;
 no CLI arguments are added. Existing renderer tagging for EA-PDF headers remains
 available when the optional accessibility setting is disabled.
 

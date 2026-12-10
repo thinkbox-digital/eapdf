@@ -110,7 +110,7 @@ def build(path):
         pdf.drawPath(arrow, fill=1, stroke=0)
 
     text(40, 91, 'High-level overview: transitive libraries and some helpers are omitted. Rule counts are project definitions, not a claim of complete specification coverage.', 9)
-    text(40, 73, 'Preserve original mailboxes separately. Validation has defined limits; PDF/UA machine checks do not replace human accessibility review.', 9)
+    text(40, 73, 'Preserve original mailboxes separately. Accessibility assessment requires both PDF/UA-2 machine checks and human review.', 9)
     text(40, 43, 'Source and maintenance notes: docs/ARCHITECTURE.md  |  github.com/thinkbox-digital/eapdf', 9, color=blue)
     pdf.showPage(); pdf.save()
 

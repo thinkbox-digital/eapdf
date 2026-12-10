@@ -23,7 +23,7 @@ Turn saved emails and mailboxes into PDFs you can read, search and archive. Supp
 
 Install a desktop version of Java 21 or later. Double-click the downloaded JAR to open the Creator, Desktop Viewer, and Validator. If an archive app opens, use **Open with** and choose Java.
 
-Open the Creator, choose an email file or mailbox, and select where to save your PDFs.
+Open the Creator, choose an email file or mailbox, and select where to save your PDFs. The optional **Accessibility (PDF/UA-2)** setting adds accessibility features targeting [ISO 14289-2:2024](https://www.iso.org/standard/82278.html).
 
 To read a PDF, double-click the Desktop Viewer JAR, then choose **Open PDF…** or drag the PDF into the window. To check it, open the Validator and select the PDF.
 

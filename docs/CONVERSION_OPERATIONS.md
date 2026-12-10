@@ -318,7 +318,7 @@ without access to the desktop display.
 Each run snapshots its versioned creator and validator JARs so later upgrades
 do not interrupt it. Source hashes, logs, progress and standalone Java validation reports go into the
 run’s evidence directory under that project's `output/`. Each process has isolated temporary
-staging. This command enables Accessibility (PDF/UA) and both indexes and disables
+staging. This command enables Accessibility (PDF/UA-2) and both indexes and disables
 signing. Use it when the user requests Accessibility and both indexes. Original
 inputs are preserved. Failed or incomplete conversions are reported with a nonzero
 exit status. Existing conversions using `out/` must finish before regeneration.

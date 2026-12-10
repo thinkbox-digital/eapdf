@@ -24,7 +24,7 @@ email/native attachment streams and the collection membership list are unchanged
 Standalone Java EA-PDF and veraPDF PDF/A-4f validation of real two-message `1c`
 and `1ci` conversions passes, including recursive children, document parts and
 attachments. This is evidence for these generated files, not a blanket claim
-about arbitrary PDFs or PDF/UA conformance.
+about arbitrary PDFs or PDF/UA-2 conformance.
 
 ## Wire schema (version 2)
 

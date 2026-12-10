@@ -3,7 +3,7 @@
 `ISO-32005.xml` is a local selection from the veraPDF Consortium's bundled
 `PDFUA-2-ISO32005.xml` in veraPDF 1.31.224. It retains all 1,636 `ISO_32005` rules
 unchanged and excludes all 92 `ISO_14289_2` rules. `PDFUA_2` selects the engine's
-model; the selected predicates do not require PDF/UA conformance.
+model; the selected predicates do not require PDF/UA-2 conformance.
 
 This is not an officially published standalone profile. The retained upstream
 source is in `upstream/PDFUA-2-ISO32005.xml`; hashes and selection evidence are in

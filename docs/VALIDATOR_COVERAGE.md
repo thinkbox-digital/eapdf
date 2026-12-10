@@ -33,7 +33,7 @@ An interrupted or resource-limited assessment remains incomplete even when some
 independent checks succeeded. See the [Java validator guide](../validator-desktop/README.md)
 for execution settings.
 
-PDF/UA identification and tagging do not certify accessibility. Meaningful image
+PDF/UA-2 identification and tagging do not certify accessibility. Meaningful image
 alternatives, reading order and usability require human review in addition to
 machine checks. Validation also cannot establish provenance or authenticity
 without independent evidence.

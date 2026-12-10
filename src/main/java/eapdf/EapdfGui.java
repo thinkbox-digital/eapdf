@@ -842,9 +842,9 @@ public class EapdfGui {
     EapdfConfig cfg = EapdfConfig.normalize(EapdfConfig.get());
     JCheckBox searchIndex = new JCheckBox("Embed searchable index");
     searchIndex.setToolTipText("Embed a compact message-filter index and a separate full-text index for faster offline filtering and searches. Full-text generation uses built-in PDFBox extraction; unsupported outputs retain ordinary search.");
-    JCheckBox pdfUa = new JCheckBox("Accessibility (PDF/UA)");
+    JCheckBox pdfUa = new JCheckBox("Accessibility (PDF/UA-2)");
 
-    pdfUa.setToolTipText("Enable accessibility features. This does not establish PDF/UA conformance.");
+    pdfUa.setToolTipText("Add accessibility features targeting PDF/UA-2 (ISO 14289-2:2024). Full conformance requires machine checks and human review.");
 
     return new RunConfigControls(pdfUa, searchIndex, cfg.signing);
   }

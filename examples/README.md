@@ -3,7 +3,7 @@
 These PDFs were regenerated on 2026-12-07 with EA-PDF Creator and Validator
 `2.8.0-beta.1`. The 24 primary examples pass PDF/A, EA-PDF, and selected ISO
 structure checks. The standalone Java validator also checks collection
-children. The regeneration keeps PDF/UA features, embedded search indexes,
+children. The regeneration keeps PDF/UA-2 features, embedded search indexes,
 signing, and PREMIS off.
 
 Filenames use the input type, input filename stem and profile. Multiple-input
