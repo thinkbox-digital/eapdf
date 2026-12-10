@@ -6,6 +6,8 @@
 
 Turn saved emails and mailboxes into PDFs you can read, search and archive. Supports EML, MSG, PST, MBOX and Gmail.
 
+The source code for this project was created with the assistance of AI coding tools.
+
 [User manual](docs/manual/user-manual.html) · [PDF manual](docs/EA-PDF_User_Manual.pdf) · [EA-PDF Main 2.8.0-beta.1 downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.1)
 
 ![EA-PDF Desktop Viewer displaying an email from the Planning Meeting 1c collection](docs/screenshots/readme-viewer-1c.png)
