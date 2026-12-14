@@ -2,6 +2,8 @@ package eapdf;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.awt.Container;
+import java.awt.FileDialog;
 import java.awt.GraphicsEnvironment;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
@@ -9,16 +11,19 @@ import java.nio.file.Path;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.JTextArea;
+import javax.swing.JTextPane;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.text.StyleConstants;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -31,19 +36,28 @@ class ValidatorDesktopSmokeTests {
     assertFalse(GraphicsEnvironment.isHeadless(), "A graphical desktop is required for this test");
     Set<Path> before = workspaces();
     AtomicReference<ValidatorGui> reference = new AtomicReference<>();
+    AtomicReference<Consumer<FileDialog>> fileSelection = new AtomicReference<>();
     SwingUtilities.invokeAndWait(() -> {
-      ValidatorGui gui = new ValidatorGui(new JavaValidatorEngine()); reference.set(gui); gui.show();
+      ValidatorGui gui = new ValidatorGui(new JavaValidatorEngine(), dialog -> {
+        var selection = fileSelection.getAndSet(null);
+        assertNotNull(selection, "Unexpected file dialog");
+        selection.accept(dialog);
+      });
+      reference.set(gui);
+      gui.show();
     });
     ValidatorGui gui = reference.get();
     JFrame frame = field(gui, "frame", JFrame.class);
     JTextField file = field(gui, "file", JTextField.class);
+    JButton browse = field(gui, "browse", JButton.class);
     JButton validate = field(gui, "validate", JButton.class);
     JButton stop = field(gui, "stop", JButton.class);
+    JButton save = field(gui, "save", JButton.class);
     JLabel status = field(gui, "status", JLabel.class);
     JToggleButton warnings = field(gui, "warnings", JToggleButton.class);
     JTable table = field(gui, "table", JTable.class);
-    javax.swing.JTextPane specification = field(gui, "specification", javax.swing.JTextPane.class);
-    JTextArea detail = field(gui, "detail", JTextArea.class);
+    JTextPane specification = field(gui, "specification", JTextPane.class);
+    JTextPane detail = field(gui, "detail", JTextPane.class);
     JTextField ruleFilter = field(gui, "ruleFilter", JTextField.class);
     try {
       SwingUtilities.invokeAndWait(() -> {
@@ -51,28 +65,21 @@ class ValidatorDesktopSmokeTests {
         assertEquals("Validation did not start.",status.getText());
         assertTrue(detail.getText().contains("cannot be read"));assertFalse(stop.isEnabled());
       });
-      SwingUtilities.invokeAndWait(() -> {
-        var picker = new javax.swing.Timer(100, event -> {
-          for (var window : java.awt.Window.getWindows()) {
-            var chooser = findChooser(window);
-            if (chooser != null && chooser.isShowing()) {
-              ((javax.swing.Timer) event.getSource()).stop();
-              chooser.setSelectedFile(Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_archive_1c.pdf").toAbsolutePath().normalize().toFile());
-              chooser.approveSelection(); return;
-            }
-          }
-        });
-        picker.start();
-        try { fieldUnchecked(gui, "browse", JButton.class).doClick(); }
-        finally { picker.stop(); }
-      });
+      selectFile(fileSelection, frame, browse, FileDialog.LOAD, "Open PDF", "missing.pdf", null);
+      assertEquals(temporary.resolve("missing.pdf").toString(), file.getText());
+      assertEquals("Validation did not start.", status.getText());
+
+      Path sample = Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_archive_1c.pdf").toAbsolutePath().normalize();
+      selectFile(fileSelection, frame, browse, FileDialog.LOAD, "Open PDF", "missing.pdf", sample);
       await(() -> status.getText().startsWith("Result:"));
       SwingUtilities.invokeAndWait(() -> {
         assertTrue(status.getText().startsWith("Result: PASS"));
         assertTrue(status.getText().contains("PDF/A: PASS"));
         assertTrue(table.getRowCount() >= JavaValidation.RULES.size());
         assertEquals(4, table.getColumnCount());
-        assertTrue(frame.getWidth() <= java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().width);
+        var screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        assertTrue(frame.getWidth() <= screen.width);
+        assertEquals(Math.clamp(screen.height - 60, Math.min(650, screen.height), 1320), frame.getHeight());
         assertTrue(status.isShowing());
         assertTrue(status.isOpaque());
         assertTrue(SwingUtilities.convertPoint(status, 0, 0, frame).y < SwingUtilities.convertPoint(table, 0, 0, frame).y);
@@ -88,7 +95,15 @@ class ValidatorDesktopSmokeTests {
         long occurrences = result.findings().stream().filter(f -> "EMBEDDED_STREAM".equals(f.code())).count();
         assertTrue(occurrences > 1);
         assertTrue(detail.getText().contains("Occurrences: " + occurrences));
-        assertTrue(detail.getText().contains("Report details 1:"));
+        String finding = detail.getText();
+        int expectedHeading = finding.indexOf("\nExpected\n") + 1;
+        int foundHeading = finding.indexOf("\nFound\n") + 1;
+        assertTrue(expectedHeading > 0 && foundHeading > expectedHeading);
+        var document = detail.getStyledDocument();
+        assertTrue(StyleConstants.isBold(document.getCharacterElement(expectedHeading).getAttributes()));
+        assertTrue(StyleConstants.isBold(document.getCharacterElement(foundHeading).getAttributes()));
+        assertFalse(StyleConstants.isBold(document.getCharacterElement(expectedHeading + "Expected\n".length()).getAttributes()));
+        assertFalse(detail.isEditable());
         assertTrue(validate.isEnabled()); assertFalse(stop.isEnabled());
         table.getRowSorter().toggleSortOrder(1);
         int selected = -1;
@@ -153,8 +168,8 @@ class ValidatorDesktopSmokeTests {
         assertTrue(specification.getText().contains("This rule checks:"));
         assertTrue(specification.getText().contains("particular source-asset occurrence"));
         assertTrue(specification.getText().contains("Linked source context"));
-        assertTrue(detail.getText().contains("rendered_messages"));
-        assertTrue(detail.getText().contains("declared"));
+        assertTrue(detail.getText().contains("Rendered messages"));
+        assertTrue(detail.getText().contains("Declared"));
       });
       SwingUtilities.invokeAndWait(() -> {
         ruleFilter.setText("");
@@ -164,20 +179,16 @@ class ValidatorDesktopSmokeTests {
         assertTrue(fieldUnchecked(gui, "browse", JButton.class).getLocationOnScreen().y >= file.getLocationOnScreen().y - 4);
         assertNotNull(validate.getIcon());
       });
+      selectFile(fileSelection, frame, save, FileDialog.SAVE, "Save Report", "validation-report.json", null);
       Path savedReport=temporary.resolve("desktop-report.json");
-      SwingUtilities.invokeAndWait(() -> {
-        var picker=new javax.swing.Timer(100,event->{
-          for(var window:java.awt.Window.getWindows()){
-            var chooser=findChooser(window);
-            if(chooser!=null&&chooser.isShowing()){
-              ((javax.swing.Timer)event.getSource()).stop();chooser.setSelectedFile(savedReport.toFile());chooser.approveSelection();return;
-            }
-          }
-        });
-        picker.start();try{fieldUnchecked(gui,"save",JButton.class).doClick();}finally{picker.stop();}
-      });
+      assertFalse(Files.exists(savedReport));
+      selectFile(fileSelection, frame, save, FileDialog.SAVE, "Save Report", "validation-report.json",
+          temporary.resolve("desktop-report"));
       assertTrue(Files.isRegularFile(savedReport));
       assertEquals("PASS",ValidatorGui.Result.parse(Files.readString(savedReport)).status());
+      Path conversionReport = temporary.resolve("conversion-report.txt");
+      checkConversionFindingsDownload(gui, frame, fileSelection, conversionReport);
+      assertTrue(Files.readString(conversionReport).contains(sample.getFileName().toString()));
       String evidence=System.getProperty("eapdf.ui.evidence");
       if(evidence!=null){Path retained=Files.createDirectories(Path.of(evidence));Files.copy(savedReport,retained.resolve("desktop-report.json"),java.nio.file.StandardCopyOption.REPLACE_EXISTING);}
 
@@ -191,7 +202,7 @@ class ValidatorDesktopSmokeTests {
       ImageIO.write(picture, "png", screenshot.toFile());
       SwingUtilities.invokeAndWait(() -> {
         ruleFilter.setText("");
-        file.setText(Path.of("..", "examples", "eml", "eml_Agenda_and_timeline_slides_archive_1c.pdf").toAbsolutePath().normalize().toString()); validate.doClick();
+        file.setText(sample.toString()); validate.doClick();
       });
       Object engine = field(gui, "engine", Object.class);
       @SuppressWarnings("unchecked") AtomicReference<Object> run = field(engine, "current", AtomicReference.class);
@@ -212,12 +223,62 @@ class ValidatorDesktopSmokeTests {
     } finally { SwingUtilities.invokeAndWait(frame::dispose); }
   }
 
-  private static javax.swing.JFileChooser findChooser(java.awt.Container parent) {
-    if (parent instanceof javax.swing.JFileChooser chooser) return chooser;
-    for (var child : parent.getComponents()) if (child instanceof java.awt.Container container) {
-      var found = findChooser(container); if (found != null) return found;
+  private static void checkConversionFindingsDownload(ValidatorGui gui, JFrame frame,
+      AtomicReference<Consumer<FileDialog>> fileSelection, Path report) throws Exception {
+    JButton conversionButton = field(gui, "conversionButton", JButton.class);
+    SwingUtilities.invokeAndWait(() -> {
+      var timer = new Timer(100, event -> {
+        for (var window : frame.getOwnedWindows()) {
+          if (!(window instanceof JDialog findings) || !findings.isShowing()) continue;
+          ((Timer) event.getSource()).stop();
+          try {
+            fileSelection.set(dialog -> {
+              assertSame(findings, dialog.getOwner());
+              assertEquals(FileDialog.SAVE, dialog.getMode());
+              assertEquals("conversion-findings.txt", dialog.getFile());
+              dialog.setDirectory(report.getParent().toString());
+              dialog.setFile("conversion-report");
+            });
+            findDownloadButton(findings).doClick();
+          } finally {
+            findings.dispose();
+          }
+        }
+      });
+      timer.setRepeats(false);
+      timer.start();
+      try { conversionButton.doClick(); }
+      finally { timer.stop(); }
+    });
+  }
+
+  private static JButton findDownloadButton(Container container) {
+    for (var component : container.getComponents()) {
+      if (component instanceof JButton button && "Download report…".equals(button.getText())) return button;
+      if (component instanceof Container child) {
+        JButton button = findDownloadButton(child);
+        if (button != null) return button;
+      }
     }
     return null;
+  }
+
+  private static void selectFile(AtomicReference<Consumer<FileDialog>> fileSelection, JFrame owner, JButton action,
+                                 int mode, String title, String initialName, Path selection) throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      fileSelection.set(dialog -> {
+        assertSame(owner, dialog.getOwner());
+        assertTrue(dialog.isModal());
+        assertEquals(mode, dialog.getMode());
+        assertEquals(title, dialog.getTitle());
+        assertFalse(dialog.isMultipleMode());
+        assertEquals(initialName, dialog.getFile());
+        if (selection != null) dialog.setDirectory(selection.getParent().toString());
+        dialog.setFile(selection == null ? null : selection.getFileName().toString());
+      });
+      action.doClick();
+      assertNull(fileSelection.get(), "The requested native file dialog should be created");
+    });
   }
 
   private static <T> T field(Object object, String name, Class<T> type) throws Exception {

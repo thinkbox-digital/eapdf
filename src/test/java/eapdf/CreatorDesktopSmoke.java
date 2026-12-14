@@ -2,6 +2,7 @@ package eapdf;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.FileDialog;
 import java.awt.Frame;
 import java.awt.GraphicsEnvironment;
 import java.awt.Window;
@@ -23,7 +24,6 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -46,17 +46,29 @@ public final class CreatorDesktopSmoke {
 
   static void run(Path source, Path scratch, Path evidence) throws Exception {
     require(!GraphicsEnvironment.isHeadless(), "Creator smoke requires a graphical display");
-    Path inputPath = source.toAbsolutePath();
+    Path inputPath = source.toAbsolutePath().normalize();
     require(Files.isRegularFile(inputPath), "Missing Creator smoke input: " + inputPath);
-    Path work = Files.createDirectories(scratch.toAbsolutePath());
+    Path work = Files.createDirectories(scratch.toAbsolutePath().normalize());
 
     List<Frame> existing = onEdt(() -> List.of(Frame.getFrames()));
-    EapdfGui.main(new String[0]);
+    var nextFile = new AtomicReference<Consumer<FileDialog>>();
+    var nextFolder = new AtomicReference<Path>();
+    var folderRequest = new AtomicReference<FolderRequest>();
+    SwingUtilities.invokeAndWait(() -> new EapdfGui(dialog -> {
+      var choose = nextFile.getAndSet(null);
+      require(choose != null, "Unexpected Creator file dialog");
+      choose.accept(dialog);
+    }, (owner, title, initialDirectory) -> {
+      var selection = nextFolder.getAndSet(null);
+      require(selection != null, "Unexpected Creator folder dialog");
+      folderRequest.set(new FolderRequest(owner, title, initialDirectory));
+      return selection;
+    }).show());
     JFrame frame = onEdt(() -> Arrays.stream(Frame.getFrames())
         .filter(candidate -> candidate instanceof JFrame && candidate.isShowing() && !existing.contains(candidate))
         .map(JFrame.class::cast)
         .filter(candidate -> findOrNull(candidate, JButton.class, b -> b.getText().equals("Convert Local Input")) != null)
-        .findFirst().orElseThrow(() -> new AssertionError("Creator main did not show its window")));
+        .findFirst().orElseThrow(() -> new AssertionError("Creator did not show its window")));
     try {
       Container local = onEdt(() -> {
         JTabbedPane tabs = find(frame, JTabbedPane.class, t -> t.indexOfTab("Local Email") >= 0);
@@ -92,8 +104,15 @@ public final class CreatorDesktopSmoke {
       SwingUtilities.invokeAndWait(() -> input.setText(work.resolve("missing.eml").toString()));
       require(errorDialog(frame, run::doClick).contains("cannot be read"), "Creator accepted missing input");
       Path destination = Files.createDirectory(work.resolve("created"));
-      choose(frame, onEdt(() -> find(input.getParent(), JButton.class, b -> true)), inputPath);
-      choose(frame, onEdt(() -> find(output.getParent(), JButton.class, b -> true)), destination);
+      Path inputFolder = Files.createDirectory(work.resolve("source-folder"));
+      JButton chooseInputFile = onEdt(() -> button(input.getParent(), "File…"));
+      JButton chooseInputFolder = onEdt(() -> button(input.getParent(), "Folder…"));
+      JButton chooseOutputFolder = onEdt(() -> button(output.getParent(), "Browse..."));
+      chooseFolder(frame, chooseInputFolder, input, inputFolder, nextFolder, folderRequest);
+      chooseFile(frame, chooseInputFile, null, nextFile);
+      require(onEdt(() -> inputFolder.toString().equals(input.getText())), "Canceling file selection changed the input path");
+      chooseFile(frame, chooseInputFile, inputPath, nextFile);
+      chooseFolder(frame, chooseOutputFolder, output, destination, nextFolder, folderRequest);
       require(onEdt(() -> inputPath.toString().equals(input.getText()) && destination.toString().equals(output.getText())),
           "Creator did not keep the selected paths");
       SwingUtilities.invokeAndWait(run::doClick);
@@ -182,11 +201,40 @@ public final class CreatorDesktopSmoke {
     return find((Container) label.getLabelFor(), JTextField.class, field -> true);
   }
 
-  private static void choose(JFrame frame, JButton browse, Path selection) throws Exception {
-    interactWithDialog(frame, browse::doClick, JFileChooser.class, chooser -> {
-      chooser.setSelectedFile(selection.toFile());
-      chooser.approveSelection();
+  private record FolderRequest(JFrame owner, String title, Path initialDirectory) {}
+
+  private static void chooseFile(JFrame frame, JButton browse, Path selection,
+                                 AtomicReference<Consumer<FileDialog>> nextFile) throws Exception {
+    SwingUtilities.invokeAndWait(() -> {
+      nextFile.set(dialog -> {
+        require(dialog.getOwner() == frame && dialog.isModal(), "Creator file picker must be modal and owned by its window");
+        require(dialog.getMode() == FileDialog.LOAD && !dialog.isMultipleMode(), "Creator must open one input file");
+        if (selection != null) dialog.setDirectory(selection.getParent().toString());
+        dialog.setFile(selection == null ? null : selection.getFileName().toString());
+      });
+      browse.doClick();
+      require(nextFile.get() == null, "Creator did not invoke its native file picker");
     });
+  }
+
+  private static void chooseFolder(JFrame frame, JButton browse, JTextField field, Path selection,
+                                   AtomicReference<Path> nextFolder,
+                                   AtomicReference<FolderRequest> folderRequest) throws Exception {
+    folderRequest.set(null);
+    nextFolder.set(selection);
+    SwingUtilities.invokeAndWait(browse::doClick);
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (System.nanoTime() < deadline) {
+      if (onEdt(() -> selection.toString().equals(field.getText()) && browse.isEnabled())) {
+        var request = folderRequest.get();
+        require(request != null && request.owner() == frame, "Creator did not open its owned native folder picker");
+        require(!request.title().isBlank() && Files.isDirectory(request.initialDirectory()),
+            "Creator folder picker requires a title and existing initial directory");
+        return;
+      }
+      Thread.sleep(50);
+    }
+    throw new AssertionError("Creator did not apply the selected directory: " + selection);
   }
 
   private static String errorDialog(JFrame frame, Runnable action) throws Exception {

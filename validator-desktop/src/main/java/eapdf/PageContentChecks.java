@@ -189,8 +189,9 @@ final class PageContentChecks {
     report.supported("ACTIONABLE_URLS_LINK_ANNOTATIONS");
     List<Page> painted = pages.values().stream().filter(page -> page.paint).toList();
     if (painted.isEmpty()) report.na("TEXT_CONTENT_PDF_TEXT_OBJECTS", "There is no visible page content to assess.", null);
-    else report.recommend("TEXT_CONTENT_PDF_TEXT_OBJECTS", painted.stream().allMatch(page -> page.text), "Nonblank pages should use PDF text objects for textual content.", null);
-    if (!anyFont) report.recommend("FONTS_NONE", false, "No fonts were found in page resources.", null);
+    else report.recommend("TEXT_CONTENT_PDF_TEXT_OBJECTS", painted.stream().allMatch(page -> page.text), "Nonblank pages should use PDF text objects for textual content.",
+        Map.of("nonblank page count", painted.size(), "nonblank pages without PDF text (first 100)", pageExamples(page -> page.paint && !page.text)));
+    if (!anyFont) report.recommend("FONTS_NONE", false, "Pages with text should use PDF font resources.", Map.of("page resources with fonts", 0));
     else report.na("FONTS_NONE", "Page resources contain fonts; used-font conformance is checked by veraPDF.", null);
     Set<COSDictionary> visited = identitySet();
     COSDictionary root = dict(document.getDocumentCatalog().getCOSObject(), "DPartRoot");
@@ -236,7 +237,8 @@ final class PageContentChecks {
       report.check("STRUCTURE_CORRESPONDENCE", false, "Content markings require valid logical structure.", Map.of("errors", errors));
     }
     if (structureSeen.stream().anyMatch(element -> name(get(element, "S")).startsWith("Mail_")))
-      report.check("CUSTOM_TAG_MARKED_SEQUENCE_ONLY", pages.values().stream().noneMatch(page -> page.pointCustom), "Custom Mail_ tags must mark sequences, not points.", null);
+      report.check("CUSTOM_TAG_MARKED_SEQUENCE_ONLY", pages.values().stream().noneMatch(page -> page.pointCustom), "Custom Mail_ tags must mark sequences, using BMC or BDC rather than MP or DP.",
+          Map.of("pages with custom marked-content points (first 100)", pageExamples(page -> page.pointCustom)));
     else if (!report.seen.contains("CUSTOM_TAG_MARKED_SEQUENCE_ONLY")) report.na("CUSTOM_TAG_MARKED_SEQUENCE_ONLY", "No custom EA-PDF structure tags activate this check.", null);
     coreFields();
     customOperands();
@@ -417,7 +419,13 @@ final class PageContentChecks {
     // Preserve the existing assessment even for malformed end references;
     // DPart range checks separately report missing/reversed endpoints.
     boolean paint = first != null && paintedThrough[last != null && last >= first ? last + 1 : paintedThrough.length - 1] > paintedThrough[first];
-    report.check("CONTENT_SET_NONBLANK", paint, "A content set must contain visible paint or annotations.", null);
+    report.check("CONTENT_SET_NONBLANK", paint, "A content set must contain visible paint or annotations.", Map.of("DPart", pdfObservation(node),
+        "first page", first == null ? pdfObservation(start) : first + 1, "last page", last == null ? pdfObservation(end) : last + 1, "visible paint or annotation found", paint));
+  }
+
+  private List<Integer> pageExamples(java.util.function.Predicate<Page> matches) {
+    return pages.entrySet().stream().filter(entry -> matches.test(entry.getValue()))
+        .map(entry -> pagePositions.get(entry.getKey()) + 1).sorted().limit(100).toList();
   }
 
   private void parse(PDContentStream stream, PDResources resources, COSDictionary scope, Page result, List<Sequence> stack, int depth) throws IOException {
@@ -512,16 +520,16 @@ final class PageContentChecks {
       if (Set.of("Mail_ContentGroup", "Mail_ContentSet", "Mail_Message").contains(tag)) {
         String expected = "Mail_ContentGroup".equals(tag) ? "Part" : "Mail_ContentSet".equals(tag) ? "Art" : "Document";
         String code = "Mail_ContentGroup".equals(tag) ? "MAIL_CONTENTGROUP_ROLEMAP_PART" : "Mail_ContentSet".equals(tag) ? "MAIL_CONTENTSET_ROLEMAP_ART" : "MAIL_MESSAGE_ROLEMAP_DOCUMENT";
-        if (!report.seen.contains(code)) report.check(code, expected.equals(name(get(dict(root, "RoleMap"), tag))), tag + " must role map to /" + expected + ".", null);
+        if (!report.seen.contains(code)) report.check(code, expected.equals(name(get(dict(root, "RoleMap"), tag))), tag + " must role map to /" + expected + ".", Map.of("RoleMap entry", pdfObservation(get(dict(root, "RoleMap"), tag))));
       }
       if (Set.of("Mail_Field", "Mail_FieldName", "Mail_FieldValue").contains(tag)) {
         String prefix = "Mail_Field".equals(tag) ? "MAIL_FIELD" : "Mail_FieldName".equals(tag) ? "MAIL_FIELDNAME" : "MAIL_FIELDVALUE";
         String role = name(get(dict(root, "RoleMap"), tag));
-        if (!report.seen.contains(prefix + "_ROLEMAP_APPROPRIATE")) report.check(prefix + "_ROLEMAP_APPROPRIATE", !role.isEmpty() && !role.startsWith("Mail_"), tag + " requires a standard role mapping.", null);
+        if (!report.seen.contains(prefix + "_ROLEMAP_APPROPRIATE")) report.check(prefix + "_ROLEMAP_APPROPRIATE", !role.isEmpty() && !role.startsWith("Mail_"), tag + " requires a standard role mapping.", Map.of("RoleMap entry", pdfObservation(get(dict(root, "RoleMap"), tag))));
         String expected = "Mail_Field".equals(tag) ? "Mail_ContentSet" : "Mail_Field";
         boolean nested = false; Set<COSDictionary> seen = identitySet();
         for (COSDictionary parent = dict(element, "P"); parent != null && parent != root && seen.add(parent); parent = dict(parent, "P")) nested |= expected.equals(name(get(parent, "S")));
-        if (!report.seen.contains(prefix + "_NESTING_RECOMMENDED")) report.recommend(prefix + "_NESTING_RECOMMENDED", nested, tag + " should occur below /" + expected + ".", null);
+        if (!report.seen.contains(prefix + "_NESTING_RECOMMENDED")) report.recommend(prefix + "_NESTING_RECOMMENDED", nested, tag + " should occur below /" + expected + ".", Map.of("ancestor tags (first 100)", seen.stream().map(parent -> name(get(parent, "S"))).sorted().limit(100).toList()));
       }
       Set<COSDictionary> connected = parts.getOrDefault(element, Set.of());
       if ("Mail_ContentSet".equals(tag)) for (COSDictionary part : connected) tagged.merge(part, 1, Integer::sum);
@@ -548,7 +556,9 @@ final class PageContentChecks {
             && (connected.isEmpty() || ownershipUnavailable || !errors.isEmpty() || uncertainStructure.contains(element)))
           report.unavailable(code, "Document-wide content-set ownership could not be established.");
         else report.check(code, enclosingMessage || global,
-            tag + " requires a Mail_Message ancestor unless its content has proven document-wide ownership.", null);
+            tag + " requires a Mail_Message ancestor unless its content has proven document-wide ownership.",
+            Map.of("structure element", pdfObservation(element), "Mail_Message ancestor", enclosingMessage, "document-wide ownership", global,
+                "ancestor tags (first 100)", ancestors.stream().map(parent -> name(get(parent, "S"))).sorted().limit(100).toList()));
       }
       List<COSDictionary> properties = LogicalStructureChecks.properties(root, element);
       if ("Mail_Message".equals(tag)) {
@@ -564,8 +574,10 @@ final class PageContentChecks {
               && !guid.isEmpty() && emailGuidCounts.getOrDefault(guid, 0) == 1)
             for (COSDictionary part : connected) independentEmailOwners.computeIfAbsent(part, ignored -> new HashSet<>()).add(guid);
           boolean known = !ownershipUnavailable && !connected.isEmpty() && !uncertainStructure.contains(element), equal = true, mismatch = false;
-          for (COSDictionary part : connected) {
-            Set<String> guids = new HashSet<>(); boolean unknown = false;
+          var ownerGuids = new ArrayList<Map<String, Object>>();
+          var orderedParts = connected.stream().sorted(java.util.Comparator.comparing(part -> pdfObservation(part).toString())).toList();
+          for (COSDictionary part : orderedParts) {
+            Set<String> guids = new java.util.TreeSet<>(); boolean unknown = false;
             Set<COSDictionary> visited = identitySet();
             for (COSDictionary node = dict(part, "Parent"); node != null && visited.add(node); node = dict(node, "Parent")) {
               COSBase value = get(dict(node, "DPM"), "Mail_GUID");
@@ -574,10 +586,13 @@ final class PageContentChecks {
               else unknown = true;
             }
             boolean identified = !unknown && guids.size() == 1;
+            if (ownerGuids.size() < 100)
+              ownerGuids.add(Map.of("DPart", pdfObservation(part), "GUIDs", guids, "owner identified", identified));
             known &= identified;
             if (identified && !guids.contains(guid)) { mismatch = true; equal = false; }
           }
-          if (known || mismatch) report.check("MAIL_MESSAGE_GUID_MATCH_DPM_XMP", equal, "Logical message GUID must match the DPart owners of its actual content.", null);
+          if (known || mismatch) report.check("MAIL_MESSAGE_GUID_MATCH_DPM_XMP", equal, "Logical message GUID must match the DPart owners of its actual content.",
+              Map.of("logical Mail_GUID", guid, "connected DPart count", connected.size(), "DPart owners (first 100)", ownerGuids));
           else report.unavailable("MAIL_MESSAGE_GUID_MATCH_DPM_XMP", "The logical message's DPart content identity could not be established.");
         }
       }
@@ -587,7 +602,7 @@ final class PageContentChecks {
         List<COSDictionary> values = properties.stream().filter(property -> field.equals(string(get(property, "N")))).toList();
         String prefix = "Mail_Subtype".equals(field) ? "MAIL_CONTENTSET_SUBTYPE" : "MAIL_CONTENTGROUP_CONTENTSETTYPE";
         if (values.isEmpty() && LogicalStructureChecks.attributeErrors(root, element)) report.unavailable(prefix + "_MATCH_IF_PRESENT", "Optional attribute resolution is incomplete.");
-        report.recommend(prefix + "_ATTRIBUTE_RECOMMENDED", !values.isEmpty(), "The optional structure attribute is recommended.", Map.of("attribute", field));
+        report.recommend(prefix + "_ATTRIBUTE_RECOMMENDED", !values.isEmpty(), "The optional structure attribute is recommended.", Map.of("attribute", field, "values", values.stream().map(value -> pdfObservation(get(value, "V"))).toList()));
         for (COSDictionary value : values) {
           if (connected.isEmpty()) { report.unavailable(prefix + "_MATCH_IF_PRESENT", "The optional attribute has no verified DPart content owner."); continue; }
           COSBase supplied = get(value, "V");
@@ -597,12 +612,15 @@ final class PageContentChecks {
           boolean mismatch = false, unknown = ownershipUnavailable || uncertainStructure.contains(element)
               || "Mail_ContentSetType".equals(field) && ambiguousContentSetType;
           List<String> candidates = null;
+          var observedValues = new java.util.TreeSet<String>();
           for (Set<COSDictionary> reference : references.getOrDefault(element, List.of())) {
             List<String> possible = new ArrayList<>(); boolean incomplete = reference.isEmpty();
             for (COSDictionary part : reference) {
               COSBase raw = get(dict(part, "DPM"), field);
               String actual = raw instanceof COSName named ? DocumentPartChecks.utf8Name(named) : null;
               if (actual == null) { incomplete = true; continue; }
+              observedValues.add(actual);
+              if (observedValues.size() > 100) observedValues.pollLast();
               if (possible.stream().noneMatch(observation -> equivalent(field, observation, actual))) possible.add(actual);
             }
             if (incomplete || possible.isEmpty()) { unknown = true; continue; }
@@ -612,7 +630,7 @@ final class PageContentChecks {
           }
           mismatch = !ownershipUnavailable && candidates != null && candidates.stream().noneMatch(candidate -> equivalent(field, string(supplied), candidate));
           if (unknown && !mismatch) report.unavailable(prefix + "_MATCH_IF_PRESENT", "Some DPart attribute observations are unavailable.");
-          else report.check(prefix + "_MATCH_IF_PRESENT", !mismatch, "Supplied structure attributes must match their connected DPart metadata.", Map.of("attribute", field));
+          else report.check(prefix + "_MATCH_IF_PRESENT", !mismatch, "Supplied structure attributes must match their connected DPart metadata.", Map.of("attribute", field, "supplied value", pdfObservation(supplied), "DPart values (first 100)", observedValues));
         }
       }
     }
@@ -621,10 +639,12 @@ final class PageContentChecks {
     if (!Set.of("c", "ci").contains(report.profile) && !report.seen.contains("MAIL_CONTENTSET_NESTED_UNDER_MESSAGE"))
       report.check("MAIL_CONTENTSET_NESTED_UNDER_MESSAGE", true, "No content set has an invalid message ancestor.", null);
     if (custom) {
-      boolean coverage = true;
-      for (COSDictionary page : pages.keySet()) if (dict(page, "DPart") != null) coverage &= tagged.containsKey(dict(page, "DPart"));
+      var uncoveredPages = pages.keySet().stream().filter(page -> dict(page, "DPart") != null && !tagged.containsKey(dict(page, "DPart")))
+          .map(page -> pagePositions.get(page) + 1).sorted().limit(100).toList();
+      boolean coverage = uncoveredPages.isEmpty();
       if (ownershipUnavailable || !errors.isEmpty() || uncertainRanges) report.unavailable("CONTENT_SET_MAIL_CONTENTSET_TAGGED", "Content-set tag coverage is unavailable while structure/content correspondence is invalid.");
-      else report.check("CONTENT_SET_MAIL_CONTENTSET_TAGGED", coverage, "Each DPart content set requires connected Mail_ContentSet tagging when custom tags are used.", null);
+      else report.check("CONTENT_SET_MAIL_CONTENTSET_TAGGED", coverage, "Each DPart content set requires connected Mail_ContentSet tagging when custom tags are used.",
+          Map.of("tagged DPart count", tagged.size(), "pages lacking connected tags (first 100)", uncoveredPages));
     } else report.na("CONTENT_SET_MAIL_CONTENTSET_TAGGED", "Optional custom mail tags are absent.", null);
     report.supported("MAIL_CONTENTSET_ART_ONLY", "MAIL_CONTENTGROUP_CONTENTSETTYPE_ATTRIBUTE_RECOMMENDED", "MAIL_CONTENTGROUP_CONTENTSETTYPE_MATCH_IF_PRESENT", "MAIL_CONTENTSET_SUBTYPE_ATTRIBUTE_RECOMMENDED", "MAIL_CONTENTSET_SUBTYPE_MATCH_IF_PRESENT");
   }

@@ -104,29 +104,33 @@ final class MetadataChecks {
         "ASSET_MD5_MATCH", "ASSET_SIZE_MATCH", "ASSET_CONTENTTYPE_MATCH", "ASSET_CONTENTTYPE_GENERIC");
     if (assets.isEmpty()) {
       if (profile.endsWith("i")) report.recommend("ASSET_XMP", sources.isEmpty(),
-          "An isolated profile may omit source metadata when no source is embedded.", null);
-      else report.check("ASSET_XMP", false, "A non-isolated profile requires source asset metadata.", null);
+          "An isolated profile may omit source metadata when no source is embedded.", Map.of("asset records", assets.size(), "retained sources", sources.size()));
+      else report.check("ASSET_XMP", false, "A non-isolated profile requires source asset metadata.", Map.of("asset records", assets.size(), "retained sources", sources.size()));
       if (!sources.isEmpty() && !profile.endsWith("i")) for (String code : List.of("ASSET_XMP_FIELDS", "ASSET_SIZE_TYPE", "ASSET_NUMBERMESSAGES_TYPE",
           "ASSET_CHECKSUM_FORM", "ASSET_CONTENTTYPE", "ASSET_MATCH", "ASSET_MD5_MATCH", "ASSET_SIZE_MATCH", "ASSET_CONTENTTYPE_MATCH"))
-        report.check(code, false, "Required source asset records are missing.", null);
+        report.check(code, false, "Source asset records are required for this check.", Map.of("asset records", assets.size(), "retained sources", sources.size()));
     }
     for (EaPdfChecks.Embedded source : sources) {
       if (!Set.of("application/octet-stream", "application/zip", "text/plain", "application/octetstream").contains(source.mediaType().toLowerCase(Locale.ROOT)))
-        report.check("SOURCE_MIME_TYPE", !source.mediaType().isEmpty(), "Source files must declare a media type.", Map.of("file", source.name()));
+        report.check("SOURCE_MIME_TYPE", !source.mediaType().isEmpty(), "Source files must declare a media type.", Map.of("file", source.name(), "/Subtype", pdfObservation(get(source.stream(), "Subtype"))));
       if (Set.of("application/octet-stream", "application/zip", "text/plain", "application/octetstream").contains(source.mediaType().toLowerCase(Locale.ROOT)))
         report.add("WARN", "SOURCE_MIME_GENERIC", "A specific source-email media type is recommended.", Map.of("file", source.name(), "media_type", source.mediaType()));
     }
+    int assetNumber = 0;
     for (Element asset : assets) {
+      assetNumber++;
+      var assetFields = xmpFields(asset, "Filename", "SizeInBytes", "ContentType", "Checksum");
+      assetFields.put("asset record", assetNumber);
       String filename = field(asset, "Filename");
       report.check("ASSET_XMP_FIELDS", !filename.isBlank() && fieldElement(asset, "SizeInBytes") != null && !field(asset, "ContentType").isBlank() && !field(asset, "Checksum").isBlank(),
-          "Asset records require Filename, SizeInBytes, ContentType and Checksum.", Map.of("file", filename));
+          "Asset records require Filename, SizeInBytes, ContentType and Checksum.", assetFields);
       boolean requiredStrings = List.of("Filename", "ContentType", "Checksum").stream().allMatch(property -> simple(fieldElement(asset, property)) && !field(asset, property).isBlank());
       if (requiredStrings || fieldElement(asset, "SizeInBytes") == null) checkInteger(asset, "SizeInBytes", "ASSET_SIZE_TYPE");
       if (requiredStrings && fieldElement(asset, "NumberMessages") != null) checkInteger(asset, "NumberMessages", "ASSET_NUMBERMESSAGES_TYPE");
-      if (requiredStrings || !simple(fieldElement(asset, "Checksum")) || field(asset, "Checksum").isBlank()) report.check("ASSET_CHECKSUM_FORM", simple(fieldElement(asset, "Checksum")) && field(asset, "Checksum").matches("[0-9a-fA-F]{32}"), "Asset Checksum must be 32 hexadecimal MD5 characters.", Map.of("file", filename));
-      if (requiredStrings || !simple(fieldElement(asset, "ContentType")) || field(asset, "ContentType").isBlank()) report.check("ASSET_CONTENTTYPE", simple(fieldElement(asset, "ContentType")) && mediaType(field(asset, "ContentType")), "Asset ContentType must contain a valid media type.", Map.of("file", filename));
+      if (requiredStrings || !simple(fieldElement(asset, "Checksum")) || field(asset, "Checksum").isBlank()) report.check("ASSET_CHECKSUM_FORM", simple(fieldElement(asset, "Checksum")) && field(asset, "Checksum").matches("[0-9a-fA-F]{32}"), "Asset Checksum must be 32 hexadecimal MD5 characters.", xmpFields(asset, "Filename", "Checksum"));
+      if (requiredStrings || !simple(fieldElement(asset, "ContentType")) || field(asset, "ContentType").isBlank()) report.check("ASSET_CONTENTTYPE", simple(fieldElement(asset, "ContentType")) && mediaType(field(asset, "ContentType")), "Asset ContentType must contain a valid media type.", xmpFields(asset, "Filename", "ContentType"));
       if (Set.of("application/octet-stream", "application/zip", "text/plain", "application/octetstream").contains(baseMedia(field(asset, "ContentType"))))
-        report.add("WARN", "ASSET_CONTENTTYPE_GENERIC", "A specific source-email media type is recommended.", Map.of("file", filename));
+        report.add("WARN", "ASSET_CONTENTTYPE_GENERIC", "A specific source-email media type is recommended.", xmpFields(asset, "Filename", "ContentType"));
       List<EaPdfChecks.Embedded> named = filename.isEmpty() ? List.of()
           : filesByName.getOrDefault(basename(filename), List.of()).stream().filter(remainingAssets::contains).toList();
       List<EaPdfChecks.Embedded> digested = simple(fieldElement(asset, "Checksum"))
@@ -141,51 +145,62 @@ final class MetadataChecks {
               && sameMedia(reconstructedMedia(file), reconstructedMedia(first)))) candidates = List.of(first);
         }
       }
+      var matchEvidence = new java.util.LinkedHashMap<>(assetFields);
+      matchEvidence.put("matching source count", candidates.size());
+      if (candidates.isEmpty()) {
+        matchEvidence.put("remaining source and supplement count", remainingAssets.size());
+        matchEvidence.put("candidate files (first 20)", sourceExamples(remainingAssets));
+      }
       if (candidates.size() == 1) {
         var source = candidates.getFirst();
         if (field(asset, "Checksum").equalsIgnoreCase(source.md5())) assetBindings.put(asset, source);
         remainingAssets.remove(source);
-        report.check("ASSET_MATCH", true, "The asset description identifies a preserved source.", Map.of("file", filename));
-        report.check("ASSET_MD5_MATCH", field(asset, "Checksum").equalsIgnoreCase(source.md5()), "Asset MD5 must match preserved source bytes.", Map.of("file", filename, "actual", source.md5()));
+        matchEvidence.put("matched file", source.name());
+        report.check("ASSET_MATCH", true, "The asset description must identify a preserved source.", matchEvidence);
+        report.check("ASSET_MD5_MATCH", field(asset, "Checksum").equalsIgnoreCase(source.md5()), "Asset MD5 must match preserved source bytes.", Map.of("asset filename", filename, "declared Checksum", xmpObservation(fieldElement(asset, "Checksum")), "computed MD5", source.md5()));
         if (!simple(fieldElement(asset, "SizeInBytes")))
           report.add("WARN", "ASSET_SIZE_MATCH", "Source size comparison requires SizeInBytes as a valid simple integer; its type violation is reported separately.", Map.of("assessment", "unavailable"));
-        else report.check("ASSET_SIZE_MATCH", integerEquals(field(asset, "SizeInBytes"), source.size()), "Asset size must match preserved source bytes.", Map.of("file", filename, "actual", source.size()));
+        else report.check("ASSET_SIZE_MATCH", integerEquals(field(asset, "SizeInBytes"), source.size()), "Asset size must match preserved source bytes.", Map.of("asset filename", filename, "declared SizeInBytes", xmpObservation(fieldElement(asset, "SizeInBytes")), "decoded byte count", source.size()));
         report.check("ASSET_CONTENTTYPE_MATCH", (get(source.stream(), "Mail_MediaTypeParameters") == null || get(source.stream(), "Mail_MediaTypeParameters") instanceof org.apache.pdfbox.cos.COSString)
-            && sameMedia(field(asset, "ContentType"), reconstructedMedia(source)), "Asset media type and parameters must match its embedded stream.", Map.of("file", filename));
-      } else if (candidates.isEmpty()) report.check("ASSET_MATCH", false, "The asset description must identify a preserved source.", Map.of("file", filename));
+            && sameMedia(field(asset, "ContentType"), reconstructedMedia(source)), "Asset media type and parameters must match its embedded stream.", Map.of("asset filename", filename, "declared ContentType", xmpObservation(fieldElement(asset, "ContentType")), "embedded media type", java.util.Objects.toString(reconstructedMedia(source), "could not reconstruct")));
+      } else if (candidates.isEmpty()) report.check("ASSET_MATCH", false, "The asset description must identify a preserved source.", matchEvidence);
       else {
         ambiguousAssets++; candidates.forEach(candidate -> ambiguousSources.add(candidate.spec()));
-        report.unavailable("ASSET_MATCH", "Several preserved sources could match this asset: " + filename);
+        matchEvidence.put("candidate files (first 20)", sourceExamples(candidates));
+        report.unavailable("ASSET_MATCH", "Several preserved sources could match this asset: " + filename, matchEvidence);
         report.unavailable("ASSET_MD5_MATCH", "Source occurrence identity is ambiguous.");
         if (simple(fieldElement(asset, "Checksum")) && field(asset, "Checksum").matches("[0-9a-fA-F]{32}")
             && files.stream().filter(file -> sourceSpecSet.contains(file.spec()) || Set.of("RF", "Supplement").contains(file.relationship()))
                .noneMatch(file -> field(asset, "Checksum").equalsIgnoreCase(file.md5())))
-          report.check("ASSET_MD5_MATCH", false, "The asset checksum matches none of the possible original sources.", null);
+          report.check("ASSET_MD5_MATCH", false, "The asset checksum must match a possible original source.", matchEvidence);
         if (simple(fieldElement(asset, "SizeInBytes")) && nonnegative(field(asset, "SizeInBytes"))
             && candidates.stream().allMatch(f -> !integerEquals(field(asset, "SizeInBytes"), f.size())))
-          report.check("ASSET_SIZE_MATCH", false, "Every possible source contradicts the declared asset size.", Map.of("file", filename));
+          report.check("ASSET_SIZE_MATCH", false, "The declared asset size must match the byte count of a possible source.", matchEvidence);
         else report.unavailable("ASSET_SIZE_MATCH", "Ambiguous source ownership prevents an exact size comparison.");
         if (simple(fieldElement(asset, "ContentType")) && !field(asset, "ContentType").isBlank()
             && candidates.stream().allMatch(f -> !f.mediaType().isEmpty() && !sameMedia(field(asset, "ContentType"),
                 f.mediaType() + ";" + string(get(f.stream(), "Mail_MediaTypeParameters")))))
-          report.check("ASSET_CONTENTTYPE_MATCH", false, "Every possible source contradicts the declared asset media type.", Map.of("file", filename));
+          report.check("ASSET_CONTENTTYPE_MATCH", false, "The declared asset media type must match a possible source.", matchEvidence);
         else report.unavailable("ASSET_CONTENTTYPE_MATCH", "Ambiguous source ownership prevents an exact media comparison.");
       }
     }
     long ambiguousRemaining = remainingAssets.stream().filter(file -> sourceSpecSet.contains(file.spec()) && ambiguousSources.contains(file.spec())).count();
-    if (ambiguousRemaining > ambiguousAssets) report.check("SOURCE_WITHOUT_XMP", false, "There are more unmatched original sources than ambiguous asset records.", null);
+    if (ambiguousRemaining > ambiguousAssets) report.check("SOURCE_WITHOUT_XMP", false, "Every retained original source must have matching asset metadata.",
+        Map.of("unmatched original count", ambiguousRemaining, "ambiguous asset records", ambiguousAssets));
     for (var file : remainingAssets) if (sourceSpecSet.contains(file.spec())) {
       if (ambiguousSources.contains(file.spec())) report.unavailable("SOURCE_WITHOUT_XMP", "Source metadata coverage needs an unambiguous asset association: " + file.name());
-      else report.check("SOURCE_WITHOUT_XMP", false, "A retained original source has no matching asset metadata.", Map.of("file", file.name()));
+      else report.check("SOURCE_WITHOUT_XMP", false, "Every retained original source must have matching asset metadata.",
+          Map.of("retained source", sourceEvidence(file), "matching asset records", 0, "asset records checked", assets.size()));
     }
-    if (!sources.isEmpty() && !report.seen.contains("SOURCE_WITHOUT_XMP")) report.check("SOURCE_WITHOUT_XMP", true, "Every retained original source has matching asset metadata.", null);
+    if (!sources.isEmpty() && !report.seen.contains("SOURCE_WITHOUT_XMP")) report.check("SOURCE_WITHOUT_XMP", true, "Every retained original source must have matching asset metadata.",
+        Map.of("retained source count", sources.size(), "asset records checked", assets.size(), "unmatched source count", 0));
     if (PROFILES.contains(profile)) for (Element attachment : attachments) {
       String filename = field(attachment, "Filename");
-      report.check("ATTACHMENT_XMP_FILENAME", simple(fieldElement(attachment, "Filename")) && !filename.isEmpty(), "Attachment Filename must be populated normal text.", null);
-      report.check("ATTACHMENT_XMP_SIZE_PRESENT", fieldElement(attachment, "SizeInBytes") != null, "Attachment SizeInBytes is required.", Map.of("file", filename));
+      report.check("ATTACHMENT_XMP_FILENAME", simple(fieldElement(attachment, "Filename")) && !filename.isEmpty(), "Attachment Filename must be populated normal text.", xmpFields(attachment, "Filename"));
+      report.check("ATTACHMENT_XMP_SIZE_PRESENT", fieldElement(attachment, "SizeInBytes") != null, "Attachment SizeInBytes is required.", xmpFields(attachment, "Filename", "SizeInBytes"));
       checkInteger(attachment, "SizeInBytes", "ATTACHMENT_XMP_SIZE_TYPE");
       report.check("ATTACHMENT_XMP_CONTENTTYPE", simple(fieldElement(attachment, "Content-Type")) && !field(attachment, "Content-Type").isBlank(),
-          "Attachment Content-Type must be nonempty normal text preserving the original header, including any errors.", Map.of("file", filename, "value", field(attachment, "Content-Type")));
+          "Attachment Content-Type must be nonempty normal text preserving the original header, including any errors.", xmpFields(attachment, "Filename", "Content-Type"));
       if (fieldElement(attachment, "CheckSum") != null) {
         boolean valid = simple(fieldElement(attachment, "CheckSum")) && field(attachment, "CheckSum").matches("[0-9a-fA-F]{32}");
         report.check("ATTACHMENT_XMP_CHECKSUM_FORM", valid,
@@ -198,15 +213,16 @@ final class MetadataChecks {
       String guid = field(attachment, "Mail_GUID");
       for (String identity : List.of("Mail_GUID", "Message-ID")) if (fieldElement(attachment, identity) != null)
         report.check("ATTACHMENT_XMP_MAIL_GUID_IF_NO_MESSAGE_ID", simple(fieldElement(attachment, identity)),
-            "Supplied attachment identities must be normal text.", Map.of("field", identity));
+            "Supplied attachment identities must be normal text.", xmpFields(attachment, "Filename", identity));
       if (simple(fieldElement(attachment, "Mail_GUID")) && (emails.isEmpty() || !emailsByGuid.containsKey(guid))) {
         if (completeGuids)
-          report.check("ATTACHMENT_XMP_MAIL_GUID_IF_NO_MESSAGE_ID", false, "Supplied attachment GUID does not identify any represented email.", null);
+          report.check("ATTACHMENT_XMP_MAIL_GUID_IF_NO_MESSAGE_ID", false, "Supplied attachment Mail_GUID must identify a represented email.",
+              Map.of("attachment Mail_GUID", guid, "document email GUIDs (first 100)", emailsByGuid.keySet().stream().sorted().limit(100).toList()));
         else report.unavailable("ATTACHMENT_XMP_MAIL_GUID_IF_NO_MESSAGE_ID", "The email GUID inventory is incomplete, so attachment ownership is unavailable.");
       }
       if (field(attachment, "Message-ID").isEmpty() && field(attachment, "messageid").isEmpty()) report.check("ATTACHMENT_XMP_MAIL_GUID_IF_NO_MESSAGE_ID",
           simple(fieldElement(attachment, "Mail_GUID")) && !guid.isEmpty(),
-          "An attachment without Message-ID must identify its owning email by Mail_GUID.", Map.of("file", filename));
+          "An attachment without Message-ID must identify its owning email by Mail_GUID.", xmpFields(attachment, "Filename", "Mail_GUID", "Message-ID", "messageid"));
     }
     report.supported("ATTACHMENT_XMP_FILENAME", "ATTACHMENT_XMP_SIZE_PRESENT", "ATTACHMENT_XMP_SIZE_TYPE", "ATTACHMENT_XMP_CONTENTTYPE", "ATTACHMENT_XMP_CHECKSUM_FORM", "ATTACHMENT_XMP_MAIL_GUID_IF_NO_MESSAGE_ID");
     if (attachments.isEmpty() || Set.of("c", "ci").contains(profile)) {
@@ -314,21 +330,24 @@ final class MetadataChecks {
       if (!associated) candidates = possible.getOrDefault(attachment, List.of());
       String size = field(attachment, "SizeInBytes"), checksum = attachmentChecksum(attachment), type = field(attachment, "Content-Type");
       if (!candidates.isEmpty()) {
+        var observations = xmpFields(attachment, "Filename", "SizeInBytes", "CheckSum", "Content-Type");
+        observations.put("candidate count", candidates.size());
+        observations.put("native payloads (first 20)", sourceExamples(candidates));
         boolean wrongSize = simple(fieldElement(attachment, "SizeInBytes")) && nonnegative(size) && candidates.stream().allMatch(file -> !integerEquals(size, file.size()));
         boolean wrongChecksum = checksum.matches("[0-9a-fA-F]{32}") && candidates.stream().allMatch(file -> !checksum.equalsIgnoreCase(file.md5()));
         if (wrongSize || associated) report.check("ATTACHMENT_XMP_SIZE_MATCH", !wrongSize && simple(fieldElement(attachment, "SizeInBytes")) && nonnegative(size),
-            "Attachment XMP SizeInBytes was compared with independently associated stored native bytes.", Map.of("file", field(attachment, "Filename")));
+            "Attachment XMP SizeInBytes must match the byte count of its independently associated native payload.", observations);
         if (fieldElement(attachment, "CheckSum") != null && (wrongChecksum || associated))
           report.check("ATTACHMENT_XMP_CHECKSUM_MATCH", !wrongChecksum && checksum.matches("[0-9a-fA-F]{32}"),
-              "Supplied attachment XMP CheckSum was compared with stored native bytes.", Map.of("file", field(attachment, "Filename")));
+              "A supplied attachment XMP CheckSum must match the MD5 of its stored native bytes.", observations);
         if (simple(fieldElement(attachment, "Content-Type")) && !type.isBlank()) {
           boolean known = candidates.stream().allMatch(file -> reconstructedMedia(file) != null && !file.mediaType().isEmpty());
           if (associated) {
-            report.check("EMBEDDED_MEDIA_TYPE_MATCH_XMP", sameMedia(type, reconstructedMedia(candidates.getFirst())), "Associated native media type must match equivalent XMP Content-Type.", null);
+            report.check("EMBEDDED_MEDIA_TYPE_MATCH_XMP", sameMedia(type, reconstructedMedia(candidates.getFirst())), "Associated native media type must match equivalent XMP Content-Type.", observations);
           } else {
-            if (known && candidates.stream().allMatch(file -> !sameMedia(type, reconstructedMedia(file)))) report.check("EMBEDDED_MEDIA_TYPE_MATCH_XMP", false, "Attachment media type contradicts every possible stored native payload.", null);
+            if (known && candidates.stream().allMatch(file -> !sameMedia(type, reconstructedMedia(file)))) report.check("EMBEDDED_MEDIA_TYPE_MATCH_XMP", false, "Attachment media type must match a possible stored native payload.", observations);
             if (type.contains(";") && known && candidates.stream().allMatch(file -> !sameMedia(mediaParameters(type), mediaParameters(reconstructedMedia(file)))))
-              report.check("EMBEDDED_MEDIA_TYPE_MATCH_XMP", false, "Attachment media parameters contradict every possible stored native payload.", null);
+              report.check("EMBEDDED_MEDIA_TYPE_MATCH_XMP", false, "Attachment media parameters must match a possible stored native payload.", observations);
           }
         }
         if (associated) {
@@ -618,7 +637,7 @@ final class MetadataChecks {
       boolean found = false, unreadable = false;
       for (Source source : sources) try { found |= !originalAttachments(source).isEmpty(); }
       catch (Exception unavailable) { unreadable = true; }
-      if (found) report.recommend("ATTACHMENT_XMP_INVENTORY_RECOMMENDED", false, "The original email has attachments but document XMP declares none.", null);
+      if (found) report.recommend("ATTACHMENT_XMP_INVENTORY_RECOMMENDED", false, "Original email attachments should be listed in document XMP.", Map.of("XMP attachment records", attachments.size(), "original attachments found", found));
       else if (unreadable) report.unavailable("ATTACHMENT_XMP_INVENTORY_RECOMMENDED", "The original attachment inventory could not be inspected.");
       else report.na("ATTACHMENT_XMP_INVENTORY_RECOMMENDED", "The inspectable original emails contain no MIME attachments.", null);
     }
@@ -648,34 +667,34 @@ final class MetadataChecks {
     for (Element email : emails.isEmpty() && legacyEmail != null ? List.of(legacyEmail) : emails) {
       String guid = field(email, "Mail_GUID");
       report.check("MESSAGE_ID_XMP", true, "Message-ID is optional; supplied values have separate type and original-source checks.", null);
-      report.check("MAIL_GUID_XMP", simple(fieldElement(email, "Mail_GUID")) && !guid.isEmpty(), "Each email requires a normal text Mail_GUID.", null);
+      report.check("MAIL_GUID_XMP", simple(fieldElement(email, "Mail_GUID")) && !guid.isEmpty(), "Each email requires a normal text Mail_GUID.", xmpFields(email, "Mail_GUID"));
       if (!guid.isEmpty()) report.check("MAIL_GUID_UNIQUE", guids.add(guid), "Each email Mail_GUID must be unique.", Map.of("value", guid));
       else report.unavailable("MAIL_GUID_UNIQUE", "GUID uniqueness cannot be assessed until a normal text GUID is available.");
       if (fieldElement(email, "Sent") != null && !simple(fieldElement(email, "Sent")))
         report.unavailable("MESSAGE_SENT_XMP", "The supplied Sent value is not normal text; MESSAGE_SENT_FORMAT reports its type violation.");
       else if (sourceSpecs.isEmpty() && !field(email, "Sent").isEmpty() && !dateTime(field(email, "Sent")))
         report.unavailable("MESSAGE_SENT_XMP", "Sent presence cannot establish a valid dateTime; MESSAGE_SENT_FORMAT reports its invalid value.");
-      else report.check("MESSAGE_SENT_XMP", fieldElement(email, "Sent") != null && !field(email, "Sent").isEmpty(), "Each email requires Sent metadata.", Map.of("Mail_GUID", guid));
+      else report.check("MESSAGE_SENT_XMP", fieldElement(email, "Sent") != null && !field(email, "Sent").isEmpty(), "Each email requires Sent metadata.", xmpFields(email, "Mail_GUID", "Sent"));
       if (!field(email, "Sent").isEmpty() || fieldElement(email, "Sent") != null)
-        report.check("MESSAGE_SENT_FORMAT", simple(fieldElement(email, "Sent")) && dateTime(field(email, "Sent")), "Sent must be an XMP dateTime.", Map.of("Mail_GUID", guid));
+        report.check("MESSAGE_SENT_FORMAT", simple(fieldElement(email, "Sent")) && dateTime(field(email, "Sent")), "Sent must be an XMP dateTime.", xmpFields(email, "Mail_GUID", "Sent"));
       for (String field : List.of("Subject", "Raw-To", "Raw-From", "Raw-Cc", "Raw-Bcc", "Raw-Sent", "messageid", "Message-ID")) {
         if (fieldElement(email, field) == null) continue;
         String code = switch (field) {
           case "Subject" -> "MESSAGE_SUBJECT_XMP"; case "messageid", "Message-ID" -> "MESSAGE_ID_XMP";
           case "Raw-Sent" -> "MESSAGE_RAW_SENT_REQUIRED_IF_INVALID"; default -> "MESSAGE_" + field.toUpperCase(Locale.ROOT).replace('-', '_') + "_XMP";
         };
-        report.check(code, simple(fieldElement(email, field)), "Supplied email text must retain its normal XMP string type.", Map.of("field", field, "Mail_GUID", guid));
+        report.check(code, simple(fieldElement(email, field)), "Supplied email text must retain its normal XMP string type.", xmpFields(email, "Mail_GUID", field));
       }
       Element reply = fieldElement(email, "In-Reply-To");
       if (reply != null) {
         var containers = children(reply);
         boolean valid = containers.size() == 1 && is(containers.getFirst(), RDF, "Bag")
             && children(containers.getFirst()).stream().allMatch(item -> is(item, RDF, "li") && simple(item));
-        report.check("MESSAGE_INREPLYTO_XMP", valid, "In-Reply-To must be an unordered Bag of normal text identifiers.", null);
+        report.check("MESSAGE_INREPLYTO_XMP", valid, "In-Reply-To must be an unordered rdf:Bag of normal text identifiers.", xmpFields(email, "Mail_GUID", "In-Reply-To"));
       }
       if (fieldElement(email, "messageid") != null && fieldElement(email, "Message-ID") != null)
         report.check("MESSAGE_ID_XMP", field(email, "messageid").equals(field(email, "Message-ID")),
-            "Supplied Message-ID aliases must agree.", null);
+            "Supplied Message-ID aliases must agree.", xmpFields(email, "Mail_GUID", "messageid", "Message-ID"));
       for (String field : List.of("SizeInBytes", "NumberAttachments")) if (fieldElement(email, field) != null) checkInteger(email, field,
           "SizeInBytes".equals(field) ? "MESSAGE_SIZE_XMP" : "MESSAGE_ATTACHMENT_COUNT_XMP");
       for (String field : List.of("To", "From", "Cc", "Bcc")) foaf(email, field);
@@ -922,7 +941,10 @@ final class MetadataChecks {
   private Map<String, Object> sourceDetails(String code, Object supplied) {
     Map<String, Object> details = new java.util.LinkedHashMap<>();
     details.put("field", sourceField(code));
-    if (comparedEmail != null) details.put("Mail_GUID", field(comparedEmail, "Mail_GUID"));
+    if (comparedEmail != null) {
+      details.put("Mail_GUID", xmpObservation(fieldElement(comparedEmail, "Mail_GUID")));
+      details.put("supplied XMP", recordFieldObservation(comparedEmail, sourceField(code)));
+    }
     if (supplied instanceof Map<?, ?> map) for (var entry : map.entrySet()) details.put(entry.getKey().toString(), entry.getValue());
     return details;
   }
@@ -949,7 +971,8 @@ final class MetadataChecks {
 
   private void requiredCoreField(Element email, String property, boolean required, boolean rawAlternative) {
     if (candidateProbe) return;
-    var details = Map.of("Mail_GUID", field(email, "Mail_GUID"), "field", property);
+    var details = Map.of("Mail_GUID", field(email, "Mail_GUID"), "field", property,
+        "supplied XMP", xmpObservation(fieldElement(email, property)), "original has applicable value", required);
     if (!required) report.na("MESSAGE_CORE_FIELDS_SOURCE_REQUIRED", "The original supplies no applicable nonempty value for this Core Field.", details);
     else report.check("MESSAGE_CORE_FIELDS_SOURCE_REQUIRED", (Set.of("To", "From", "Cc", "Bcc").contains(property)
         ? MailboxChecks.read(email, property).declaredCount() > 0 : fieldElement(email, property) != null)
@@ -1031,15 +1054,44 @@ final class MetadataChecks {
       if (common == null) common = new HashSet<>(failures); else common.retainAll(failures);
     }
     if (common == null) return;
-    if (allContradict && common.isEmpty()) report.check("MESSAGE_SOURCE_COVERAGE", false, "No inspectable original satisfies the supplied email Core Fields.", null);
+    if (allContradict && common.isEmpty()) report.check("MESSAGE_SOURCE_COVERAGE", false,
+        "At least one inspectable original must satisfy the supplied email Core Fields.",
+        Map.of("originals inspected", sources.size(), "matching originals", 0,
+            "Mail_GUID", xmpObservation(fieldElement(email, "Mail_GUID"))));
     comparedEmail = email;
     for (String code : common) {
       if ("MESSAGE_RAW_SENT_REQUIRED_IF_INVALID".equals(code))
-        report.check(code, false, "Every inspectable original requires missing Raw-Sent metadata.", sourceDetails(code, null));
+        report.check(code, false, "Every inspectable original requires missing Raw-Sent metadata.", sourceDetails(code, originalCoreEvidence(code, sources)));
       else if (fieldElement(email, sourceField(code)) == null)
-        report.check("MESSAGE_CORE_FIELDS_SOURCE_REQUIRED", false, "Every inspectable original requires this omitted Core Field.", sourceDetails(code, null));
-      else if (!addressPresence(code)) sourceCheck(code, false, "Every inspectable original contradicts this supplied email field.", null);
+        report.check("MESSAGE_CORE_FIELDS_SOURCE_REQUIRED", false, "An applicable Core Field in the original must have corresponding email XMP.",
+            sourceDetails(code, originalCoreEvidence(code, sources)));
+      else if (!addressPresence(code)) sourceCheck(code, false, "The supplied email field must agree with a possible original.",
+          originalCoreEvidence(code, sources));
     }
+  }
+
+  private static Map<String, Object> originalCoreEvidence(String code, List<Source> sources) {
+    String property = sourceField(code);
+    String headerName = switch (property) {
+      case "messageid" -> "Message-ID";
+      case "Sent", "Raw-Sent" -> "Date";
+      default -> property.startsWith("Raw-") ? property.substring(4) : property;
+    };
+    var examples = sources.stream().limit(20).map(source -> {
+      var evidence = new java.util.LinkedHashMap<String, Object>();
+      evidence.put("file", source.file().name());
+      if (source.nativeCore() == null) evidence.put(headerName, header(source.message(), headerName));
+      else {
+        OutlookSource.Core core = source.nativeCore();
+        var raw = core.rawAddresses().get(headerName);
+        if (raw != null) evidence.put(headerName, raw.display());
+        else if (core.text().containsKey(property)) evidence.put(headerName, core.text().get(property));
+        else if (core.addresses().containsKey(headerName))
+          evidence.put(headerName, core.addresses().get(headerName).stream().map(Object::toString).toList());
+      }
+      return evidence;
+    }).toList();
+    return Map.of("original sources checked", sources.size(), "original source observations (first 20)", examples);
   }
 
   private void compare(Element email, Source source) throws Exception {
@@ -1061,14 +1113,14 @@ final class MetadataChecks {
     try {
       String originalId = SourceHeaders.originalText(header(message, "Message-ID"));
       sourceCheck("MESSAGE_ID_XMP", normal(decodedOrLiteral(field(email, "messageid"))).equals(normal(decodedOrLiteral(originalId))),
-          "Message-ID must preserve the source identifier, including case and punctuation.", Map.of("Mail_GUID", guid));
+          "Message-ID must preserve the source identifier, including case and punctuation.", Map.of("original Message-ID", originalId));
     } catch (IllegalArgumentException unavailable) { sourceUnavailable("MESSAGE_ID_XMP", "Original Message-ID octets cannot be decoded."); }
     List<String> replies = new ArrayList<>();
     for (Element container : children(valueElement(fieldElement(email, "In-Reply-To"))))
       if (is(container, RDF, "Bag")) for (Element item : children(container)) replies.add(decodedOrLiteral(item.getTextContent()));
     try {
       if (emails.size() <= 1 || !replies.isEmpty() || !header(message, "In-Reply-To").isEmpty()) sourceCheck("MESSAGE_INREPLYTO_XMP", replyIds(String.join(" ", replies)).equals(replyIds(decodedOrLiteral(SourceHeaders.originalText(header(message, "In-Reply-To"))))),
-          "Reply identifiers must preserve the original header.", Map.of("Mail_GUID", guid));
+          "Reply identifiers must preserve the original header.", Map.of("original In-Reply-To", header(message, "In-Reply-To")));
     } catch (IllegalArgumentException unavailable) { sourceUnavailable("MESSAGE_INREPLYTO_XMP", "Original reply-header octets cannot be decoded."); }
     if (!field(email, "SizeInBytes").isEmpty()) sourceCheck("MESSAGE_SIZE_XMP", integerEquals(field(email, "SizeInBytes"), source.file().size()),
         "Supplied SizeInBytes must match preserved source bytes.", Map.of("Mail_GUID", guid, "actual", source.file().size()));
@@ -1082,11 +1134,11 @@ final class MetadataChecks {
       catch (IllegalArgumentException | java.time.DateTimeException invalid) { /* Assess known invalid dates separately from parser limits. */ }
       if (instant != null) {
         report.recommend("MESSAGE_RAW_SENT_OMIT_IF_VALID", fieldElement(email, "Raw-Sent") == null,
-            "Raw-Sent should be omitted when the original date is valid.", Map.of("Mail_GUID", guid));
+            "Raw-Sent should be omitted when the original date is valid.", Map.of("Mail_GUID", guid, "Raw-Sent", recordFieldObservation(email, "Raw-Sent"), "original Date", original));
         if (simple(fieldElement(email, "Sent")) && dateTime(field(email, "Sent"))) {
           try {
             sourceCheck("MESSAGE_SENT_XMP", java.time.OffsetDateTime.parse(field(email, "Sent")).toInstant().equals(instant),
-                "Sent must preserve the original date as an instant.", Map.of("Mail_GUID", guid));
+                "Sent must preserve the original date as an instant.", Map.of("original Date", original, "original instant", instant.toString()));
           } catch (java.time.DateTimeException unavailable) {
             sourceUnavailable("MESSAGE_SENT_XMP", "This valid Sent dateTime has no supported known instant for comparison.");
           }
@@ -1096,7 +1148,7 @@ final class MetadataChecks {
         if (dateTime(field(email, "Sent"))) sourceUnavailable("MESSAGE_SENT_XMP", "The original date instant is outside the supported comparison range.");
       } else {
         report.check("MESSAGE_RAW_SENT_REQUIRED_IF_INVALID", fieldElement(email, "Raw-Sent") != null,
-            "An invalid or blank original Date header requires Raw-Sent metadata.", Map.of("Mail_GUID", guid));
+            "An invalid or blank original Date header requires Raw-Sent metadata.", Map.of("Mail_GUID", guid, "Raw-Sent", recordFieldObservation(email, "Raw-Sent"), "original Date", original));
       }
     }
     report.supported("MESSAGE_RAW_SENT_REQUIRED_IF_INVALID", "MESSAGE_RAW_SENT_OMIT_IF_VALID");
@@ -1120,7 +1172,8 @@ final class MetadataChecks {
       Element attachment = owned.get(index);
       if (fieldElement(attachment, "Message-ID") != null) report.check("ATTACHMENT_XMP_MESSAGE_ID_MATCH",
           stripId(field(attachment, "Message-ID")).equals(stripId(originalId)),
-          "Attachment Message-ID must agree with its containing original email.", Map.of("file", field(attachment, "Filename")));
+          "Attachment Message-ID must agree with its containing original email.", Map.of("file", field(attachment, "Filename"),
+              "XMP Message-ID", xmpObservation(fieldElement(attachment, "Message-ID")), "original Message-ID", originalId));
       Integer chosen = assignments.get(index);
       if (chosen == null) {
         int best = -1;
@@ -1142,7 +1195,9 @@ final class MetadataChecks {
       if (chosen == null) {
         if (!originalAttachments.isEmpty() && originalAttachments.stream().allMatch(original -> !original.names().isEmpty()
             && !original.names().contains(field(attachment, "Filename"))))
-          report.check("ATTACHMENT_XMP_FILENAME_MATCH_SOURCE", false, "The supplied filename contradicts every original attachment filename.", Map.of("file", field(attachment, "Filename")));
+          report.check("ATTACHMENT_XMP_FILENAME_MATCH_SOURCE", false, "The supplied filename must preserve a filename from the original attachment.", Map.of("XMP Filename", xmpObservation(fieldElement(attachment, "Filename")),
+              "original attachments", originalAttachments.size(), "original filenames (first 100)",
+              originalAttachments.stream().flatMap(original -> original.names().stream()).limit(100).toList()));
         else report.unavailable("ATTACHMENT_XMP_FILENAME_MATCH_SOURCE", "The original attachment occurrence cannot be independently selected.");
         report.unavailable("ATTACHMENT_XMP_CONTENTTYPE_MATCH", "The original attachment occurrence cannot be independently selected.");
         continue;
@@ -1156,7 +1211,8 @@ final class MetadataChecks {
       if (outlook && match.contentType().isEmpty()) report.na("ATTACHMENT_XMP_CONTENTTYPE_MATCH",
           "The original MSG attachment has no stored MIME type to compare.", Map.of("file", field(attachment, "Filename")));
       else report.check("ATTACHMENT_XMP_CONTENTTYPE_MATCH", sameMedia(field(attachment, "Content-Type"), match.contentType()),
-          "Attachment Content-Type must match its original MIME Content-Type.", Map.of("file", field(attachment, "Filename"), "expected", match.contentType()));
+          "Attachment Content-Type must match its original MIME Content-Type.", Map.of("file", field(attachment, "Filename"), "XMP Content-Type", xmpObservation(fieldElement(attachment, "Content-Type")),
+              "original Content-Type", match.contentType()));
     }
     if (originalAttachments.isEmpty()) report.na("ATTACHMENT_XMP_INVENTORY_RECOMMENDED", "The original email has no attachments to describe.", Map.of("Mail_GUID", guid));
     else report.recommend("ATTACHMENT_XMP_INVENTORY_RECOMMENDED", reserved.size() == originalAttachments.size(),
@@ -1252,9 +1308,9 @@ final class MetadataChecks {
     for (Element container : children(valueElement(fieldElement(email, "In-Reply-To"))))
       if (is(container, RDF, "Bag")) for (Element item : children(container)) replies.add(item.getTextContent());
     sourceCheck("MESSAGE_INREPLYTO_XMP", replyIds(String.join(" ", replies)).equals(replyIds(nativeCore.reply())),
-        "Reply identifiers must match the stored Outlook In-Reply-To property.", null);
+        "Reply identifiers must match the stored Outlook In-Reply-To property.", Map.of("expected", nativeCore.reply()));
     if (nativeCore.sent() != null) {
-      if (field(email, "Sent").isEmpty()) sourceCheck("MESSAGE_SENT_XMP", false, "Stored Outlook submission time requires Sent metadata.", null);
+      if (field(email, "Sent").isEmpty()) sourceCheck("MESSAGE_SENT_XMP", false, "Stored Outlook submission time requires Sent metadata.", Map.of("expected", nativeCore.sent().toString()));
       else if (simple(fieldElement(email, "Sent")) && dateTime(field(email, "Sent"))) try {
         sourceCheck("MESSAGE_SENT_XMP", java.time.OffsetDateTime.parse(field(email, "Sent")).toInstant().equals(nativeCore.sent()),
             "Sent must preserve the stored Outlook submission time.", Map.of("source", original.name(), "expected", nativeCore.sent().toString()));
@@ -1268,7 +1324,7 @@ final class MetadataChecks {
     var raw = core.rawAddresses().get(property);
     if (raw != null && (!raw.display().isEmpty() || java.util.List.of().equals(core.addresses().get(property)))
         && simple(fieldElement(email, "Raw-" + property)) && normal(actual).equals(normal(raw.display()))) {
-      sourceCheck(code, true, "Raw-" + property + " preserves the stored Outlook display field.", null); return;
+      sourceCheck(code, true, "Raw-" + property + " preserves the stored Outlook display field.", Map.of("original address text", raw.display())); return;
     }
     List<String> addresses = core.addresses().get(property);
     if (raw == null || addresses == null || addresses.size() != raw.names().size()) {
@@ -1282,27 +1338,27 @@ final class MetadataChecks {
         supplied.add(MailboxChecks.key(address.getAddress()) + "\n" + normal(address.getPersonal() == null ? "" : address.getPersonal()));
       }
       java.util.Collections.sort(expected); java.util.Collections.sort(supplied);
-      sourceCheck(code, expected.equals(supplied), "Raw-" + property + " names and mailboxes must preserve the stored Outlook fields.", null);
+      sourceCheck(code, expected.equals(supplied), "Raw-" + property + " names and mailboxes must preserve the stored Outlook fields.", Map.of("original mailbox values", expected, "supplied mailbox values", supplied));
     } catch (Exception error) { sourceUnavailable(code, "Raw-" + property + " cannot be compared with the stored Outlook address fields."); }
   }
 
   private void compareSubject(Element email, MimeMessage message) {
     String raw = header(message, "Subject");
     if (raw.isEmpty()) {
-      sourceCheck("MESSAGE_SUBJECT_XMP", field(email, "Subject").isEmpty(), "Subject must also preserve an absent original Subject.", null); return;
+      sourceCheck("MESSAGE_SUBJECT_XMP", field(email, "Subject").isEmpty(), "Subject must preserve an absent original Subject.", Map.of("original Subject", xmpObservation(null))); return;
     }
     try {
       String original = SourceHeaders.originalText(raw), actual = field(email, "Subject");
       if (normal(actual).equals(normal(original))) {
-        sourceCheck("MESSAGE_SUBJECT_XMP", true, "Subject preserves the literal original header.", null); return;
+        sourceCheck("MESSAGE_SUBJECT_XMP", true, "Subject must preserve the literal original header.", Map.of("original Subject", original)); return;
       }
       if (actual.isEmpty()) {
-        sourceCheck("MESSAGE_SUBJECT_XMP", false, "A nonempty original Subject requires its metadata field.", null); return;
+        sourceCheck("MESSAGE_SUBJECT_XMP", false, "A nonempty original Subject requires its metadata field.", Map.of("original Subject", original)); return;
       }
       original = SourceHeaders.decoded(original);
       try { actual = SourceHeaders.decoded(actual); }
       catch (IllegalArgumentException error) { /* Compare malformed supplied words literally with known source text. */ }
-      sourceCheck("MESSAGE_SUBJECT_XMP", normal(actual).equals(normal(original)), "Subject must match the original header text.", null);
+      sourceCheck("MESSAGE_SUBJECT_XMP", normal(actual).equals(normal(original)), "Subject must match the original header text.", Map.of("original Subject", original));
     } catch (IllegalArgumentException error) {
       sourceUnavailable("MESSAGE_SUBJECT_XMP", "Original Subject encoding cannot be decoded reliably.");
     }
@@ -1314,11 +1370,11 @@ final class MetadataChecks {
       if (!"Date".equals(header)) {
         List<MailboxChecks.Key> left = rawMailboxKeys(actual), right = rawMailboxKeys(original);
         if (left != null && right != null && !left.equals(right)) {
-          sourceCheck(code, false, "Raw address metadata changes mailbox data from the original header.", Map.of("field", property)); return;
+          sourceCheck(code, false, "Raw address metadata must preserve mailboxes from the original header.", Map.of("field", property, "original header", original)); return;
         }
       }
       sourceCheck(code, normal(decodedOrLiteral(actual)).equals(normal(decodedOrLiteral(original))),
-          "Supplied raw metadata must preserve its matched original header.", Map.of("field", property));
+          "Supplied raw metadata must preserve its matched original header.", Map.of("field", property, "original header", original));
     } catch (IllegalArgumentException unavailable) { sourceUnavailable(code, "Original raw header octets cannot be decoded: " + header); }
   }
 
@@ -1617,8 +1673,39 @@ final class MetadataChecks {
     catch (Exception error) { return false; }
   }
 
+  static Map<String, Object> xmpFields(Element record, String... fields) {
+    var details = new java.util.LinkedHashMap<String, Object>();
+    for (String field : fields) details.put(field, recordFieldObservation(record, field));
+    return details;
+  }
+
+  private static Object recordFieldObservation(Element record, String field) {
+    Element supplied = fieldElement(record, field);
+    if (supplied != null) return xmpObservation(supplied);
+    // Some files put the properties inside a typed element beneath rdf:li.
+    // Show values at that location without treating them as fields of this record.
+    var nested = children(record).stream().filter(element -> MAIL.equals(element.getNamespaceURI()))
+        .map(wrapper -> Map.entry(wrapper, java.util.Optional.ofNullable(fieldElement(wrapper, field))))
+        .filter(entry -> entry.getValue().isPresent()).limit(10)
+        .map(entry -> Map.of("inside", entry.getKey().getTagName(), "value", xmpObservation(entry.getValue().orElseThrow()))).toList();
+    return nested.isEmpty() ? xmpObservation(null)
+        : Map.of("state", "absent at required record level", "nested values (first 10)", nested);
+  }
+
+  private static List<Map<String, Object>> sourceExamples(java.util.Collection<EaPdfChecks.Embedded> files) {
+    return files.stream().sorted(java.util.Comparator.comparing(EaPdfChecks.Embedded::name)
+        .thenComparing(EaPdfChecks.Embedded::md5).thenComparingLong(EaPdfChecks.Embedded::size)
+        .thenComparing(EaPdfChecks.Embedded::mediaType))
+        .limit(20).map(MetadataChecks::sourceEvidence).toList();
+  }
+
+  static Map<String, Object> sourceEvidence(EaPdfChecks.Embedded file) {
+    return Map.of("filename", file.name(), "MD5", file.md5(), "bytes", file.size(), "media type", file.mediaType());
+  }
+
   private void checkInteger(Element record, String field, String code) {
-    report.check(code, simple(fieldElement(record, field)) && nonnegative(field(record, field)), "The supplied size or count must be a nonnegative XMP integer.", Map.of("field", field, "value", field(record, field)));
+    report.check(code, simple(fieldElement(record, field)) && nonnegative(field(record, field)), "The supplied size or count must be a nonnegative XMP integer.",
+        Map.of("field", field, "value", field(record, field), "XMP property", recordFieldObservation(record, field)));
   }
   static String baseMedia(String text) { return text.split(";", 2)[0].strip().toLowerCase(Locale.ROOT); }
   static boolean mediaType(String text) {

@@ -42,7 +42,7 @@ From the repository root, using Java 21 and Maven:
 mvn -f validator-desktop/pom.xml verify
 ```
 
-On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.8.0-beta.1.jar`.
+On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.8.0-beta.2.jar`.
 Override the build directory with `-Deapdf.build.directory=/tmp/your-build`.
 No build files are written to the creator's `target/` directory.
 `verify` checks the final shaded JAR's manifest, ZIP CRCs, bundled runtime classes,
@@ -53,16 +53,16 @@ To build, verify and atomically replace the distributable:
 
 ```sh
 python3 scripts/package_validator.py
-sha256sum dist/eapdf-validator-2.8.0-beta.1.jar
+sha256sum dist/eapdf-validator-2.8.0-beta.2.jar
 ```
 
-Publish the shaded executable `eapdf-validator-2.8.0-beta.1.jar`.
+Publish the shaded executable `eapdf-validator-2.8.0-beta.2.jar`.
 The packaging command verifies the build before replacing the distributable.
 
 ## Run
 
 ```sh
-java -jar /path/to/eapdf-validator-2.8.0-beta.1.jar
+java -jar /path/to/eapdf-validator-2.8.0-beta.2.jar
 ```
 
 The JAR includes its runtime libraries, rules and specification references; only
@@ -70,14 +70,19 @@ a Java 21 desktop runtime is needed. On Linux/Crostini it needs the normal graph
 desktop session; a headless session cannot show the Swing window. No Maven cache,
 repository checkout, Python or separate veraPDF installation is used at runtime.
 
-The window starts at 2,000 × 1,100 pixels with 16-point text.
+The window uses 26-point interface text and opens up to 1,320 pixels tall, depending
+on the available screen area.
 
-Choose a PDF and press **Validate**. Select a row to read its details, including
-PDF/A failures. The table includes rule numbers. **Keyword in Rule** filters rule
+**Browse** opens the system file dialog and starts validation after you choose a PDF.
+You can also enter a path and press **Validate**. Select a row to read its details,
+including PDF/A failures. The table includes rule numbers. **Keyword in Rule** filters rule
 codes using all entered words. **Esc** clears the filter. Finding and
 **Specification** appear side by side.
-Findings name concrete required values and types, such as version 1 and revision
-2024. The **Specification** pane identifies the cited sections, tables and
+The **Finding** pane puts **Expected** above **Found** under separate highlighted
+headings. Text wraps with the pane and can be selected and copied. Observations
+include recorded values, missing fields, comparison values or the reason a check
+was inapplicable or could not be completed. Quotation marks distinguish an empty
+string from an absent field. The **Specification** pane identifies the cited sections, tables and
 printed and PDF page numbers. It renders pages from the bundled EA-PDF
 specification, preserving their original tables and surrounding text. Reviewed
 summaries are selectable paraphrases. If a page cannot be rendered, the pane
@@ -85,8 +90,9 @@ shows its extracted text.
 The initial list follows specification order. Identical rule/result/message rows
 are grouped. Select a group to see its occurrence count and details;
 different results or messages remain separate. Collection details show each
-child result and relevant failed or incomplete checks. **Save report** preserves
-the full, ungrouped JSON report. **Stop** cancels a run.
+child result and relevant failed or incomplete checks. **Save Report** opens the
+system save dialog for the full, ungrouped JSON report. KDE sessions use KDialog
+for both actions. **Stop** cancels a run.
 
 The input PDF is read only. A separate Java worker lets Stop end checking without
 closing the window. Private scratch prefers disk storage when the system temp
@@ -145,7 +151,11 @@ mvn -f validator-desktop/pom.xml -Deapdf.validator.uiTest=true test
 
 On Linux, run the desktop smoke test in a virtual display with
 `xvfb-run -a -s '-screen 0 2200x1300x24 -nolisten tcp'` before the Maven command.
-The test runner needs access to the local X11 socket.
+The test runner needs access to the local X11 socket. If a restricted shell prevents
+Xvfb from binding the socket, run this test command from a shell with local X11
+socket access. For concurrent verification runs, set `-Djava.io.tmpdir` to a
+different existing private directory for each run so the desktop cleanup check
+can observe its own temporary files.
 
 The app bundles veraPDF core 1.31.61, pdf-model 1.31.15, parser 1.31.77 and
 validation-model 1.31.250.

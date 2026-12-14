@@ -216,8 +216,9 @@ class RefinedRuleTests {
     assertTrue(specification.contains("Strength: SHALL")); assertTrue(specification.contains("Evidence needed:"));
     assertTrue(specification.contains("Prerequisite:")); assertTrue(specification.contains("Required" ) || specification.contains("preserve"));
     var group = ValidatorGui.groupFindings(List.of(new ValidatorGui.Finding("PASS", "ASSET_NUMBERMESSAGES_TYPE", "Integer syntax was checked.", "declared=2"))).getFirst();
-    assertTrue(group.detailText().contains("Other occurrences of this rule may have separate results"));
-    assertTrue(group.detailText().contains("Integer syntax was checked.")); assertTrue(group.detailText().contains("declared=2"));
+    assertTrue(group.detailText().contains("Expected\nInteger syntax was checked."));
+    assertTrue(group.detailText().contains("Found\ndeclared=2"));
+    assertTrue(group.detailText().contains("Occurrences: 1"));
   }
 
   @Test void sourceValueFailureDoesNotInvalidateItsTextTypeOrSourceCoverage() throws Exception {

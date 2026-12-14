@@ -12,6 +12,7 @@ import static eapdf.viewer.ViewerUi.toggle;
 import com.dlsc.pdfviewfx.PDFBoxDocument;
 import com.dlsc.pdfviewfx.PDFView;
 import com.sun.javafx.stage.WindowHelper;
+import eapdf.dialog.KdeFileDialog;
 import eapdf.findings.FindingSource;
 import eapdf.findings.FindingsReport.Location;
 import eapdf.findings.FindingsReport.Row;
@@ -119,7 +120,7 @@ public final class ViewerApplication extends Application {
     private boolean archiveOverview;
     private boolean busy;
     private boolean viewerInputBlocked;
-    private Task<Path> portalPicker;
+    private Task<Path> linuxPicker;
     private boolean syncing;
     private boolean showMessages = true;
     private boolean showFiles = true;
@@ -291,7 +292,7 @@ public final class ViewerApplication extends Application {
     @Override
     public void stop() {
         openingOverlay.dismiss();
-        if (portalPicker != null) portalPicker.cancel(true);
+        if (linuxPicker != null) linuxPicker.cancel(true);
         Runnable cleanup;
         synchronized (openingCompletionLock) {
             stopping = true;
@@ -627,7 +628,7 @@ public final class ViewerApplication extends Application {
 
     private Path choosePath(String title, String suggestedName) {
         if (viewerInputBlocked) return null;
-        if (LINUX) return choosePortalPath(title, suggestedName);
+        if (LINUX) return chooseLinuxPath(title, suggestedName);
         return chooseNativePath(stage, title, suggestedName);
     }
 
@@ -645,33 +646,39 @@ public final class ViewerApplication extends Application {
         return choice == null ? null : choice.toPath();
     }
 
-    private Path choosePortalPath(String title, String suggestedName) {
+    private Path chooseLinuxPath(String title, String suggestedName) {
         var owner = Window.getWindows().stream().filter(Window::isFocused).findFirst().orElse(stage);
+        boolean kde = KdeFileDialog.isKdeSession();
         // The Linux JavaFX backend creates X11 windows, including under XWayland.
-        var peer = WindowHelper.getPeer(owner);
+        var peer = kde ? null : WindowHelper.getPeer(owner);
         long xid = peer == null ? 0 : peer.getRawHandle();
         String parentWindow = xid == 0 ? "" : "x11:" + Long.toHexString(xid);
         var picker = new Task<Path>() {
             @Override
-            protected Path call() throws IOException {
+            protected Path call() throws IOException, InterruptedException {
+                if (kde) {
+                    return suggestedName == null
+                            ? KdeFileDialog.choose(title, null, KdeFileDialog.Mode.OPEN, "*.pdf *.PDF|PDF files")
+                            : KdeFileDialog.choose(title, Path.of(suggestedName), KdeFileDialog.Mode.SAVE, null);
+                }
                 return XdgFileChooser.choose(parentWindow, title, suggestedName);
             }
         };
         picker.setOnSucceeded(event -> Platform.exitNestedEventLoop(picker, null));
         picker.setOnFailed(event -> Platform.exitNestedEventLoop(picker, null));
         picker.setOnCancelled(event -> Platform.exitNestedEventLoop(picker, null));
-        portalPicker = picker;
+        linuxPicker = picker;
         try {
             withViewerInputBlocked(owner, () -> {
                 Thread.ofVirtual().start(picker);
                 return Platform.enterNestedEventLoop(picker);
             });
         } finally {
-            portalPicker = null;
+            linuxPicker = null;
         }
         if (picker.isCancelled()) return null;
         var failure = picker.getException();
-        if (failure instanceof IOException) {
+        if (!kde && failure instanceof IOException) {
             return chooseNativePath(owner, title, suggestedName);
         }
         if (failure != null) {
@@ -684,13 +691,13 @@ public final class ViewerApplication extends Application {
     private void filterViewerInput(Stage window, Scene scene) {
         scene.addEventFilter(InputEvent.ANY, event -> {
             if (!viewerInputBlocked) return;
-            if (portalPicker != null && event instanceof KeyEvent key && key.getEventType() == KeyEvent.KEY_PRESSED
-                    && key.getCode() == KeyCode.ESCAPE) portalPicker.cancel(true);
+            if (linuxPicker != null && event instanceof KeyEvent key && key.getEventType() == KeyEvent.KEY_PRESSED
+                    && key.getCode() == KeyCode.ESCAPE) linuxPicker.cancel(true);
             event.consume();
         });
         window.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, event -> {
             if (!viewerInputBlocked) return;
-            if (portalPicker != null) portalPicker.cancel(true);
+            if (linuxPicker != null) linuxPicker.cancel(true);
             event.consume();
         });
     }
