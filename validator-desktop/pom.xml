@@ -36,7 +36,7 @@
   </dependencies></dependencyManagement>
   <dependencies>
     <dependency><groupId>com.beetstra.jutf7</groupId><artifactId>jutf7</artifactId><version>1.0.0</version></dependency>
-    <dependency><groupId>org.apache.poi</groupId><artifactId>poi</artifactId><version>6.0.0</version></dependency>
+    <dependency><groupId>org.apache.poi</groupId><artifactId>poi</artifactId><version>6.0.1</version></dependency>
     <dependency><groupId>org.verapdf</groupId><artifactId>validation-model</artifactId><version>1.31.250</version>
       <exclusions><exclusion><groupId>com.sun.xml.bind</groupId><artifactId>jaxb-core</artifactId></exclusion></exclusions>
     </dependency>

@@ -41,7 +41,7 @@
       <dependency><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId><version>2.53.0</version></dependency>
       <dependency><groupId>commons-logging</groupId><artifactId>commons-logging</artifactId><version>1.4.0</version></dependency>
       <dependency><groupId>com.google.oauth-client</groupId><artifactId>google-oauth-client</artifactId><version>1.39.0</version></dependency>
-      <dependency><groupId>org.apache.poi</groupId><artifactId>poi</artifactId><version>6.0.0</version></dependency>
+      <dependency><groupId>org.apache.poi</groupId><artifactId>poi</artifactId><version>6.0.1</version></dependency>
       <dependency><groupId>commons-io</groupId><artifactId>commons-io</artifactId><version>2.22.0</version></dependency>
       <dependency><groupId>com.github.bbottema</groupId><artifactId>rtf-to-html</artifactId><version>2.0.3</version></dependency>
       <dependency><groupId>com.google.j2objc</groupId><artifactId>j2objc-annotations</artifactId><version>3.1</version></dependency>
@@ -74,7 +74,7 @@
       <dependency>
         <groupId>org.apache.poi</groupId>
         <artifactId>poi-scratchpad</artifactId>
-        <version>6.0.0</version>
+        <version>6.0.1</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -130,12 +130,12 @@
     <dependency>
       <groupId>org.apache.poi</groupId>
       <artifactId>poi</artifactId>
-      <version>6.0.0</version>
+      <version>6.0.1</version>
     </dependency>
     <dependency>
       <groupId>org.apache.poi</groupId>
       <artifactId>poi-ooxml</artifactId>
-      <version>6.0.0</version>
+      <version>6.0.1</version>
     </dependency>
 
     <dependency>
