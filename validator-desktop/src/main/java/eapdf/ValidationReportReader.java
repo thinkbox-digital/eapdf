@@ -67,6 +67,7 @@ final class ValidationReportReader {
         return JavaValidation.JSON.toJson(details);
       var lines = new ArrayList<String>();
       for (String key : object.keySet()) {
+        if ("ASSET_MATCH".equals(code) && "file".equals(key) && object.has("Filename")) continue;
         JsonElement value = object.get(key);
         String line;
         if ("assessment".equals(key) && value instanceof JsonPrimitive assessment && assessment.isString()) {

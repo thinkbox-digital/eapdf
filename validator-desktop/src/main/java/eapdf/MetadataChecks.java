@@ -146,6 +146,7 @@ final class MetadataChecks {
         }
       }
       var matchEvidence = new java.util.LinkedHashMap<>(assetFields);
+      matchEvidence.put("file", filename);
       matchEvidence.put("matching source count", candidates.size());
       if (candidates.isEmpty()) {
         matchEvidence.put("remaining source and supplement count", remainingAssets.size());
