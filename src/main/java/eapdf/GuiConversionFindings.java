@@ -2,23 +2,29 @@ package eapdf;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import eapdf.dialog.KdeFileDialog;
+import eapdf.dialog.KdeSwingDialog;
 import eapdf.findings.ConversionWarningText;
 import eapdf.findings.FindingsReport;
 import eapdf.findings.FindingsReport.Location;
 import eapdf.findings.FindingsReport.Row;
 import eapdf.findings.FindingsWindow;
+import java.awt.FileDialog;
+import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JDialog;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 
 /** Conversion findings for the current Creator run. */
 final class GuiConversionFindings {
+  private static final String DOWNLOAD_TITLE = "Download conversion findings";
+  private static final String DOWNLOAD_NAME = "conversion-findings.txt";
   private final List<Row> findings = new ArrayList<>();
 
   void clear() { findings.clear(); }
@@ -67,15 +73,17 @@ final class GuiConversionFindings {
   }
 
   private static void download(JDialog owner, List<Row> rows) {
-    var chooser = new JFileChooser();
-    chooser.setDialogTitle("Download conversion findings");
-    chooser.setSelectedFile(new java.io.File("conversion-findings.txt"));
-    if (chooser.showSaveDialog(owner) != JFileChooser.APPROVE_OPTION) return;
-    Path path = chooser.getSelectedFile().toPath();
+    Path path;
+    try { path = chooseDownload(owner); }
+    catch (IOException error) {
+      JOptionPane.showMessageDialog(owner, error.getMessage(), DOWNLOAD_TITLE, JOptionPane.ERROR_MESSAGE);
+      return;
+    }
+    if (path == null) return;
     if (!path.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".txt"))
       path = path.resolveSibling(path.getFileName() + ".txt");
     if (Files.exists(path) && JOptionPane.showConfirmDialog(owner, "Replace the existing report?",
-        "Download conversion findings", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        DOWNLOAD_TITLE, JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
     try {
       Common.writeAtomically(path, temporary -> {
         try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
@@ -86,7 +94,22 @@ final class GuiConversionFindings {
       });
     } catch (Exception error) {
       JOptionPane.showMessageDialog(owner, "Could not save the conversion findings.\n" + error.getMessage(),
-          "Download conversion findings", JOptionPane.ERROR_MESSAGE);
+          DOWNLOAD_TITLE, JOptionPane.ERROR_MESSAGE);
+    }
+  }
+
+  private static Path chooseDownload(JDialog owner) throws IOException {
+    if (KdeFileDialog.isKdeSession()) {
+      return KdeSwingDialog.choose(owner, DOWNLOAD_TITLE, Path.of(DOWNLOAD_NAME), KdeFileDialog.Mode.SAVE, null);
+    }
+    var dialog = new FileDialog(owner, DOWNLOAD_TITLE, FileDialog.SAVE);
+    try {
+      dialog.setFile(DOWNLOAD_NAME);
+      dialog.setVisible(true);
+      String selected = dialog.getFile();
+      return selected == null || selected.isEmpty() ? null : new File(dialog.getDirectory(), selected).toPath();
+    } finally {
+      dialog.dispose();
     }
   }
 }

@@ -98,6 +98,9 @@ class ValidatorGuiTests {
       row.addProperty("level", "WARN");
       row.addProperty("code", code);
       row.addProperty("message", code.equals("CONVERSION_SOURCE_INCOMPLETE") ? "Missing part" : "Blocked assets");
+      var details = new JsonObject();
+      details.addProperty("page", 7);
+      row.add("details", details);
       items.add(row);
     }
     var result = ValidatorGui.Result.parse(Files.writeString(temporary.resolve("ordered.json"), root.toString()));
@@ -105,6 +108,8 @@ class ValidatorGuiTests {
       var stored = assertInstanceOf(ReportFindings.class, result.findings());
       assertEquals(List.of("Blocked assets", "Missing part", "Blocked assets"),
           stored.conversionFindings().stream().map(ValidatorGui.Finding::message).toList());
+      for (var finding : stored.conversionFindings())
+        assertEquals(7, JsonParser.parseString(finding.details()).getAsJsonObject().get("page").getAsInt());
     } finally {
       result.close();
     }
@@ -134,9 +139,62 @@ class ValidatorGuiTests {
     assertEquals("ISO32005_UPSTREAM", groups.get(1).code());
     assertEquals("EMBEDDED_STREAM", groups.get(2).code());
     assertEquals(2, groups.get(2).count());
-    assertTrue(groups.get(2).detailText().contains("Report details 1 (2 occurrences):"));
+    assertTrue(groups.get(2).detailText().contains("Found\nsame details"));
     assertEquals(groups.get(2).detailText().indexOf("same details"), groups.get(2).detailText().lastIndexOf("same details"));
   }
+  @Test void showsAbsentEmptyAndMalformedCreatorValuesUnderFound() {
+    String message = "dc:creator must contain an ordered rdf:Seq of creator names as text, with a nonblank first item.";
+    var root = JsonParser.parseString(REPORT).getAsJsonObject();
+    for (String observed : List.of("{\"state\":\"absent\"}", "\"\"", "{\"rdf:Bag\":[\"Recorded Name\"]}")) {
+      var item = new JsonObject();
+      item.addProperty("level", "FAIL");
+      item.addProperty("code", "XMP_CREATOR");
+      item.addProperty("message", message);
+      item.add("details", JsonParser.parseString("{\"dc:creator\":" + observed + "}"));
+      root.getAsJsonArray("items").add(item);
+    }
+    var group = ValidatorGui.groupFindings(root.getAsJsonArray("items").asList().stream()
+        .map(value -> ValidatorGui.Result.finding(value.getAsJsonObject())).toList()).stream()
+        .filter(g -> "XMP_CREATOR".equals(g.code())).findFirst().orElseThrow();
+    String detail = group.detailText();
+    assertTrue(detail.contains("Expected\n" + message + "\n\nFound"));
+    assertTrue(detail.contains("dc:creator: absent"));
+    assertTrue(detail.contains("dc:creator: \"\""));
+    assertTrue(detail.contains("rdf:Bag"));
+    assertTrue(detail.contains("Recorded Name"));
+    assertEquals(3, group.count());
+  }
+
+  @Test void deeplyNestedXmpEvidenceRemainsReadableInSavedReports() throws Exception {
+    var document = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
+    var creator = document.createElement("dc:creator");
+    document.appendChild(creator);
+    var item = creator;
+    for (int i = 0; i < 120; i++) {
+      var child = document.createElement("rdf:Seq");
+      item.appendChild(child);
+      item = child;
+    }
+    item.setTextContent("Recorded Name");
+    var root = JsonParser.parseString(REPORT).getAsJsonObject();
+    root.getAsJsonObject("summary").addProperty("status", "FAIL");
+    var finding = new JsonObject();
+    finding.addProperty("code", "XMP_CREATOR");
+    finding.addProperty("level", "FAIL");
+    finding.addProperty("message", "dc:creator requires an ordered sequence of text values.");
+    finding.add("details", JavaValidation.JSON.toJsonTree(java.util.Map.of("dc:creator", EaPdfChecks.xmpObservation(creator))));
+    root.getAsJsonArray("items").add(finding);
+    var report = Files.writeString(temporary.resolve("nested.json"), root.toString());
+    var result = ValidatorGui.Result.parse(report);
+    try {
+      var text = result.findings().getLast().details();
+      assertTrue(text.contains("nested element count"));
+      assertTrue(text.contains("Recorded Name"));
+    } finally {
+      result.close();
+    }
+  }
+
   @Test void ruleFilterUsesLiteralCaseInsensitiveKeywordsAndCanonicalNumbers() {
     assertTrue(ValidatorGui.matchesRule("ATTACHMENT_XMP_CHECKSUM_FORM", "attachment CheckSum"));
     assertTrue(ValidatorGui.matchesRule("OPEN", ""));
@@ -162,7 +220,7 @@ class ValidatorGuiTests {
     assertEquals("1s", result.profile());
     assertEquals(root.toString(), result.json());
     assertTrue(result.findings().getFirst().message().startsWith("<html>"));
-    assertTrue(result.findings().getFirst().details().contains("\"pages\": 1"));
+    assertTrue(result.findings().getFirst().details().contains("Pages: 1"));
   }
 
   @Test void displaysValidatorAssessmentAsANoteAndPreservesSavedJson() throws Exception {
@@ -177,7 +235,7 @@ class ValidatorGuiTests {
     try {
       String shown = ValidatorGui.groupFindings(result.findings()).stream()
           .filter(group -> "XMP_CREATOR_SEMANTICS".equals(group.code())).findFirst().orElseThrow().detailText();
-      assertTrue(shown.contains("— WARN\n\nCreator attribution could not be independently verified."));
+      assertTrue(shown.contains("Found\nCreator attribution could not be independently verified."));
       assertTrue(shown.contains("Validator assessment: Could not assess."));
       assertFalse(shown.contains("{"));
       Path saved = temporary.resolve("saved.json");
@@ -189,7 +247,7 @@ class ValidatorGuiTests {
          "details":{"assessment":"unavailable","strength":"SHOULD","observed":"example"}}
         """).getAsJsonObject());
     assertTrue(mixed.details().contains("Specification: Recommendation (SHOULD)."));
-    assertTrue(mixed.details().contains("\"observed\": \"example\""));
+    assertTrue(mixed.details().contains("Observed: \"example\""));
     assertFalse(mixed.details().contains("\"assessment\""));
   }
 

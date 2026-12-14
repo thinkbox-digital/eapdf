@@ -2,8 +2,8 @@ package eapdf;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.FileDialog;
 import java.awt.GraphicsEnvironment;
-import java.awt.Window;
 import java.awt.event.WindowEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,13 +14,11 @@ import java.util.function.Predicate;
 import java.util.jar.Attributes;
 import java.util.jar.JarFile;
 import javax.swing.JButton;
-import javax.swing.JDialog;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
+import javax.swing.UIManager;
 
 /** Exercise the GUI and validation worker from the release candidate. */
 public final class ReleaseValidatorGuiSmoke {
@@ -42,15 +40,19 @@ public final class ReleaseValidatorGuiSmoke {
     require(Files.isSameFile(candidate, source), "Validator GUI was not loaded from the candidate JAR");
     // Use only the packaged classpath when the GUI starts its validation subprocess.
     System.setProperty("java.class.path", candidate.toString());
-    ValidatorGui.main(new String[0]);
-
-    JFrame frame = waitFor(() -> {
-      for (Window window : Window.getWindows()) {
-        if (window instanceof JFrame validator && validator.isShowing()
-            && "EA-PDF Validator".equals(validator.getTitle())) return validator;
-      }
-      return null;
-    }, 20, "The packaged validator window did not open");
+    JFrame frame = onEdt(() -> {
+      UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+      var gui = new ValidatorGui(new JavaValidatorEngine(), dialog -> {
+        require(dialog.getMode() == FileDialog.SAVE, "Expected the native Save Report dialog");
+        dialog.setDirectory(report.getParent().toString());
+        dialog.setFile(report.getFileName().toString());
+      });
+      gui.show();
+      return java.util.Arrays.stream(java.awt.Window.getWindows())
+          .filter(window -> window instanceof JFrame validator && validator.isShowing()
+              && "EA-PDF Validator".equals(validator.getTitle()))
+          .map(JFrame.class::cast).findFirst().orElseThrow();
+    });
     try {
       JLabel fileLabel = onEdt(() -> find(frame, JLabel.class, label -> "PDF:".equals(label.getText())));
       JLabel status = onEdt(() -> find(frame, JLabel.class, label -> label.getText() != null
@@ -70,7 +72,7 @@ public final class ReleaseValidatorGuiSmoke {
       require(outcome.startsWith("Result: PASS") && outcome.contains("PDF/A: PASS"), outcome);
       onEdt(() -> {
         require(save.isEnabled(), "The validator did not enable report saving");
-        saveReport(frame, save, report);
+        save.doClick();
         return null;
       });
       require(Files.isRegularFile(report), "Validator did not save the report: " + report);
@@ -84,24 +86,6 @@ public final class ReleaseValidatorGuiSmoke {
         return null;
       });
     }
-  }
-
-  private static void saveReport(JFrame frame, JButton save, Path report) {
-    Timer picker = new Timer(50, event -> {
-      for (Window window : frame.getOwnedWindows()) {
-        if (!(window instanceof JDialog) || !window.isShowing()) continue;
-        JFileChooser chooser = find(window, JFileChooser.class, Component::isShowing);
-        if (chooser != null) {
-          ((Timer) event.getSource()).stop();
-          chooser.setSelectedFile(report.toFile());
-          chooser.approveSelection();
-          return;
-        }
-      }
-    });
-    picker.start();
-    try { save.doClick(); }
-    finally { picker.stop(); }
   }
 
   private static <T extends Component> T find(Component component, Class<T> type, Predicate<T> matches) {

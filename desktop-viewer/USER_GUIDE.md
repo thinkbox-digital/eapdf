@@ -4,6 +4,8 @@ Open a local PDF with **Open PDF…**, drag a file onto the window, or pass a pa
 at launch. The desktop interface follows the Full extension's header, page
 toolbar, adjustable panes, search panel, and footer. It uses system interface
 fonts and renders PDF text at the visible size and display pixel density.
+File open and save use KDialog on KDE, the desktop portal on other Linux
+desktops when available, and the platform file chooser elsewhere.
 
 When **Opening EA-PDF** appears during a slow open, click **Cancel** or press
 Esc to stop. You can open another file after the viewer finishes cleaning up.

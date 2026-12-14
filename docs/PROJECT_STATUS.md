@@ -30,10 +30,15 @@ collection child. The gate also runs the packaged Creator and Validator GUIs and
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.8.0-beta.1** includes the Full browser reader **1.22.0** and
-Desktop Viewer **0.15.0**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.1) ·
-[Release notes](releases/2.8.0-beta.1.md) · [Code layout](ARCHITECTURE.md)
+Main release **2.8.0-beta.2** includes the Full browser reader **1.23.0** and
+Desktop Viewer **0.15.1**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.2) ·
+[Release notes](releases/2.8.0-beta.2.md) · [Code layout](ARCHITECTURE.md)
+
+The December 14 desktop checks exercised KDE file selection in the Creator,
+Validator, and Desktop Viewer. The Validator opened the sample PDF and saved a
+JSON report through the KDE picker. The Creator selected both an email file
+and a folder. Windows and macOS use their platform pickers.
 
 The 2.7.0-beta.5 qualification passed 555 Creator tests, 228 Java Validator
 tests, and 28 Python regression tests. The Creator and Validator suites skipped

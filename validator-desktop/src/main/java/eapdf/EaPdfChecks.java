@@ -325,12 +325,13 @@ final class EaPdfChecks {
     }
     report.profile = profile;
     report.check("EAPDF_CONFORMANCE_I_LAST", !profile.contains("i") || profile.endsWith("i") && profile.indexOf('i') == profile.lastIndexOf('i'),
-        "The isolation letter i may occur only once, as the final letter: si, mi or ci.", Map.of("value", profile));
+        "The isolation letter i may occur only once, as the final letter: si, mi or ci.", Map.of("value", profile, "pdfmailid:conformance", xmpProperties(properties(ID, "conformance"))));
     part = value(PDFA, "part");
     String conformance = value(PDFA, "conformance").toUpperCase(Locale.ROOT);
-    report.check("PDFA_PART", Set.of("3", "4").contains(part), "PDF/A part must be 3 or 4.", Map.of("value", part));
+    report.check("PDFA_PART", Set.of("3", "4").contains(part), "PDF/A part must be 3 or 4.", Map.of("pdfaid:part", xmpProperties(properties(PDFA, "part"))));
     report.check("PDFA_CONFORMANCE", "3".equals(part) && Set.of("A", "U").contains(conformance)
-        || "4".equals(part) && Set.of("", "F", "E").contains(conformance), "The PDF/A flavour must be PDF/A-3a, PDF/A-3u, PDF/A-4, PDF/A-4f or PDF/A-4e.", Map.of("part", part, "conformance", conformance));
+        || "4".equals(part) && Set.of("", "F", "E").contains(conformance), "The PDF/A flavour must be PDF/A-3a, PDF/A-3u, PDF/A-4, PDF/A-4f or PDF/A-4e.", Map.of("pdfaid:part", xmpProperties(properties(PDFA, "part")),
+            "pdfaid:conformance", xmpProperties(properties(PDFA, "conformance"))));
     checkScalar("XMP_PRODUCER", PDF, "Producer", "pdf:Producer must be a non-empty XMP text string.", text -> !text.isBlank());
     checkScalar("XMP_CREATEDATE", XMP, "CreateDate", "xmp:CreateDate must be an XMP date, e.g. 2000-01-01T12:00:00Z; reduced precision is allowed.", EaPdfChecks::date);
     List<Element> creators = properties(DC, "creator");
@@ -340,9 +341,11 @@ final class EaPdfChecks {
           && children(children.getFirst()).stream().allMatch(item -> is(item, RDF, "li") && simple(item))
           && !children(children.getFirst()).getFirst().getTextContent().isBlank();
     });
-    report.check("XMP_CREATOR", creatorValid, "dc:creator must be an ordered sequence naming the responsible person, organization or service, with a populated first item. Software belongs in xmp:CreatorTool and pdf:Producer; this check establishes structure, not attribution.", null);
-    report.recommend("XMP_TITLE", defaultLanguagePresent(DC, "title"), "A unique x-default title is recommended.", null);
-    Map<String, String> unavailable = Map.of("assessment", "unavailable");
+    report.check("XMP_CREATOR", creatorValid,
+        "dc:creator must contain an ordered rdf:Seq of creator names as text, with a nonblank first item.",
+        Map.of("dc:creator", xmpProperties(creators)));
+    report.recommend("XMP_TITLE", defaultLanguagePresent(DC, "title"), "A unique x-default title is recommended.",
+        Map.of("dc:title", xmpProperties(properties(DC, "title"))));
     if (!creators.isEmpty()) {
       var containers = children(valueElement(creators.getFirst()));
       if (containers.size() == 1 && List.of("Seq", "Bag", "Alt").contains(containers.getFirst().getLocalName())) {
@@ -358,14 +361,16 @@ final class EaPdfChecks {
           }
           message += (creatorValid ? " The creator field passed the required metadata check in Rule "
               : " See the required creator metadata finding in Rule ") + JavaValidation.ruleNumber("XMP_CREATOR") + ".";
-          report.add("WARN", "XMP_CREATOR_SEMANTICS", message, unavailable);
+          report.add("WARN", "XMP_CREATOR_SEMANTICS", message,
+              Map.of("assessment", "unavailable", "dc:creator", xmpProperties(creators)));
         }
       }
     }
     var producers = properties(PDF, "Producer");
     if (!producers.isEmpty() && semanticTruthy(producers.getFirst()))
-      report.add("WARN", "XMP_PRODUCER_SEMANTICS", "The validator could not independently verify which software produced the PDF. The pdf:Producer field records the declared software.", unavailable);
-    report.check("XMP_KEYWORDS", value(PDF, "Keywords").contains("EA-PDF"), "XMP keywords must include EA-PDF.", Map.of("value", value(PDF, "Keywords")));
+      report.add("WARN", "XMP_PRODUCER_SEMANTICS", "The validator could not independently verify which software produced the PDF. The pdf:Producer field records the declared software.",
+          Map.of("assessment", "unavailable", "pdf:Producer", xmpProperties(producers)));
+    report.check("XMP_KEYWORDS", value(PDF, "Keywords").contains("EA-PDF"), "XMP keywords must include EA-PDF.", Map.of("pdf:Keywords", xmpProperties(properties(PDF, "Keywords"))));
     readRecords("email", emails, "EMAIL_XMP_CONTAINER");
     readRecords("assets", assets, "ASSET_XMP");
     readRecords("attachments", attachments, "ATTACHMENT_XMP_CONTAINER");
@@ -375,43 +380,49 @@ final class EaPdfChecks {
   private void checkScalar(String code, String ns, String property, String requirement, java.util.function.Predicate<String> predicate) {
     List<Element> values = properties(ns, property);
     report.check(code, !values.isEmpty() && values.stream().allMatch(element -> simple(element) && predicate.test(textValue(element))),
-        requirement, Map.of("value", value(ns, property), "expected", requirement));
+        requirement, Map.of("value", value(ns, property), "XMP property", xmpProperties(values)));
   }
 
   private void readRecords(String property, List<Element> destination, String code) {
     List<Element> containers = properties(MAIL, property);
     if ("attachments".equals(property) && containers.isEmpty())
-      report.check(code, false, "Document XMP must include attachments as an unordered rdf:Bag, even when empty.", null);
+      report.check(code, false, "Document XMP must include attachments as an unordered rdf:Bag, even when empty.", Map.of("attachments", "absent"));
     if ("email".equals(property) && containers.isEmpty() && Set.of("s", "si", "m", "mi").contains(profile))
-      report.check(code, false, "Email profiles require the document-level email array of structured records.", null);
+      report.check(code, false, "Email profiles require an unordered rdf:Bag of structured email records.", Map.of("email", "absent"));
     for (Element container : containers) {
       List<Element> kids = children(valueElement(container));
       boolean array = kids.size() == 1 && List.of("Bag", "Seq", "Alt").stream().anyMatch(kind -> is(kids.getFirst(), RDF, kind));
       boolean valid = array && is(kids.getFirst(), RDF, "Bag");
-      if (array) for (Element item : children(kids.getFirst())) {
-        if (!is(item, RDF, "li")) { valid = false; continue; }
+      List<Element> members = array ? children(kids.getFirst()) : List.of();
+      List<Integer> invalid = new ArrayList<>();
+      for (int index = 0; index < members.size(); index++) {
+        Element item = members.get(index);
+        if (!is(item, RDF, "li")) { valid = false; invalid.add(index + 1); continue; }
         Element record = valueElement(item);
         boolean structured = record != null && !record.hasAttributeNS(RDF, "resource")
             && ("Resource".equals(record.getAttributeNS(RDF, "parseType")) || !children(record).isEmpty()
                 || java.util.stream.IntStream.range(0, record.getAttributes().getLength())
-                   .anyMatch(index -> MAIL.equals(record.getAttributes().item(index).getNamespaceURI())));
-        if (structured) destination.add(record); else valid = false;
+                   .anyMatch(attribute -> MAIL.equals(record.getAttributes().item(attribute).getNamespaceURI())));
+        if (structured) destination.add(record); else { valid = false; invalid.add(index + 1); }
       }
       if (!"email".equals(property) || Set.of("s", "si", "m", "mi").contains(profile))
-        report.check(code, valid, property + " must be an unordered XMP array of structured records."
-            + ("attachments".equals(property) ? " An empty array is permitted." : ""), null);
+        report.check(code, valid, property + " must be an unordered rdf:Bag of structured records."
+            + ("attachments".equals(property) ? " An empty array is permitted." : ""),
+            Map.of("property", property, "container", array ? kids.getFirst().getTagName() : xmpObservation(container),
+                "member count", members.size(), "invalid member positions", invalid));
     }
   }
 
   private void infoCrosswalk() {
     COSDictionary info = dict(document.getDocument().getTrailer(), "Info");
-    report.check("DOCINFO_PRESENT", !"3".equals(part) || info != null, "PDF/A-3 requires a document information dictionary.", null);
+    report.check("DOCINFO_PRESENT", !"3".equals(part) || info != null, "PDF/A-3 requires a document information dictionary.",
+        Map.of("PDF/A part", part, "Info", observed(get(document.getDocument().getTrailer(), "Info"))));
     if (!"3".equals(part)) {
       report.supported("DOCINFO_TITLE_MATCH", "DOCINFO_SUBJECT_MATCH", "DOCINFO_PRODUCER_MATCH", "DOCINFO_AUTHOR_MATCH", "DOCINFO_CREATOR_MATCH",
           "DOCINFO_CREATIONDATE_MATCH", "DOCINFO_MODDATE_MATCH", "DOCINFO_KEYWORDS");
       return;
     }
-    report.check("DOCINFO_KEYWORDS", string(get(info, "Keywords")).contains("EA-PDF"), "PDF/A-3 Info Keywords must include EA-PDF.", null);
+    report.check("DOCINFO_KEYWORDS", string(get(info, "Keywords")).contains("EA-PDF"), "PDF/A-3 Info Keywords must include EA-PDF.", Map.of("Info /Keywords", pdfObservation(get(info, "Keywords"))));
     Map<String, String> expected = new LinkedHashMap<>();
     expected.put("Title", defaultLanguage(DC, "title")); expected.put("Subject", defaultLanguage(DC, "description"));
     expected.put("Producer", value(PDF, "Producer")); expected.put("Creator", value(XMP, "CreatorTool"));
@@ -427,27 +438,30 @@ final class EaPdfChecks {
       COSBase supplied = get(info, key);
       report.supported(code);
       if (supplied != null) report.check(code, supplied instanceof COSString && normal(string(supplied)).equals(normal(value)),
-          "Info " + key + " must match document XMP.", Map.of("info", observed(supplied), "xmp", value));
+          "Info /" + key + " must match the corresponding document XMP value.",
+          Map.of("found in Info", observed(supplied), "expected from XMP", value));
     });
     for (String field : List.of("CreationDate", "ModDate")) {
       String code = "DOCINFO_" + field.toUpperCase(Locale.ROOT) + "_MATCH";
       report.supported(code);
       if (get(info, field) == null) continue;
+      String xmpField = "CreationDate".equals(field) ? "CreateDate" : "ModifyDate";
+      var details = Map.of("Info /" + field, observed(get(info, field)), "xmp:" + xmpField, xmpProperties(properties(XMP, xmpField)));
       try {
         var actual = org.apache.pdfbox.util.DateConverter.toCalendar(string(get(info, field)));
-        var expectedDate = OffsetDateTime.parse(value(XMP, "CreationDate".equals(field) ? "CreateDate" : "ModifyDate"));
-        report.check(code, actual != null && actual.toInstant().equals(expectedDate.toInstant()), "Info date must match XMP.", Map.of("field", field));
-      } catch (Exception error) { report.check(code, false, "Info date must match a valid XMP date.", Map.of("field", field)); }
+        var expectedDate = OffsetDateTime.parse(value(XMP, xmpField));
+        report.check(code, actual != null && actual.toInstant().equals(expectedDate.toInstant()), "Info date must match XMP.", details);
+      } catch (Exception error) { report.check(code, false, "Info date must match a valid XMP date.", details); }
     }
   }
 
   private void catalog() {
-    report.check("CATALOG_PIECEINFO", get(catalog, "PieceInfo") == null, "Catalog PieceInfo is prohibited.", null);
+    report.check("CATALOG_PIECEINFO", get(catalog, "PieceInfo") == null, "Catalog PieceInfo is prohibited.", Map.of("/PieceInfo", pdfObservation(get(catalog, "PieceInfo"))));
     COSDictionary preferences = dict(catalog, "ViewerPreferences");
-    report.check("VIEWER_PREFS", preferences != null, "ViewerPreferences is required.", null);
-    if (preferences != null) report.check("DISPLAY_DOCTITLE", get(preferences, "DisplayDocTitle") == COSBoolean.TRUE, "DisplayDocTitle must be Boolean true.", null);
-    report.check("PAGEMODE_PRESENT", get(catalog, "PageMode") != null, "Catalog PageMode is required.", null);
-    if (preferences != null) report.check("NONFULLSCREENPAGEMODE_PRESENT", get(preferences, "NonFullScreenPageMode") != null, "NonFullScreenPageMode is required.", null);
+    report.check("VIEWER_PREFS", preferences != null, "ViewerPreferences is required.", Map.of("/ViewerPreferences", pdfObservation(get(catalog, "ViewerPreferences"))));
+    if (preferences != null) report.check("DISPLAY_DOCTITLE", get(preferences, "DisplayDocTitle") == COSBoolean.TRUE, "DisplayDocTitle must be Boolean true.", Map.of("/DisplayDocTitle", pdfObservation(get(preferences, "DisplayDocTitle"))));
+    report.check("PAGEMODE_PRESENT", get(catalog, "PageMode") != null, "Catalog PageMode is required.", Map.of("/PageMode", pdfObservation(get(catalog, "PageMode"))));
+    if (preferences != null) report.check("NONFULLSCREENPAGEMODE_PRESENT", get(preferences, "NonFullScreenPageMode") != null, "NonFullScreenPageMode is required.", Map.of("/NonFullScreenPageMode", pdfObservation(get(preferences, "NonFullScreenPageMode"))));
     if (profile.isEmpty()) { report.unavailable("PROFILE_RULES_SKIPPED", "The EA-PDF profile is unavailable."); return; }
     report.check("PROFILE_RULES_SKIPPED", true, "Profile checks were applied.", Map.of("profile", profile));
   }
@@ -477,15 +491,15 @@ final class EaPdfChecks {
     String expected = container() || hasAttachments && profile.startsWith("s") ? "UseAttachments" : "UseOutlines";
     // Local interpretation REEXAM-5: UseAttachments is a PDF 2.0-only exit mode.
     String nfsm = "3".equals(part) ? "UseOutlines" : expected;
-    report.check("PROFILE_PAGEMODE_" + suffix, expected.equals(name(get(catalog, "PageMode"))), "Catalog /PageMode must be /" + expected + " for profile 1" + profile + ".", Map.of("expected", expected));
-    report.check("PROFILE_NFSM_" + suffix, nfsm.equals(name(get(preferences, "NonFullScreenPageMode"))), "/NonFullScreenPageMode must be /" + nfsm + " for profile 1" + profile + " with PDF/A-" + part + ".", Map.of("expected", nfsm));
+    report.check("PROFILE_PAGEMODE_" + suffix, expected.equals(name(get(catalog, "PageMode"))), "Catalog /PageMode must be /" + expected + " for profile 1" + profile + ".", Map.of("/PageMode", pdfObservation(get(catalog, "PageMode"))));
+    report.check("PROFILE_NFSM_" + suffix, nfsm.equals(name(get(preferences, "NonFullScreenPageMode"))), "/NonFullScreenPageMode must be /" + nfsm + " for profile 1" + profile + " with PDF/A-" + part + ".", Map.of("/NonFullScreenPageMode", pdfObservation(get(preferences, "NonFullScreenPageMode"))));
     report.supported("PROFILE_PAGEMODE_SINGLE_NO_ATTACHMENTS", "PROFILE_PAGEMODE_SINGLE_WITH_ATTACHMENTS", "PROFILE_PAGEMODE_MULTI", "PROFILE_PAGEMODE_CONTAINER",
         "PROFILE_NFSM_SINGLE_NO_ATTACHMENTS", "PROFILE_NFSM_SINGLE_WITH_ATTACHMENTS", "PROFILE_NFSM_MULTI", "PROFILE_NFSM_CONTAINER");
   }
 
   private void outlines() throws IOException {
     var outline = document.getDocumentCatalog().getDocumentOutline();
-    report.check("OUTLINES_PRESENT", outline != null, "The catalog must contain outlines.", null);
+    report.check("OUTLINES_PRESENT", outline != null, "The catalog must contain outlines.", Map.of("/Outlines", pdfObservation(get(catalog, "Outlines"))));
     if (outline == null) return;
     Set<COSDictionary> visited = identitySet();
     List<PDOutlineItem> pending = new ArrayList<>();
@@ -523,7 +537,8 @@ final class EaPdfChecks {
           if (spec != null) allSpecs.add(spec);
           if (get(attachment.getCOSObject(), "Contents") instanceof COSString && decodedString(get(attachment.getCOSObject(), "Contents")) == null)
             report.unavailable("ANNOTATION_CONTENTS_REQUIRED", "The annotation Contents text cannot be decoded.");
-          else report.check("ANNOTATION_CONTENTS_REQUIRED", get(attachment.getCOSObject(), "Contents") instanceof COSString, "A file attachment annotation requires Contents as a PDF text string; empty text is allowed.", null);
+          else report.check("ANNOTATION_CONTENTS_REQUIRED", get(attachment.getCOSObject(), "Contents") instanceof COSString, "A file attachment annotation requires Contents as a PDF text string; empty text is allowed.",
+              Map.of("/Contents", pdfObservation(get(attachment.getCOSObject(), "Contents"))));
         }
       }
       annotations.advance(++pages);
@@ -535,11 +550,11 @@ final class EaPdfChecks {
       if (value instanceof COSDictionary spec && "Source".equals(name(get(spec, "AFRelationship")))) sourceSpecs.add(spec);
     }
     if (!profile.endsWith("i")) {
-      report.check("AF_RULE", associated instanceof COSArray array && array.size() > 0, "Retained-source profiles require a catalog AF array.", null);
-      report.check("SOURCE_AF", !sourceSpecs.isEmpty(), "Retained-source profiles require a primary Source associated file.", null);
+      report.check("AF_RULE", associated instanceof COSArray array && array.size() > 0, "Retained-source profiles require a nonempty catalog AF array.", Map.of("/AF", pdfObservation(associated)));
+      report.check("SOURCE_AF", !sourceSpecs.isEmpty(), "Retained-source profiles require a primary Source associated file.", Map.of("primary Source file count", sourceSpecs.size()));
     } else {
-      report.check("AF_RULE", true, "An isolated profile permits an omitted or supplied catalog AF array.", null);
-      report.recommend("SOURCE_IN_ISOLATED", sourceSpecs.isEmpty(), "Source presence alone cannot establish faithful preservation in an isolated profile.", null);
+      report.check("AF_RULE", true, "An isolated profile permits an omitted or supplied catalog AF array.", Map.of("/AF", pdfObservation(associated)));
+      report.recommend("SOURCE_IN_ISOLATED", sourceSpecs.isEmpty(), "Source presence alone cannot establish faithful preservation in an isolated profile.", Map.of("primary Source file count", sourceSpecs.size()));
     }
     if (sourceSpecs.isEmpty()) report.add(profile.endsWith("i") ? "PASS" : "WARN", "SOURCE_MIME_NONE", "No primary Source media type is available to check.", null);
     report.supported("AF_RULE", "SOURCE_AF", "SOURCE_IN_ISOLATED");
@@ -553,11 +568,11 @@ final class EaPdfChecks {
       if (ef != null) for (COSName key : ef.keySet()) if (get(ef, key.getName()) instanceof COSStream stream) streams.add(stream);
       String filename = string(get(spec, "UF"));
       if (filename.isEmpty()) filename = string(get(spec, "F"));
-      report.check("EMBEDDED_STREAM", !streams.isEmpty(), "A file specification must reference an embedded stream.", Map.of("file", filename));
+      report.check("EMBEDDED_STREAM", !streams.isEmpty(), "A file specification must reference an embedded stream.", Map.of("file", filename, "/EF", pdfObservation(get(spec, "EF")), "stream count", streams.size()));
       for (String key : List.of("F", "UF", "DOS", "Mac", "Unix")) {
         COSBase value = get(spec, key);
         if (value != null) report.check("EMBEDDED_FILESPEC_NO_PATH_COMPONENTS", value instanceof COSString && !string(value).matches("(?s).*(?:[/\\\\]|\\.\\.).*"),
-            "File specifications must not contain path components.", Map.of("file", observed(value)));
+            "File specification names must be filenames without directory components.", Map.of("file", observed(value), "entry", "/" + key));
       }
       for (COSStream stream : streams) {
         String media = name(get(stream, "Subtype"));
@@ -567,32 +582,33 @@ final class EaPdfChecks {
         String md5 = embedded.md5();
         COSDictionary parameters = dict(stream, "Params");
         COSBase size = get(stream, "Size") == null ? get(parameters, "Size") : get(stream, "Size");
-        report.recommend("EMBEDDED_SIZE_RECOMMENDED", get(parameters, "Size") != null, "Embedded-file Params should record the uncompressed size.", Map.of("file", filename));
-        if (size != null) report.check("EMBEDDED_SIZE_MATCH", size instanceof COSInteger integer && integer.longValue() == embedded.size(), "Supplied embedded size must match the decoded bytes.", Map.of("file", filename, "actual", embedded.size()));
+        report.recommend("EMBEDDED_SIZE_RECOMMENDED", get(parameters, "Size") != null, "Embedded-file Params should record the uncompressed size.", Map.of("file", filename, "Params /Size", pdfObservation(get(parameters, "Size")), "decoded byte count", embedded.size()));
+        if (size != null) report.check("EMBEDDED_SIZE_MATCH", size instanceof COSInteger integer && integer.longValue() == embedded.size(), "Supplied embedded size must match the decoded bytes.", Map.of("file", filename, "declared size", pdfObservation(size), "decoded byte count", embedded.size()));
         COSBase canonicalChecksum = get(parameters, "CheckSum");
         COSBase checksum = canonicalChecksum;
         if (checksum == null) checksum = get(stream, "CheckSum");
         if (checksum == null) checksum = get(stream, "Checksum");
         if (checksum == null) checksum = get(parameters, "Checksum");
-        report.recommend("EMBEDDED_MD5_RECOMMENDED", canonicalChecksum != null, "Embedded-file Params should record CheckSum.", Map.of("file", filename));
+        report.recommend("EMBEDDED_MD5_RECOMMENDED", canonicalChecksum != null, "Embedded-file Params should record CheckSum.", Map.of("file", filename, "checksum present", canonicalChecksum != null));
         if (checksum != null) {
           boolean binary = checksum instanceof COSString text && text.getBytes().length == 16;
-          if (canonicalChecksum != null) report.check("EMBEDDED_MD5_BINARY_FORMAT", binary, "Embedded CheckSum must be a 16-byte PDF string.", Map.of("file", filename));
-          report.check("EMBEDDED_MD5_MATCH", checksum instanceof COSString text && md5.equals(binary ? HexFormat.of().formatHex(text.getBytes()) : normal(text.getString()).toLowerCase(Locale.ROOT)), "Supplied embedded MD5 must match the decoded bytes.", Map.of("file", filename, "actual", md5));
+          if (canonicalChecksum != null) report.check("EMBEDDED_MD5_BINARY_FORMAT", binary, "Embedded CheckSum must be a 16-byte PDF string.", Map.of("file", filename, "Params /CheckSum", checksumObservation(checksum)));
+          report.check("EMBEDDED_MD5_MATCH", checksum instanceof COSString text && md5.equals(binary ? HexFormat.of().formatHex(text.getBytes()) : normal(text.getString()).toLowerCase(Locale.ROOT)), "Supplied embedded MD5 must match the decoded bytes.", Map.of("file", filename, "declared checksum", checksumObservation(checksum), "computed MD5", md5));
         }
         files.add(embedded);
         if (isAssociated(spec)) {
-          report.check("AF_IN_NAME_TREE", nameTreeSpecs.contains(spec), "Associated file specifications must be listed in EmbeddedFiles.", Map.of("file", filename));
+          report.check("AF_IN_NAME_TREE", nameTreeSpecs.contains(spec), "Associated file specifications must be listed in EmbeddedFiles.", Map.of("file", filename, "listed in EmbeddedFiles", nameTreeSpecs.contains(spec)));
           COSBase modified = get(parameters, "ModDate");
           report.check("ASSOCIATED_FILE_MODDATE", modified instanceof COSString && SourceHeaders.pdfDate(string(modified)),
-              "Associated embedded streams require Params ModDate as a PDF date string.", Map.of("file", filename));
+              "Associated embedded streams require Params ModDate as a PDF date string.", Map.of("file", filename, "Params /ModDate", pdfObservation(modified)));
         }
         COSBase mediaParameters = get(stream, "Mail_MediaTypeParameters");
         if (mediaParameters != null) report.check("EMBEDDED_MEDIATYPE_PARAMETERS_TYPE", mediaParameters instanceof COSString,
             "The supplied Mail_MediaTypeParameters entry was checked for PDF-string type.",
             Map.of("assertion", "EMBEDDED-PARAMS", "file", filename, "supplied", observed(mediaParameters)));
         report.check("EMBEDDED_MEDIATYPE_RECONSTRUCTION", get(stream, "Subtype") instanceof COSName
-            && (mediaParameters == null || mediaParameters instanceof COSString), "An embedded media type must reconstruct from its name and optional parameter text.", Map.of("file", filename));
+            && (mediaParameters == null || mediaParameters instanceof COSString), "An embedded media type must reconstruct from its name and optional parameter text.",
+            Map.of("file", filename, "/Subtype", pdfObservation(get(stream, "Subtype")), "/Mail_MediaTypeParameters", pdfObservation(mediaParameters)));
       }
       verification.advance(++checked, encoded, decoded, relationship);
     }
@@ -614,7 +630,7 @@ final class EaPdfChecks {
       declarations++;
       COSDictionary ef = dict(source, "EF");
       if (!(value instanceof COSDictionary rf) || value instanceof COSStream || ef == null || rf.keySet().isEmpty()) {
-        report.check("SOURCE_FILE_SET", false, "Related files require RF and EF dictionaries.", null); continue;
+        report.check("SOURCE_FILE_SET", false, "Related files require RF and EF dictionaries.", Map.of("/RF", pdfObservation(get(source, "RF")), "/EF", pdfObservation(ef))); continue;
       }
       for (COSName key : rf.keySet()) {
         COSBase raw = get(rf, key.getName());
@@ -713,35 +729,37 @@ final class EaPdfChecks {
   private void collection() throws IOException {
     COSDictionary collection = dict(catalog, "Collection");
     if (!container()) {
-      report.check("COLLECTION_FORBIDDEN", get(catalog, "Collection") == null, "Non-collection profiles must not have a Collection entry.", null);
+      report.check("COLLECTION_FORBIDDEN", get(catalog, "Collection") == null, "Non-collection profiles must not have a Collection entry.", Map.of("/Collection", pdfObservation(get(catalog, "Collection"))));
       report.supported("PROFILE_COLLECTION", "COLLECTION_REQUIRED", "COLLECTION_EXTENSIONS", "COLLECTION_D_FORBIDDEN", "COLLECTION_VIEW_FORBIDDEN",
           "COLLECTION_NAVIGATOR_FORBIDDEN", "COLLECTION_SCHEMA_PRESENT", "COLLECTION_SCHEMA_FIELD", "COLLECTION_SCHEMA_E_FALSE", "COLLECTION_FILENAMES_VALID", "COLLECTION_FILENAMES_UNIQUE_CASEFOLD");
       return;
     }
     report.supported("COLLECTION_FORBIDDEN");
-    report.check("PROFILE_COLLECTION", collection != null, "Collection profiles require a Collection dictionary.", null);
-    report.check("COLLECTION_REQUIRED", collection != null, "Collection profiles require a Collection dictionary.", null);
+    report.check("PROFILE_COLLECTION", collection != null, "Collection profiles require a Collection dictionary.", Map.of("/Collection", pdfObservation(get(catalog, "Collection"))));
+    report.check("COLLECTION_REQUIRED", collection != null, "Collection profiles require a Collection dictionary.", Map.of("/Collection", pdfObservation(get(catalog, "Collection"))));
     if (collection == null) return;
-    report.check("COLLECTION_D_FORBIDDEN", get(collection, "D") == null, "Collection D is prohibited.", null);
-    report.check("COLLECTION_VIEW_FORBIDDEN", !"H".equals(name(get(collection, "View"))), "Collection View H is prohibited.", null);
+    report.check("COLLECTION_D_FORBIDDEN", get(collection, "D") == null, "Collection D is prohibited.", Map.of("/D", pdfObservation(get(collection, "D"))));
+    report.check("COLLECTION_VIEW_FORBIDDEN", !"H".equals(name(get(collection, "View"))), "Collection View H is prohibited.", Map.of("/View", pdfObservation(get(collection, "View"))));
     COSDictionary navigator = dict(collection, "Navigator");
-    report.check("COLLECTION_NAVIGATOR_FORBIDDEN", get(navigator, "SWF") == null && get(navigator, "APIVersion") == null, "A navigator must not contain SWF or APIVersion.", null);
+    report.check("COLLECTION_NAVIGATOR_FORBIDDEN", get(navigator, "SWF") == null && get(navigator, "APIVersion") == null, "A navigator must not contain SWF or APIVersion.",
+        Map.of("/SWF", pdfObservation(get(navigator, "SWF")), "/APIVersion", pdfObservation(get(navigator, "APIVersion"))));
     if (document.getVersion() == 1.7f) {
       COSDictionary extension = dict(dict(catalog, "Extensions"), "ADBE");
       report.check("COLLECTION_EXTENSIONS", "1.7".equals(name(get(extension, "BaseVersion")))
           && get(extension, "ExtensionLevel") instanceof COSInteger integer && integer.longValue() == 5,
-          "PDF 1.7 collections require ADBE extension level 5.", null);
+          "PDF 1.7 collections require ADBE BaseVersion /1.7 and ExtensionLevel 5.",
+          Map.of("/BaseVersion", pdfObservation(get(extension, "BaseVersion")), "/ExtensionLevel", pdfObservation(get(extension, "ExtensionLevel"))));
     } else report.supported("COLLECTION_EXTENSIONS");
     COSDictionary schema = dict(collection, "Schema");
-    report.check("COLLECTION_SCHEMA_PRESENT", schema != null, "Collection schema is required.", null);
+    report.check("COLLECTION_SCHEMA_PRESENT", schema != null, "Collection schema is required.", Map.of("/Schema", pdfObservation(get(collection, "Schema"))));
     if (schema != null) {
       Map<String, String> required = Map.of("To", "S", "From", "S", "Sent", "D", "Subject", "S", "Message-ID", "S", "Cc", "S", "Bcc", "S", "Size", "Size", "Attachments", "N");
       for (var entry : required.entrySet()) report.check("COLLECTION_SCHEMA_FIELD", entry.getValue().equals(name(get(dict(schema, entry.getKey()), "Subtype"))),
-          "Collection schema field " + entry.getKey() + " must have /Subtype /" + entry.getValue() + ".", Map.of("field", entry.getKey(), "expected", entry.getValue()));
+          "Collection schema field " + entry.getKey() + " must have /Subtype /" + entry.getValue() + ".", Map.of("field", entry.getKey(), "/Subtype", pdfObservation(get(dict(schema, entry.getKey()), "Subtype"))));
       for (COSName key : schema.keySet()) {
         COSDictionary field = dict(schema, key.getName());
         COSBase editable = get(field, "E");
-        if (editable != null) report.check("COLLECTION_SCHEMA_E_FALSE", editable == COSBoolean.FALSE, "Collection custom fields must not be editable.", Map.of("field", key.getName()));
+        if (editable != null) report.check("COLLECTION_SCHEMA_E_FALSE", editable == COSBoolean.FALSE, "Collection custom fields must use Boolean false for /E when supplied.", Map.of("field", key.getName(), "/E", pdfObservation(editable)));
       }
     }
     report.supported("COLLECTION_SCHEMA_E_FALSE");
@@ -874,7 +892,7 @@ final class EaPdfChecks {
           }
         }
         boolean identified = checked != null ? checked.identified() : identifiedEmail(temporary);
-        report.check("COLLECTION_CONTENT_TYPES", identified, "Every non-source collection member must be an EA-PDF.", Map.of("file", file.name()));
+        report.check("COLLECTION_CONTENT_TYPES", identified, "Every non-source collection member must be an EA-PDF.", Map.of("file", file.name(), "EA-PDF identified", identified));
         typeChecked = true;
         if (!eligible) { countEvidenceComplete = false; continue; }
         inspected++;
@@ -965,7 +983,7 @@ final class EaPdfChecks {
             catch (java.util.concurrent.ExecutionException error) { validationError = error; }
           }
           boolean identified = checked != null ? checked.member().identified() : identifiedEmail(work.path());
-          report.check("COLLECTION_CONTENT_TYPES", identified, "Every non-source collection member must be an EA-PDF.", Map.of("file", work.file().name()));
+          report.check("COLLECTION_CONTENT_TYPES", identified, "Every non-source collection member must be an EA-PDF.", Map.of("file", work.file().name(), "EA-PDF identified", identified));
           typeChecked = true;
           if (!work.eligible()) { evidence = false; continue; }
           inspected++;
@@ -1017,9 +1035,17 @@ final class EaPdfChecks {
       }
       identities.put(key, values);
     }
-    new DocumentPartChecks(document, report, emails, profile, pageNumbers, outlinePages, identities, xml != null).run();
+    Map<String, List<Map<String, Object>>> identityEvidence = new LinkedHashMap<>();
+    for (String key : List.of("Mail_GUID", "messageid")) {
+      Set<String> observedNames = "Mail_GUID".equals(key) ? Set.of("Mail_GUID", "GUID") : Set.of("messageid", "Message-ID");
+      identityEvidence.put(key, descendants(xml).stream()
+          .filter(element -> MAIL.equals(element.getNamespaceURI()) && observedNames.contains(element.getLocalName()))
+          .limit(100).map(element -> Map.of("XMP property", element.getTagName(), "parent element", element.getParentNode().getNodeName(),
+              "value", xmpObservation(element))).toList());
+    }
+    new DocumentPartChecks(document, report, emails, profile, pageNumbers, outlinePages, identities, identityEvidence, xml != null).run();
     if (container() && !report.seen.contains("DPM_FRONTMATTER_REQUIRED_CONTAINER"))
-      report.check("DPM_FRONTMATTER_REQUIRED_CONTAINER", false, "A collection requires a declared FrontMatter content set.", null);
+      report.check("DPM_FRONTMATTER_REQUIRED_CONTAINER", false, "A collection requires a declared FrontMatter content set.", Map.of("reachable FrontMatter sets", 0));
   }
 
   private static void identityValues(Element property, Set<String> values, boolean guid) {
@@ -1071,6 +1097,49 @@ final class EaPdfChecks {
     var list = properties(ns, property);
     return list.isEmpty() ? "" : textValue(list.getFirst());
   }
+  static Object xmpProperties(List<Element> properties) {
+    if (properties.isEmpty()) return xmpObservation(null);
+    if (properties.size() == 1) return xmpObservation(properties.getFirst());
+    return properties.stream().map(EaPdfChecks::xmpObservation).toList();
+  }
+
+  /** Preserve the supplied form, including text that did not have the expected XMP type. */
+  static Object xmpObservation(Element property) {
+    return xmpObservation(property, 12);
+  }
+
+  private static Object xmpObservation(Element property, int remainingDepth) {
+    if (property == null) return Map.of("state", "absent");
+    var members = children(property);
+    var details = new LinkedHashMap<String, Object>();
+    for (int index = 0; index < property.getAttributes().getLength(); index++) {
+      Node attribute = property.getAttributes().item(index);
+      if (!XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(attribute.getNamespaceURI()))
+        details.put("@" + attribute.getNodeName(), attribute.getNodeValue());
+    }
+    if (members.isEmpty() && details.isEmpty()) return property.getTextContent();
+    if (members.isEmpty() || !directText(property).isBlank()) details.put("text", directText(property));
+    // Keep report nesting below the JSON reader limit, including inside collection reports.
+    if (!members.isEmpty()) {
+      if (remainingDepth == 0) {
+        details.put("nested element count", members.size());
+        details.put("nested text", property.getTextContent());
+      } else {
+        details.put("children", members.stream().limit(100)
+            .map(member -> Map.of(member.getTagName(), xmpObservation(member, remainingDepth - 1))).toList());
+        if (members.size() > 100) details.put("additional child count", members.size() - 100);
+      }
+    }
+    return details;
+  }
+
+  private static String directText(Element element) {
+    var text = new StringBuilder();
+    for (Node node = element.getFirstChild(); node != null; node = node.getNextSibling())
+      if (node instanceof org.w3c.dom.Text value) text.append(value.getData());
+    return text.toString();
+  }
+
   private static boolean semanticTruthy(Element property) {
     Element value = valueElement(property);
     if (value == null) return false;
@@ -1190,6 +1259,31 @@ final class EaPdfChecks {
     } catch (java.nio.charset.CharacterCodingException error) { return null; }
   }
   static String string(COSBase value) { String text = decodedString(value); return text == null ? "" : text; }
+  private static Object checksumObservation(COSBase value) {
+    if (value instanceof COSString text)
+      return Map.of("byte count", text.getBytes().length, "hex bytes", HexFormat.of().formatHex(text.getBytes()));
+    return pdfObservation(value);
+  }
+
+  static Object pdfObservation(COSBase value) {
+    if (value == null || value instanceof COSNull) return Map.of("state", "absent");
+    if (value instanceof COSObject reference) return reference.getObjectNumber() + " " + reference.getGenerationNumber() + " R";
+    if (value instanceof COSName name) return Map.of("PDF name", "/" + name.getName());
+    if (value instanceof COSInteger integer) return integer.longValue();
+    if (value instanceof COSFloat decimal) return decimal.floatValue();
+    if (value instanceof COSBoolean flag) return flag.getValue();
+    if (value instanceof COSArray array) return "PDF array (" + array.size() + " entries)";
+    if (value instanceof COSDictionary dictionary)
+      return (value instanceof COSStream ? "PDF stream" : "PDF dictionary")
+          + (dictionary.getKey() == null ? "" : " " + dictionary.getKey().toString());
+    if (value instanceof COSString) {
+      String text = decodedString(value);
+      if (text != null) return text;
+      return "Undecodable PDF string (" + ((COSString) value).getBytes().length + " bytes)";
+    }
+    return observed(value);
+  }
+
   static String observed(COSBase value) { return value == null ? "absent" : value instanceof COSString text ? text.getString() : value instanceof COSName name ? "/" + name.getName() : value.getClass().getSimpleName(); }
   static <T> Set<T> identitySet() { return Collections.newSetFromMap(new IdentityHashMap<>()); }
 }
