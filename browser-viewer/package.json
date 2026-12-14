@@ -76,7 +76,7 @@
   "devDependencies": {
     "acorn": "8.19.0",
     "esbuild": "0.28.2",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "typescript": "7.0.2"
   }
 }
