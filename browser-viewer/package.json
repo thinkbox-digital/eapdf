@@ -74,7 +74,7 @@
     "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
-    "acorn": "8.19.0",
+    "acorn": "8.19.2",
     "esbuild": "0.28.2",
     "playwright": "1.65.2",
     "typescript": "7.0.2"
