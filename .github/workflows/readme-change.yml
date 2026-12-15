@@ -1,0 +1,44 @@
+name: README change detection
+on:
+  workflow_call:
+    inputs:
+      allow-readme-only:
+        type: boolean
+        default: false
+    outputs:
+      readme-only:
+        value: ${{ jobs.classify.outputs.readme-only }}
+permissions:
+  contents: read
+
+jobs:
+  classify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      readme-only: ${{ steps.scope.outputs.readme-only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        if: inputs.allow-readme-only && (github.event_name == 'pull_request' || github.event_name == 'push')
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          sparse-checkout: /scripts/is_readme_only.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - id: scope
+        env:
+          CHECKOUT_COMPLETE: ${{ steps.checkout.outcome == 'success' }}
+        run: |
+          readme_only=false
+          if [[ "$CHECKOUT_COMPLETE" == true ]]; then
+            readme_only=$(python3 -B scripts/is_readme_only.py "$GITHUB_EVENT_NAME" "$GITHUB_EVENT_PATH") || readme_only=false
+          fi
+          if [[ "$readme_only" == true ]]; then
+            echo "readme-only=true" >> "$GITHUB_OUTPUT"
+            echo "Only the root README changed."
+          else
+            echo "readme-only=false" >> "$GITHUB_OUTPUT"
+            echo "Full browser coverage applies."
+          fi

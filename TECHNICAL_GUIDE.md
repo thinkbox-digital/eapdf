@@ -67,6 +67,17 @@ before running them.
 
 ## Release package acceptance
 
+Pull requests and Main pushes that edit only the root `README.md` use the
+documentation checks and other required checks without launching browsers.
+The Viewer checks still report results on those pull requests. The separate
+PR package acceptance job also skips this case. Code changes, uncertain diffs,
+manual checks, and tagged releases use the full browser coverage.
+
+The unsigned Chromium suite starts alongside Java. Signed Chromium search
+runs after Java creates the signed archive fixtures. The required Chromium
+check waits for both Chromium jobs. Their reports are available in the
+`viewer-chromium-evidence` and `viewer-chromium-signed-evidence` artifacts.
+
 Run the same acceptance check locally with the candidate JARs and viewer ZIPs.
 Use Linux with JDK 21, Python 3.12 with `requirements-release-acceptance.lock`,
 Xvfb, `xwininfo`, the browser viewer's Node dependencies, and Playwright Chromium.
