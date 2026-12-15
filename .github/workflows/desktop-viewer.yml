@@ -7,6 +7,7 @@ on:
       - 'third_party/pdfbox/**'
       - 'third_party/maven/org/apache/pdfbox/pdfbox/**'
       - '.github/workflows/desktop-viewer.yml'
+      - '.github/maven-central-settings.xml'
   push:
     paths:
       - 'desktop-viewer/**'
@@ -14,10 +15,18 @@ on:
       - 'third_party/pdfbox/**'
       - 'third_party/maven/org/apache/pdfbox/pdfbox/**'
       - '.github/workflows/desktop-viewer.yml'
+      - '.github/maven-central-settings.xml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  MAVEN_ARGS: >-
+    --settings ${{ github.workspace }}/.github/maven-central-settings.xml
+    -Daether.connector.http.retryHandler.count.google-maven-central=5
+    -Daether.connector.http.retryHandler.interval.google-maven-central=10000
+    -Daether.connector.http.retryHandler.intervalMax.google-maven-central=60000
 
 jobs:
   package:

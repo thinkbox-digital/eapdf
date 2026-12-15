@@ -93,9 +93,15 @@ from the Validator GUI, and launches the Desktop Viewer with JavaFX from its
 JAR. Successful checks write `SHA256SUMS` beside the logs and reports.
 
 For a GitHub release, dispatch **Release package acceptance** on the
-`v<VERSION>` tag with **publish** enabled. The publish job rechecks the uploaded
-packages against their hashes, publishes the new release, and deletes superseded
-release entries and assets. Previous Git tags remain available.
+`v<VERSION>` tag with **publish** enabled. The workflow archives the licenses
+and notices from the candidate commit with fixed timestamps. Maven retries
+transient HTTP errors against the configured Maven Central mirror.
+
+The publish job uses the packages verified by that run. It can resume an
+incomplete draft or refresh draft assets from an earlier build of the same tag.
+It uploads the checksum manifest after refreshing the packages, then downloads
+and verifies the complete release. Once the replacement is public, it deletes
+superseded release entries and assets and keeps their Git tags.
 
 Chrome Web Store submission looks up a successful package acceptance run for
 the release tag's commit on protected `main` and compares the ZIP's checksum

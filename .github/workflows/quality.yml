@@ -8,7 +8,11 @@ on:
 permissions:
   contents: read
 env:
-  MAVEN_ARGS: --settings ${{ github.workspace }}/.github/maven-central-settings.xml
+  MAVEN_ARGS: >-
+    --settings ${{ github.workspace }}/.github/maven-central-settings.xml
+    -Daether.connector.http.retryHandler.count.google-maven-central=5
+    -Daether.connector.http.retryHandler.interval.google-maven-central=10000
+    -Daether.connector.http.retryHandler.intervalMax.google-maven-central=60000
 concurrency:
   group: quality-${{ github.ref }}
   cancel-in-progress: true
@@ -113,6 +117,7 @@ jobs:
         working-directory: browser-viewer
       - name: Install Chromium dependencies
         run: |
+          printf '%s\n' 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/99-eapdf-retries >/dev/null
           npx playwright install --with-deps chromium
           npx playwright install-deps firefox
           echo "CHROMIUM_PATH=$(node --input-type=module -e "import {chromium} from 'playwright'; console.log(chromium.executablePath())")" >> "$GITHUB_ENV"
