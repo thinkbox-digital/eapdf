@@ -1,5 +1,8 @@
 # EA-PDF Main
 
+> [!NOTE]
+> **This code was developed with AI.**
+
 **Your email—complete, authentic, accessible, structured.**
 
 [EA-PDF](https://pdfa.org/download-area/specifications/EA-PDF-v1.pdf) is a specification for archiving email in PDF/A. It supports individual messages, combined archives and collections, with attachments, email metadata and optional original source messages.
