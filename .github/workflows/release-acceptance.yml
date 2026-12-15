@@ -22,10 +22,16 @@ concurrency:
   group: release-acceptance-${{ github.ref }}
 
 jobs:
+  browser-scope:
+    uses: ./.github/workflows/readme-change.yml
+    with:
+      allow-readme-only: ${{ github.event_name == 'pull_request' }}
   quality:
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref_type == 'tag'
     uses: ./.github/workflows/quality.yml
   acceptance:
+    needs: browser-scope
+    if: ${{ !cancelled() && needs.browser-scope.outputs.readme-only != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     outputs:
