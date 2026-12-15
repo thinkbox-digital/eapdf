@@ -53,3 +53,5 @@ All formats use PDF 2.0 / PDF/A-4f. See the [format guide](docs/manual/user-manu
 Developers can use the [technical guide](TECHNICAL_GUIDE.md).
 
 EA-PDF project code is licensed under the [Apache License 2.0](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) and [Validator notices](validator-desktop/THIRD_PARTY_NOTICES.md) for bundled components.
+
+<!-- Temporary README-only CI validation. -->
