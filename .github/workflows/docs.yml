@@ -28,9 +28,16 @@ on:
       - 'scripts/manual/CaptureReadme.java'
       - 'scripts/manual/capture-readme.sh'
       - '.github/workflows/docs.yml'
+      - '.github/maven-central-settings.xml'
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  MAVEN_ARGS: >-
+    --settings ${{ github.workspace }}/.github/maven-central-settings.xml
+    -Daether.connector.http.retryHandler.count.google-maven-central=5
+    -Daether.connector.http.retryHandler.interval.google-maven-central=10000
+    -Daether.connector.http.retryHandler.intervalMax.google-maven-central=60000
 concurrency:
   group: documentation-${{ github.ref }}
   cancel-in-progress: true
@@ -53,14 +60,12 @@ jobs:
       - name: Build documentation strictly
         run: python scripts/build_documentation.py --output "$RUNNER_TEMP/eapdf-site"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
           cache-dependency-path: desktop-viewer/pom.xml
       - name: Refresh the README Desktop Viewer screenshot
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xauth
