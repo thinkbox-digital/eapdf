@@ -14,7 +14,7 @@ reader controls. The former web service has been removed.
 - PST and MSG compressed RTF headers and stored sizes are checked **before**
   expansion. Nested MSG storage has depth/count bounds before Outlook parsing.
   Existing message/body limits apply; oversized content stops with an explanation.
-  The local POI 6.0.0 `CompressedRTF` override keeps LZFu padding out of the
+  The local POI 6.0.1 `CompressedRTF` override keeps LZFu padding out of the
   bytes returned to the MSG parser.
 - The creator checks MSG compound headers and PST index offsets before using
   them. EML and MBOX parsing accepts a leading UTF-8 byte-order mark without
@@ -96,8 +96,8 @@ Build into separate `/tmp` directories, then run:
 python scripts/security_inventory.py \
   --creator-dependencies /tmp/creator-dependencies.txt \
   --validator-dependencies /tmp/validator-dependencies.txt \
-  --creator-jar /tmp/creator-build/emailtopdfa-2.8.0-beta.2.jar \
-  --validator-jar /tmp/validator-build/eapdf-validator-2.8.0-beta.2.jar \
+  --creator-jar /tmp/creator-build/emailtopdfa-2.8.0-beta.3.jar \
+  --validator-jar /tmp/validator-build/eapdf-validator-2.8.0-beta.3.jar \
   --output docs/security/runtime-inventory
 ```
 

@@ -7,7 +7,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <body>
 <section class="chapter" id="start">
 <h1>EA-PDF</h1>
-<p class="edition" data-edition="2026-12-14">User Manual · Creator and validators 2.8.0-beta.2 · documentation revision 14 December 2026</p>
+<p class="edition" data-edition="2026-12-16">User Manual · Creator and validators 2.8.0-beta.3 · documentation revision 16 December 2026</p>
 <p>EA-PDF converts email into PDF files for preservation and access. It supports saved EML and MSG messages, PST and MBOX mailboxes, and Gmail downloads.</p>
 <p>The creator produces readable email pages with structured metadata and retained source messages and attachments where the selected profile allows them. The Validator checks PDF/A and EA-PDF requirements. The viewer lets people browse messages, collections and embedded files.</p>
 <p>Created by <strong>Thinkbox.DIGITAL</strong>.</p>
@@ -56,7 +56,7 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>A collection's outer pages are its introduction and index. To read the actual emails, open its embedded message PDFs. A basic PDF reader may show only those outer pages. The project viewer supports browsing these children.</p>
 </section>
 <section class="chapter" id="installation"><h1>2. Get the tools ready</h1>
-<p>Open the <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.2">release downloads</a>. Install a desktop version of Java 21 or later, then download the apps you need.</p>
+<p>Open the <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.3">release downloads</a>. Install a desktop version of Java 21 or later, then download the apps you need.</p>
 <ul><li><strong>Desktop Viewer:</strong> open a PDF and browse its email and attachments.</li><li><strong>Validator:</strong> check a PDF and save a report.</li><li><strong>Creator:</strong> turn email into PDFs in a desktop window.</li></ul>
 <p>The Creator can run with built-in settings. See the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/config/README.md">configuration guide</a> to customize them.</p>
 <p>Double-click a desktop app’s JAR file to open it. A JAR is the app itself. If a ZIP or archive program opens, use <strong>Open with</strong> in your file manager and select Java.</p>
@@ -132,11 +132,11 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <section class="chapter" id="viewer"><h1>6. Viewer: read messages and attachments</h1>
 
 <h2 id="desktop-viewer">Open a PDF in Desktop Viewer</h2>
-<ol><li><a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.2/eapdf-desktop-viewer-full-0.15.1.jar">Download Desktop Viewer 0.15.1</a> and double-click the JAR.</li><li>Choose <strong>Open PDF…</strong> or drag a PDF into the window.</li><li>Select a message or folder to see its pages. Use the Files pane to preview or save an attachment. In a collection, open a member and use <strong>Parent</strong> to return.</li><li>Use <strong>Search</strong> to find text. Open Portfolio view when you want to browse the files in a PDF Portfolio.</li></ol>
+<ol><li><a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.3/eapdf-desktop-viewer-full-0.15.2.jar">Download Desktop Viewer 0.15.2</a> and double-click the JAR.</li><li>Choose <strong>Open PDF…</strong> or drag a PDF into the window.</li><li>Select a message or folder to see its pages. Use the Files pane to preview or save an attachment. In a collection, open a member and use <strong>Parent</strong> to return.</li><li>Use <strong>Search</strong> to find text. Open Portfolio view when you want to browse the files in a PDF Portfolio.</li></ol>
 <p>When <strong>Opening EA-PDF</strong> appears during a slow open, click <strong>Cancel</strong> or press Esc to stop.</p>
 <p>Desktop Viewer requires a desktop version of Java 21 or later. On Linux, the app uses a graphical session with GTK 3. See the <a href="https://github.com/thinkbox-digital/eapdf/blob/main/desktop-viewer/USER_GUIDE.md">Desktop Viewer guide</a> for more controls.</p>
 <h2>Read in your browser</h2>
-<p>The <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.2">Full browser reader</a> is an alternative for Chromium and Firefox.</p>
+<p>The <a href="https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.3">Full browser reader</a> is an alternative for Chromium and Firefox.</p>
 <h2>Install in Chromium or Chrome</h2>
 <p>Use the Chromium viewer ZIP, extract it, and keep the extracted folder in a stable location. The current package requires Chromium 156 or newer.</p>
 <ol><li>Enter <code>chrome://extensions</code> in the browser's address bar.</li><li>Enable <strong>Developer mode</strong>.</li><li>Click <strong>Load unpacked</strong> and select the extracted extension folder containing <code>manifest.json</code>.</li><li>Open the extensions menu and click <strong>EA-PDF viewer beta</strong>. Pin it if you want easy access.</li></ol>
@@ -199,14 +199,14 @@ body {font-family: sans-serif; max-width: 58rem; margin: 2rem auto; padding: 1re
 <p>The viewer's metadata CSV can help you inventory messages. It does not replace the source emails or the PDF. Do not assume isolated output is safe to share without reviewing its visible text and metadata.</p>
 </section>
 <section class="chapter" id="command-line"><h1>8. Command-line reference and batch work</h1>
-<p>Install Java 21 or later. Download the <a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.2/emailtopdfa-2.8.0-beta.2.jar">Creator command-line JAR</a> and the <a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.2/eapdf-validator-2.8.0-beta.2.jar">Validator JAR</a>. Use the Creator JAR whose name ends in the version number followed by <code>.jar</code>.</p>
+<p>Install Java 21 or later. Download the <a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.3/emailtopdfa-2.8.0-beta.3.jar">Creator command-line JAR</a> and the <a href="https://github.com/thinkbox-digital/eapdf/releases/download/v2.8.0-beta.3/eapdf-validator-2.8.0-beta.3.jar">Validator JAR</a>. Use the Creator JAR whose name ends in the version number followed by <code>.jar</code>.</p>
 <h2>Convert one email and validate the PDF</h2>
 <p>In a macOS or Linux terminal, work from the directory containing both JARs. Replace <code>message.eml</code> with the path to one email file. Run:</p>
 <pre><code>output=$(mktemp -d "${TMPDIR:-/tmp}/eapdf.XXXXXX")
-java -jar emailtopdfa-2.8.0-beta.2.jar --out "$output" "message.eml"</code></pre>
+java -jar emailtopdfa-2.8.0-beta.3.jar --out "$output" "message.eml"</code></pre>
 <p>The Creator prints a <strong>Published PDF</strong> line with the actual filename. After conversion succeeds, run the Validator on the PDF in that fresh output folder:</p>
 <pre><code>for pdf in "$output"/*.pdf; do
-  java -cp eapdf-validator-2.8.0-beta.2.jar eapdf.JavaValidation "$pdf" "$output/report.json"
+  java -cp eapdf-validator-2.8.0-beta.3.jar eapdf.JavaValidation "$pdf" "$output/report.json"
 done</code></pre>
 <p>The Validator returns <code>0</code> for <strong>PASS</strong> and <code>2</code> for <strong>FAIL</strong> or <strong>INCOMPLETE</strong>. An unreadable input returns <code>1</code>. Check <code>summary.status</code> in <code>report.json</code> for the exact result and read the findings for details. Save the PDF and report outside the temporary folder if you want to keep them.</p>
 <h2>Choose an output for batch work</h2>
@@ -241,8 +241,8 @@ done</code></pre>
 </section>
 <section class="chapter" id="maintenance"><h1>10. Updates and help</h1>
 <h2>Edition and verification notes</h2>
-<p>This manual was updated on 14 December 2026.</p>
-<p class="note"><strong>Edition and availability.</strong> This guide covers creator and validator 2.8.0-beta.2, Desktop Viewer 0.15.1, and Full browser reader 1.23.0. The Full reader reports an incomplete inventory when it reaches a file inspection limit. macOS Firefox rendering still needs platform verification. Read the release notes for the exact package you use.</p>
+<p>This manual was updated on 16 December 2026.</p>
+<p class="note"><strong>Edition and availability.</strong> This guide covers creator and validator 2.8.0-beta.3, Desktop Viewer 0.15.2, and Full browser reader 1.24.0. The Full reader reports an incomplete inventory when it reaches a file inspection limit. macOS Firefox rendering still needs platform verification. Read the release notes for the exact package you use.</p>
 <p>The names, addresses, messages and attachments in the screenshots are fictional. The screenshots come from the actual applications on Linux; window borders and file pickers will look different on other systems. Linux and the listed browser versions are the tested environment.</p>
 <h2>Update carefully</h2>
 <p>Keep a copy of your configuration, originals and completed records. Read the new release notes, download the intended files, and test a small known email before a large job. Replacing a JAR does not update a conversion that is already running. Unpacked viewer installations need an explicit reload and a new viewer tab.</p>

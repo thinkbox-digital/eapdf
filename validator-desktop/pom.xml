@@ -2,7 +2,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>local</groupId><artifactId>eapdf-validator</artifactId><version>2.8.0-beta.2</version>
+  <groupId>local</groupId><artifactId>eapdf-validator</artifactId><version>2.8.0-beta.3</version>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <validator.main.class>eapdf.ValidatorGui</validator.main.class>
@@ -18,30 +18,30 @@
     <repository><id>vera-dev</id><url>https://artifactory.openpreservation.org/artifactory/vera-dev</url></repository>
   </repositories>
   <dependencyManagement><dependencies>
-      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-core</artifactId><version>2.23.0</version></dependency>
-      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.23.0</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-core</artifactId><version>2.23.1</version></dependency>
+      <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.23.1</version></dependency>
       <dependency><groupId>net.sf.saxon</groupId><artifactId>Saxon-HE</artifactId><version>13.1</version></dependency>
-      <dependency><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId><version>2.53.0</version></dependency>
+      <dependency><groupId>com.google.errorprone</groupId><artifactId>error_prone_annotations</artifactId><version>2.54.0</version></dependency>
       <dependency><groupId>org.jspecify</groupId><artifactId>jspecify</artifactId><version>1.0.1</version></dependency>
     <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.8-eapdf.2</version></dependency>
     <dependency><groupId>javax.xml.bind</groupId><artifactId>jaxb-api</artifactId><version>2.4.0-b180830.0359</version></dependency>
     <dependency><groupId>org.apache.pdfbox</groupId><artifactId>fontbox</artifactId><version>3.0.8-eapdf.1</version></dependency>
     <!-- Keep the POI runtime on an API release fixing CVE-2026-49844. -->
     <dependency><groupId>org.apache.logging.log4j</groupId><artifactId>log4j-api</artifactId><version>2.26.1</version></dependency>
-    <dependency><groupId>org.verapdf</groupId><artifactId>core</artifactId><version>1.31.61</version></dependency>
+    <dependency><groupId>org.verapdf</groupId><artifactId>core</artifactId><version>1.31.64</version></dependency>
     <dependency><groupId>org.verapdf</groupId><artifactId>pdf-model</artifactId><version>1.31.15</version></dependency>
     <!-- Update parser and validation-model together: post-EOF counts now use long. -->
-    <dependency><groupId>org.verapdf</groupId><artifactId>parser</artifactId><version>1.31.77</version></dependency>
-    <dependency><groupId>org.verapdf</groupId><artifactId>verapdf-xmp-core</artifactId><version>1.31.61</version></dependency>
+    <dependency><groupId>org.verapdf</groupId><artifactId>parser</artifactId><version>1.31.78</version></dependency>
+    <dependency><groupId>org.verapdf</groupId><artifactId>verapdf-xmp-core</artifactId><version>1.31.64</version></dependency>
   </dependencies></dependencyManagement>
   <dependencies>
     <dependency><groupId>com.beetstra.jutf7</groupId><artifactId>jutf7</artifactId><version>1.0.0</version></dependency>
-    <dependency><groupId>org.apache.poi</groupId><artifactId>poi</artifactId><version>6.0.0</version></dependency>
-    <dependency><groupId>org.verapdf</groupId><artifactId>validation-model</artifactId><version>1.31.250</version>
+    <dependency><groupId>org.apache.poi</groupId><artifactId>poi</artifactId><version>6.0.1</version></dependency>
+    <dependency><groupId>org.verapdf</groupId><artifactId>validation-model</artifactId><version>1.31.254</version>
       <exclusions><exclusion><groupId>com.sun.xml.bind</groupId><artifactId>jaxb-core</artifactId></exclusion></exclusions>
     </dependency>
     <dependency><groupId>org.apache.pdfbox</groupId><artifactId>pdfbox</artifactId><version>3.0.8-eapdf.2</version></dependency>
-    <dependency><groupId>com.sun.istack</groupId><artifactId>istack-commons-runtime</artifactId><version>4.2.0</version></dependency>
+    <dependency><groupId>com.sun.istack</groupId><artifactId>istack-commons-runtime</artifactId><version>4.2.1</version></dependency>
     <dependency><groupId>com.google.code.gson</groupId><artifactId>gson</artifactId><version>2.15.0</version></dependency>
     <dependency><groupId>jakarta.mail</groupId><artifactId>jakarta.mail-api</artifactId><version>2.1.5</version></dependency>
     <dependency><groupId>org.eclipse.angus</groupId><artifactId>angus-mail</artifactId><version>2.0.5</version></dependency>
@@ -87,7 +87,7 @@
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>build-helper-maven-plugin</artifactId>
-        <version>3.8.0</version>
+        <version>3.9.0</version>
         <executions>
           <execution>
             <id>shared-sources</id>
@@ -98,7 +98,7 @@
         </executions>
       </plugin>
       <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.16.0</version></plugin>
-      <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.6.1</version>
+      <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.7.0</version>
         <configuration><useModulePath>false</useModulePath></configuration>
         <executions><execution><id>verify-executable-jar</id><phase>verify</phase><goals><goal>test</goal></goals>
           <configuration>

@@ -111,7 +111,7 @@ public final class JavaValidation {
 
   static synchronized void initialise() {
     if (!initialised) {
-      Map<String, String> pins = Map.of("core", "1.31.61", "validation-model", "1.31.250", "parser", "1.31.77", "pdf-model", "1.31.15");
+      Map<String, String> pins = Map.of("core", "1.31.64", "validation-model", "1.31.254", "parser", "1.31.78", "pdf-model", "1.31.15");
       pins.forEach((artifact, expected) -> {
         try (InputStream input = JavaValidation.class.getResourceAsStream("/META-INF/maven/org.verapdf/" + artifact + "/pom.properties")) {
           if (input == null) throw new IOException("Missing bundled version information for " + artifact);
@@ -448,7 +448,8 @@ public final class JavaValidation {
 
   private static final class SharedValidator extends BaseValidator {
     SharedValidator(ValidationProfile pdfa, ValidationProfile iso) {
-      super(List.of(pdfa, iso), 100, false, true, false);
+      super(List.of(pdfa, iso), DEFAULT_MAX_NUMBER_OF_DISPLAYED_FAILED_CHECKS, false, true, false,
+          DEFAULT_MAX_NUMBER_OF_DISPLAYED_JOB_FAILURES);
     }
   }
 
