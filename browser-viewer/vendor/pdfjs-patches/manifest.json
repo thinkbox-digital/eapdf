@@ -1,7 +1,7 @@
 {
   "version": "6.5.438",
   "upstreamCommit": "0a4153349dc473ba950fc17941c5ca7eda43c1de",
-  "node": "24.19.0",
+  "node": "24.24.0",
   "sourceArchiveUrl": "https://codeload.github.com/mozilla/pdf.js/tar.gz/refs/tags/v6.5.438",
   "sourceArchiveSha256": "eead5ce4cdc7682a791cb5661de089f1f89b6679593f11d6240e20186ac051ae",
   "upstreamFiles": {

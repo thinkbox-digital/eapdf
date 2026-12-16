@@ -1,14 +1,14 @@
 {
   "name": "eapdf-browser-viewer",
-  "version": "1.23.0",
+  "version": "1.24.0",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
-    "node": "24.19.0",
-    "npm": "11.17.0"
+    "node": "24.24.0",
+    "npm": "11.21.3"
   },
-  "packageManager": "npm@11.17.0",
+  "packageManager": "npm@11.21.3",
   "scripts": {
     "check": "python3 ../scripts/check_public_docs.py && tsc --noEmit && node scripts/inspection-contract.mjs --check",
     "test:m1": "node --test tests/inspection-contract.test.mjs && python3 -B -m unittest discover -s reference -p 'test_*.py' -v",
@@ -74,9 +74,9 @@
     "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
-    "acorn": "8.19.0",
+    "acorn": "8.19.2",
     "esbuild": "0.28.2",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "typescript": "7.0.2"
   }
 }

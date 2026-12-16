@@ -103,7 +103,7 @@ against these expectations using the current inspection-contract and browser tes
 
 Install the frozen inspection oracle from `browser-viewer/reference/requirements.txt`.
 Viewer tool versions are defined in
-`package.json` (Node 24.19.0, npm 11.17.0, PDF.js 6.5.438).
+`package.json` (Node 24.24.0, npm 11.21.3, PDF.js 6.5.438).
 
 Run `npm run check`, `npm run build`, `node --test tests/*.test.mjs`,
 `npm run test:viewer-improvements`, and `npm run test:pdfjs-compat` from

@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "EA-PDF creator",
-      "version": "2.7.0-beta.3"
+      "version": "2.8.0-beta.3"
     },
     "properties": [
       {
@@ -160,13 +160,13 @@
       "type": "library",
       "group": "com.google.api-client",
       "name": "google-api-client",
-      "version": "2.9.2",
-      "purl": "pkg:maven/com.google.api-client/google-api-client@2.9.2",
-      "bom-ref": "pkg:maven/com.google.api-client/google-api-client@2.9.2",
+      "version": "2.9.4",
+      "purl": "pkg:maven/com.google.api-client/google-api-client@2.9.4",
+      "bom-ref": "pkg:maven/com.google.api-client/google-api-client@2.9.4",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "04b6b433367e770541c1912a5a9820d00e0697b71490e56beccbd120e5949e07"
+          "content": "76138af834ee31597fe4a7a8c3b6a1295d4f6d05c3ccc1bdabed0fc75841f8c1"
         }
       ],
       "properties": [
@@ -188,13 +188,13 @@
       "type": "library",
       "group": "com.google.api",
       "name": "api-common",
-      "version": "2.74.0",
-      "purl": "pkg:maven/com.google.api/api-common@2.74.0",
-      "bom-ref": "pkg:maven/com.google.api/api-common@2.74.0",
+      "version": "2.76.0",
+      "purl": "pkg:maven/com.google.api/api-common@2.76.0",
+      "bom-ref": "pkg:maven/com.google.api/api-common@2.76.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "bf3e78a758df0e35984afef976cf6bb29fbe5fc8e51c98633265bccd43f6a3c5"
+          "content": "2b71efcd13033a4483170446e7a618f83924777986c51c619dbd2c38e442c994"
         }
       ],
       "properties": [
@@ -216,13 +216,13 @@
       "type": "library",
       "group": "com.google.apis",
       "name": "google-api-services-gmail",
-      "version": "v1-rev20261106-2.9.2",
-      "purl": "pkg:maven/com.google.apis/google-api-services-gmail@v1-rev20261106-2.9.2",
-      "bom-ref": "pkg:maven/com.google.apis/google-api-services-gmail@v1-rev20261106-2.9.2",
+      "version": "v1-rev20261201-2.9.4",
+      "purl": "pkg:maven/com.google.apis/google-api-services-gmail@v1-rev20261201-2.9.4",
+      "bom-ref": "pkg:maven/com.google.apis/google-api-services-gmail@v1-rev20261201-2.9.4",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "a6d8062d79136f0ddcf2dc1744eeb6533ce32a28ae54ce39d06257d838732b5e"
+          "content": "07b7b411dfdb2651172b7f2992cfe15d34bcdceb5409843578c15643692a196a"
         }
       ],
       "properties": [
@@ -244,13 +244,13 @@
       "type": "library",
       "group": "com.google.auth",
       "name": "google-auth-library-credentials",
-      "version": "1.58.0",
-      "purl": "pkg:maven/com.google.auth/google-auth-library-credentials@1.58.0",
-      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-credentials@1.58.0",
+      "version": "1.60.0",
+      "purl": "pkg:maven/com.google.auth/google-auth-library-credentials@1.60.0",
+      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-credentials@1.60.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "58070f5dc5ccd607fa3360254ce1730f2aa21fb2735881ab6a28732bcb3c498d"
+          "content": "9a82399dc320d4214b347306914913e7d6599dd2c9ad395130fd184d340fbcf1"
         }
       ],
       "properties": [
@@ -272,13 +272,13 @@
       "type": "library",
       "group": "com.google.auth",
       "name": "google-auth-library-oauth2-http",
-      "version": "1.58.0",
-      "purl": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.58.0",
-      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.58.0",
+      "version": "1.60.0",
+      "purl": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.60.0",
+      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.60.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b9638232ea727c218512cba05bb4ddaeec95e4e239d2710c37c979f1ec777648"
+          "content": "1116b7226423167df292f5de63eb26120cbf68e4b49c805ee6c01c0560a18280"
         }
       ],
       "properties": [
@@ -384,13 +384,13 @@
       "type": "library",
       "group": "com.google.errorprone",
       "name": "error_prone_annotations",
-      "version": "2.53.0",
-      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
-      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
+      "version": "2.54.0",
+      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.54.0",
+      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.54.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644"
+          "content": "9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829"
         }
       ],
       "properties": [
@@ -496,13 +496,13 @@
       "type": "library",
       "group": "com.google.http-client",
       "name": "google-http-client-apache-v2",
-      "version": "2.2.0",
-      "purl": "pkg:maven/com.google.http-client/google-http-client-apache-v2@2.2.0",
-      "bom-ref": "pkg:maven/com.google.http-client/google-http-client-apache-v2@2.2.0",
+      "version": "2.2.1",
+      "purl": "pkg:maven/com.google.http-client/google-http-client-apache-v2@2.2.1",
+      "bom-ref": "pkg:maven/com.google.http-client/google-http-client-apache-v2@2.2.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "aa62efa466a08426bfdf1dfac22b76738075057aa09f44324a569585a92c1441"
+          "content": "340688bebd69736c2e8af8b436c69751c0b1e2014c61e9aa9ac44e391d47fd56"
         }
       ],
       "properties": [
@@ -524,13 +524,13 @@
       "type": "library",
       "group": "com.google.http-client",
       "name": "google-http-client-gson",
-      "version": "2.2.0",
-      "purl": "pkg:maven/com.google.http-client/google-http-client-gson@2.2.0",
-      "bom-ref": "pkg:maven/com.google.http-client/google-http-client-gson@2.2.0",
+      "version": "2.2.1",
+      "purl": "pkg:maven/com.google.http-client/google-http-client-gson@2.2.1",
+      "bom-ref": "pkg:maven/com.google.http-client/google-http-client-gson@2.2.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3242dc7e91d355d118a355c5d586271bedfeb84c3f2f6fa2f3b9b42503a4dc59"
+          "content": "d64bf073a02a634da43667b9bc4ddf1af2b8c8071fd8ede44a5447642cdbea22"
         }
       ],
       "properties": [
@@ -552,13 +552,13 @@
       "type": "library",
       "group": "com.google.http-client",
       "name": "google-http-client",
-      "version": "2.2.0",
-      "purl": "pkg:maven/com.google.http-client/google-http-client@2.2.0",
-      "bom-ref": "pkg:maven/com.google.http-client/google-http-client@2.2.0",
+      "version": "2.2.1",
+      "purl": "pkg:maven/com.google.http-client/google-http-client@2.2.1",
+      "bom-ref": "pkg:maven/com.google.http-client/google-http-client@2.2.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "36cea7079c550aeb12fa7366a1ae65d503eaf15bcfc4f50124fde2a8f784e568"
+          "content": "76368ffdf5cfd5261a207d9d0e586e24eea711036bd50faeac046014ed840b5f"
         }
       ],
       "properties": [
@@ -608,13 +608,13 @@
       "type": "library",
       "group": "com.google.oauth-client",
       "name": "google-oauth-client-java6",
-      "version": "1.39.0",
-      "purl": "pkg:maven/com.google.oauth-client/google-oauth-client-java6@1.39.0",
-      "bom-ref": "pkg:maven/com.google.oauth-client/google-oauth-client-java6@1.39.0",
+      "version": "1.40.0",
+      "purl": "pkg:maven/com.google.oauth-client/google-oauth-client-java6@1.40.0",
+      "bom-ref": "pkg:maven/com.google.oauth-client/google-oauth-client-java6@1.40.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "292aca022c47aeae2baac705fd15ee2cbf01eb24ca9726d9a41539733ffe03f9"
+          "content": "17e3a1a4eb264d586b5a6cc93e6396d3fd0d16daa1f72bcb2b089d8dedd19e87"
         }
       ],
       "properties": [
@@ -636,13 +636,13 @@
       "type": "library",
       "group": "com.google.oauth-client",
       "name": "google-oauth-client",
-      "version": "1.39.0",
-      "purl": "pkg:maven/com.google.oauth-client/google-oauth-client@1.39.0",
-      "bom-ref": "pkg:maven/com.google.oauth-client/google-oauth-client@1.39.0",
+      "version": "1.40.0",
+      "purl": "pkg:maven/com.google.oauth-client/google-oauth-client@1.40.0",
+      "bom-ref": "pkg:maven/com.google.oauth-client/google-oauth-client@1.40.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "27fc61ee2d526e33d31350b5ea383091c0879345e261f9b2e6fcc97a20c86f88"
+          "content": "b77602b89e757dddb0d238ee69d49bb6eda7d986866ee085b363339d99a19bcb"
         }
       ],
       "properties": [
@@ -1376,13 +1376,13 @@
       "type": "library",
       "group": "org.apache.poi",
       "name": "poi-ooxml-lite",
-      "version": "6.0.0",
-      "purl": "pkg:maven/org.apache.poi/poi-ooxml-lite@6.0.0",
-      "bom-ref": "pkg:maven/org.apache.poi/poi-ooxml-lite@6.0.0",
+      "version": "6.0.1",
+      "purl": "pkg:maven/org.apache.poi/poi-ooxml-lite@6.0.1",
+      "bom-ref": "pkg:maven/org.apache.poi/poi-ooxml-lite@6.0.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "d722039d325de73562ec79758253e6a659750a53d2e8e998bb3da54c0ad157fc"
+          "content": "c77d9909e9eac2d6e71e62a85a33d4de34599fe4887cb2f4be38d11cc005b354"
         }
       ],
       "properties": [
@@ -1404,13 +1404,13 @@
       "type": "library",
       "group": "org.apache.poi",
       "name": "poi-ooxml",
-      "version": "6.0.0",
-      "purl": "pkg:maven/org.apache.poi/poi-ooxml@6.0.0",
-      "bom-ref": "pkg:maven/org.apache.poi/poi-ooxml@6.0.0",
+      "version": "6.0.1",
+      "purl": "pkg:maven/org.apache.poi/poi-ooxml@6.0.1",
+      "bom-ref": "pkg:maven/org.apache.poi/poi-ooxml@6.0.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "759d97d608ef03b8aa701f56fef0cf9c67fac49f7fa0de4be43c01ca97542c9c"
+          "content": "451b1e6a58ffe8fd585f8bc5d9890777f4841c27acbfd3e667116897d491073e"
         }
       ],
       "properties": [
@@ -1432,13 +1432,13 @@
       "type": "library",
       "group": "org.apache.poi",
       "name": "poi-scratchpad",
-      "version": "6.0.0",
-      "purl": "pkg:maven/org.apache.poi/poi-scratchpad@6.0.0",
-      "bom-ref": "pkg:maven/org.apache.poi/poi-scratchpad@6.0.0",
+      "version": "6.0.1",
+      "purl": "pkg:maven/org.apache.poi/poi-scratchpad@6.0.1",
+      "bom-ref": "pkg:maven/org.apache.poi/poi-scratchpad@6.0.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "0fb2b1db4ae69f750ea97f3c4d103e35f544bc3a6ec4be2753281ec65ef4f8b5"
+          "content": "6a534d1c71c5d1f3ecb3403816c109f3e7cdd0cba3d190e369bcba11a4f9014a"
         }
       ],
       "properties": [
@@ -1460,13 +1460,13 @@
       "type": "library",
       "group": "org.apache.poi",
       "name": "poi",
-      "version": "6.0.0",
-      "purl": "pkg:maven/org.apache.poi/poi@6.0.0",
-      "bom-ref": "pkg:maven/org.apache.poi/poi@6.0.0",
+      "version": "6.0.1",
+      "purl": "pkg:maven/org.apache.poi/poi@6.0.1",
+      "bom-ref": "pkg:maven/org.apache.poi/poi@6.0.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4977f1ae04e1c77e42c81dd94cca008e0d81ff8d0daa8b85e2a0740c3c1da3cc"
+          "content": "fbe7a04ba7e060b12422ac23186ca004f99055d9fcfb3a895be42c887a4fa54d"
         }
       ],
       "properties": [
@@ -1852,23 +1852,23 @@
     },
     {
       "type": "file",
-      "name": "emailtopdfa-2.7.0-beta.3.jar",
-      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.3.jar",
+      "name": "emailtopdfa-2.8.0-beta.3.jar",
+      "bom-ref": "artifact:emailtopdfa-2.8.0-beta.3.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "db34da1d3def947ddc16453d0b26f3665d7c278ca9685b93c548cdda6a2a0d07"
+          "content": "3db3644662e2747fc137039993db0ce94aee92da08da584bfab1e9362cac6d99"
         }
       ]
     },
     {
       "type": "file",
-      "name": "emailtopdfa-2.7.0-beta.3-gui.jar",
-      "bom-ref": "artifact:emailtopdfa-2.7.0-beta.3-gui.jar",
+      "name": "emailtopdfa-2.8.0-beta.3-gui.jar",
+      "bom-ref": "artifact:emailtopdfa-2.8.0-beta.3-gui.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4a9a7b85f097dd42350ae97cda942ae142acce6fe6cfd5b7e2946c659e36f849"
+          "content": "50ef21075da0d680201ab86b03edc85c3277a9205fff66ace95ca1d40340f4ce"
         }
       ]
     }

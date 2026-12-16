@@ -3,17 +3,20 @@
 The desktop viewer opens a configured PDF Portfolio member before revealing the PDF pane. The shared first-frame fixture also exercises a missing member.
 The standalone browser build records the source revision and exposes the same reader interface as the unified viewer.
 
-**Dependency update.** The Creator uses OpenHTMLtoPDF 1.2.1-eapdf.2 with
-all five EA-PDF patches. The Java Validator uses veraPDF validation-model
-1.31.250, parser 1.31.77, and core 1.31.61.
-See the [renderer patch review](RENDERER.md#dependency-provenance).
+**Dependency update, December 16, 2026.** Main uses Apache POI 6.0.1 and the
+December Gmail API client. The Java Validator uses veraPDF validation-model
+1.31.254, parser 1.31.78 and core 1.31.64. Its local BaseValidator now accepts
+the upstream per-job limit on displayed results while retaining lazy diagnostic
+paths and disk-backed storage. The upstream sources for the five other veraPDF
+overrides and POI’s CompressedRTF were unchanged.
 
-The OpenHTMLtoPDF clean rebuild matched the locked artifacts. The veraPDF source
-comparison covered every local override and found identical upstream source in
-the upgraded modules. Arlington 1.30.4 retained both EA-PDF adapters with
-identical patched-source hashes. All three editions passed their Creator, Java
-Validator and Desktop Viewer builds, Python dependency checks, and a PDF.js
-canvas smoke test using the pinned Node and npm versions.
+The standalone validator passed all four signed-index fixtures. The EML, MSG
+and MBOX conversion checks passed, including visual checks and PDF validation.
+The Full browser packages use Node 24.24.0 and npm 11.21.3 for builds, with
+Playwright 1.66.0 for testing. See the [runtime inventories](security/runtime-inventory/DEPENDENCY_LICENSES.md).
+
+The Creator retains OpenHTMLtoPDF 1.2.1-eapdf.2 with its five EA-PDF patches.
+See the [renderer patch review](RENDERER.md#dependency-provenance).
 
 JAXB 2.3.2 retains the established packaging. Version 2.3.9 introduces
 overlapping Istack classes and overlaps with Secure's TXW runtime.
@@ -30,10 +33,10 @@ collection child. The gate also runs the packaged Creator and Validator GUIs and
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.8.0-beta.2** includes the Full browser reader **1.23.0** and
-Desktop Viewer **0.15.1**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.2) ·
-[Release notes](releases/2.8.0-beta.2.md) · [Code layout](ARCHITECTURE.md)
+Main release **2.8.0-beta.3** includes the Full browser reader **1.24.0** and
+Desktop Viewer **0.15.2**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.3) ·
+[Release notes](releases/2.8.0-beta.3.md) · [Code layout](ARCHITECTURE.md)
 
 The December 14 desktop checks exercised KDE file selection in the Creator,
 Validator, and Desktop Viewer. The Validator opened the sample PDF and saved a

@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "EA-PDF desktop viewer",
-      "version": "0.11.2"
+      "version": "0.15.2"
     },
     "properties": [
       {
@@ -132,13 +132,13 @@
       "type": "library",
       "group": "com.google.errorprone",
       "name": "error_prone_annotations",
-      "version": "2.53.0",
-      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
-      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
+      "version": "2.54.0",
+      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.54.0",
+      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.54.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644"
+          "content": "9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829"
         }
       ],
       "properties": [
@@ -704,12 +704,12 @@
     },
     {
       "type": "file",
-      "name": "eapdf-desktop-viewer-full-0.11.2.jar",
-      "bom-ref": "artifact:eapdf-desktop-viewer-full-0.11.2.jar",
+      "name": "eapdf-desktop-viewer-full-0.15.2.jar",
+      "bom-ref": "artifact:eapdf-desktop-viewer-full-0.15.2.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1ce6ab43563f1f65196f3ae91b502cbe2c8505f915b849f8d395975272c56f88"
+          "content": "c1e810e4b0714311428804ac5a273e8abda999778785e9e6db24319931e6b3a1"
         }
       ]
     }

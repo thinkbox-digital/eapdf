@@ -42,7 +42,7 @@ From the repository root, using Java 21 and Maven:
 mvn -f validator-desktop/pom.xml verify
 ```
 
-On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.8.0-beta.2.jar`.
+On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.8.0-beta.3.jar`.
 Override the build directory with `-Deapdf.build.directory=/tmp/your-build`.
 No build files are written to the creator's `target/` directory.
 `verify` checks the final shaded JAR's manifest, ZIP CRCs, bundled runtime classes,
@@ -53,16 +53,16 @@ To build, verify and atomically replace the distributable:
 
 ```sh
 python3 scripts/package_validator.py
-sha256sum dist/eapdf-validator-2.8.0-beta.2.jar
+sha256sum dist/eapdf-validator-2.8.0-beta.3.jar
 ```
 
-Publish the shaded executable `eapdf-validator-2.8.0-beta.2.jar`.
+Publish the shaded executable `eapdf-validator-2.8.0-beta.3.jar`.
 The packaging command verifies the build before replacing the distributable.
 
 ## Run
 
 ```sh
-java -jar /path/to/eapdf-validator-2.8.0-beta.2.jar
+java -jar /path/to/eapdf-validator-2.8.0-beta.3.jar
 ```
 
 The JAR includes its runtime libraries, rules and specification references; only
@@ -157,7 +157,7 @@ socket access. For concurrent verification runs, set `-Djava.io.tmpdir` to a
 different existing private directory for each run so the desktop cleanup check
 can observe its own temporary files.
 
-The app bundles veraPDF core 1.31.61, pdf-model 1.31.15, parser 1.31.77 and
-validation-model 1.31.250.
+The app bundles veraPDF core 1.31.64, pdf-model 1.31.15, parser 1.31.78 and
+validation-model 1.31.254.
 Versions and the unchanged rule/profile hashes are checked before use. The
 PDF/A library runs directly in Java; no CLI installation is needed.

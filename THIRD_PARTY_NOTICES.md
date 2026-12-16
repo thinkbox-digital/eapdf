@@ -22,18 +22,18 @@ twice. Redistribution/source/relinking review remains release-specific.
 - `com.pff:java-libpst:0.9.3`
 - `org.simplejavamail:outlook-message-parser:1.16.3`
 - `com.github.bbottema:rtf-to-html:2.0.3`
-- `org.apache.poi:poi:6.0.0`
-- `org.apache.poi:poi-ooxml:6.0.0`
+- `org.apache.poi:poi:6.0.1`
+- `org.apache.poi:poi-ooxml:6.0.1`
 - `org.apache.pdfbox:pdfbox:3.0.8`
 - `org.apache.pdfbox:xmpbox:3.0.8`
-- `com.google.api-client:google-api-client:2.9.2`
-- `com.google.oauth-client:google-oauth-client:1.39.0`
-- `com.google.oauth-client:google-oauth-client-jetty:1.39.0`
-- `com.google.oauth-client:google-oauth-client-java6:1.39.0`
-- `com.google.http-client:google-http-client-gson:2.2.0`
-- `com.google.http-client:google-http-client:2.2.0`
+- `com.google.api-client:google-api-client:2.9.4`
+- `com.google.oauth-client:google-oauth-client:1.40.0`
+- `com.google.oauth-client:google-oauth-client-jetty:1.40.0`
+- `com.google.oauth-client:google-oauth-client-java6:1.40.0`
+- `com.google.http-client:google-http-client-gson:2.2.1`
+- `com.google.http-client:google-http-client:2.2.1`
 - `com.google.code.gson:gson:2.15.0`
-- `com.google.apis:google-api-services-gmail:v1-rev20261106-2.9.2`
+- `com.google.apis:google-api-services-gmail:v1-rev20261201-2.9.4`
 
 ### Bouncy Castle License (MIT-style)
 
