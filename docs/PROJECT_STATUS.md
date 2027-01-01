@@ -3,21 +3,31 @@
 The desktop viewer opens a configured PDF Portfolio member before revealing the PDF pane. The shared first-frame fixture also exercises a missing member.
 The standalone browser build records the source revision and exposes the same reader interface as the unified viewer.
 
-**Dependency update.** The Creator uses OpenHTMLtoPDF 1.2.1-eapdf.2 with
-all five EA-PDF patches. The Java Validator uses veraPDF validation-model
-1.31.250, parser 1.31.77, and core 1.31.61.
+**Dependency update, 1 January 2027.** The Creator and Validator use Apache POI
+6.0.1. The Validator uses veraPDF core and XMP core 1.31.66, parser 1.31.83,
+PDF model 1.31.16, and validation model 1.31.265. The validator's local
+`BaseValidator` implements the upstream failure-reporting limit API.
+The Creator uses OpenHTMLtoPDF 1.5.8-eapdf.2 with all five EA-PDF patches.
 See the [renderer patch review](RENDERER.md#dependency-provenance).
+Full veraPDF PDF/UA-2 machine checks passed on 24 PDFs, including all six
+profiles from fixture and real EML inputs and all eight collection children.
+Real-input regressions passed EA-PDF and PDF/A-4f validation and preserved
+extracted text and retained bytes. Compared with the previous renderer,
+24 of 26 page rasters were byte-identical. The two collection covers had
+a 0.38-point vertical shift in some text.
 
-The OpenHTMLtoPDF clean rebuild matched the locked artifacts. The veraPDF source
-comparison covered every local override and found identical upstream source in
-the upgraded modules. Arlington 1.30.4 retained both EA-PDF adapters with
-identical patched-source hashes. All three editions passed their Creator, Java
-Validator and Desktop Viewer builds, Python dependency checks, and a PDF.js
-canvas smoke test using the pinned Node and npm versions.
+The veraPDF parser and validation-model sources underlying the remaining
+local overrides matched their previous upstream versions.
+
+In December 2026, a clean OpenHTMLtoPDF build matched the locked artifacts.
+Arlington 1.30.4 retained both EA-PDF adapters with identical patched-source
+hashes. All three editions passed their Creator, Java Validator and Desktop
+Viewer builds, Python dependency checks, and a PDF.js canvas smoke test using
+the pinned Node and npm versions.
 
 JAXB 2.3.2 retains the established packaging. Version 2.3.9 introduces
 overlapping Istack classes and overlaps with Secure's TXW runtime.
-The Desktop Viewer remains on JavaFX 23.0.2 for Java 21 compatibility; JavaFX 27 requires JDK 25.
+The Desktop Viewer uses JavaFX 21.0.13 from the maintained JavaFX 21 LTS line and runs on Java 21.
 
 **Current bug fix.** Creator, Java validator, and Desktop Viewer builds use the
 PDFBox 3.0.8-eapdf.2 backport for CID width ranges. The viewer releases its
@@ -35,9 +45,11 @@ Desktop Viewer **0.13.0**.
 [Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.1) ·
 [Release notes](releases/2.8.0-beta.1.md) · [Code layout](ARCHITECTURE.md)
 
-Local verification passed 555 Creator tests, 228 Java Validator tests, and
-28 Python regression tests. The Creator and Validator suites skipped 8 and 96
-tests respectively.
+The 1 January 2027 maintenance build passed 571 Creator tests, 239 Java
+Validator tests including packaged JAR checks, and 28 Python regression
+tests. The Creator and Validator suites skipped 8 and 96 tests respectively.
+Local package acceptance passed all six EA-PDF profiles with the Creator and
+Validator GUIs, Desktop Viewer, and the Full reader in Chromium and Firefox.
 
 The creator removes the separate PST transport header file.
 It still reads the stored header to populate message fields and embeds the

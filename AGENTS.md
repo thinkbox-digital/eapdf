@@ -1,6 +1,6 @@
 # EA-PDF contributor guidance
 
-Build with Java 21 and `mvn package`. For verification in a temporary build directory, run `mvn -Deapdf.build.directory=/tmp/eapdf-build verify`. Start with the [Where to work map](docs/ARCHITECTURE.md#where-to-work) for creator, validator, and reader code.
+Build with Java 21 and Maven 3.9 or later using `mvn package`. For verification in a temporary build directory, run `mvn -Deapdf.build.directory=/tmp/eapdf-build verify`. Start with the [Where to work map](docs/ARCHITECTURE.md#where-to-work) for creator, validator, and reader code.
 
 ## Development
 

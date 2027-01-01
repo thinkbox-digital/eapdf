@@ -1,14 +1,14 @@
 {
-  "version": "1.2.1-eapdf.2",
+  "version": "1.5.8-eapdf.2",
   "upstream_url": "https://github.com/openhtmltopdf/openhtmltopdf.git",
-  "upstream_commit": "f11757a1781cc83c36340d94810a607791b97afd",
+  "upstream_commit": "cf1019481229cdf41f6f2dd6eab0de92b8f8304a",
   "patch_repository": "https://github.com/jialiang/HTML-to-PDF-UA",
   "patch_repository_commit": "7fff0e4ad793a521659ad19d46f4d9ddb39941a2",
   "applied_commits": [
-    "4a56b3b3ce33f64ceb2eaf4b53aeb9d5a33ddbf9",
-    "e9a49ce98a969d60c000c8ccf33c91403bb3e4a5",
-    "141ea5d394e3e7cc4da3424e6a488de1a347dee1",
-    "f3b137fdbc61402753e6670b001e199e67b99c56"
+    "6fb00a64332008373dcf229372f0b56733f42ecb",
+    "259424d3d55c06795d55f11d648d4e43b49c3768",
+    "d908aa070a352b13597514643b61de64a2eb29d0",
+    "1a662fca0a5c3d43f3ea5d94fc50da17ecb11185"
   ],
   "patches": [
     {
@@ -24,7 +24,7 @@
     {
       "path": "third_party/openhtmltopdf/patches/0003-Add-PDF-UA-2-conformance-support.patch",
       "original_commit": "9648fff9aba215891af47fc51890e498ace91074",
-      "sha256": "18456c01268b26c5996d290041305af303ce8c6a6a53c787a8f35250d97f2d5a"
+      "sha256": "f46383639656baff1102261f919318850c02ac58dd788e105f099adca4536ac1"
     },
     {
       "path": "third_party/openhtmltopdf/patches/0004-Disable-GSUB-ligature-substitution-so-all-glyphs-map.patch",
@@ -34,31 +34,31 @@
   ],
   "artifacts": [
     {
-      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.2.1-eapdf.2/openhtmltopdf-core-1.2.1-eapdf.2-sources.jar",
-      "sha256": "b4e9880d476e2b3f9a69e6cf7f78d3c43bc971fa4cce85501c6f0d32bead6232"
+      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.5.8-eapdf.2/openhtmltopdf-core-1.5.8-eapdf.2-sources.jar",
+      "sha256": "e9f9302efcc6bb00c7a404ac3c3cf6df7b30c0d7a3068a50da937022c30859d4"
     },
     {
-      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.2.1-eapdf.2/openhtmltopdf-core-1.2.1-eapdf.2.jar",
-      "sha256": "8e94614192a17b7c9d2341527cde20ec01f7cee4a42c3e861b06ef8ef8753eed"
+      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.5.8-eapdf.2/openhtmltopdf-core-1.5.8-eapdf.2.jar",
+      "sha256": "b15f82f98bee9415a552c93dafff4cb82c8975898a6c4f2e7d8521b5d72b0772"
     },
     {
-      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.2.1-eapdf.2/openhtmltopdf-core-1.2.1-eapdf.2.pom",
-      "sha256": "f853927e731d14a7da94bd9b90c399effa1b083eb28e72936d0a535a3a9b2ec5"
+      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.5.8-eapdf.2/openhtmltopdf-core-1.5.8-eapdf.2.pom",
+      "sha256": "b3c3b613400bd147936234e7c4456a9f0589ada326d667d84ba2f7e8726dd776"
     },
     {
-      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.2.1-eapdf.2/openhtmltopdf-pdfbox-1.2.1-eapdf.2-sources.jar",
-      "sha256": "63ab74f2c7ccc0c5161b6f43427cd3d04bf11046c30e40cc1ca086ff4fc55d99"
+      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.5.8-eapdf.2/openhtmltopdf-pdfbox-1.5.8-eapdf.2-sources.jar",
+      "sha256": "56c6a8153b8157fd8aafb1fba765c50bf6c2d0e00159ea3e56bd7c4bc3c5015f"
     },
     {
-      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.2.1-eapdf.2/openhtmltopdf-pdfbox-1.2.1-eapdf.2.jar",
-      "sha256": "f07b51f76f7e189041a1821219edf0ad47546d7b7180bd5837c50c07616510a4"
+      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.5.8-eapdf.2/openhtmltopdf-pdfbox-1.5.8-eapdf.2.jar",
+      "sha256": "9d28bbe0a3ee243ab003e3fb34c841aeeb5d079362b6de83d478033fc77749f8"
     },
     {
-      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.2.1-eapdf.2/openhtmltopdf-pdfbox-1.2.1-eapdf.2.pom",
-      "sha256": "2b828845fe743a5d5b35d2112a78ef8cbe2bdad1337e4f4a8b6940aba3963c15"
+      "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.5.8-eapdf.2/openhtmltopdf-pdfbox-1.5.8-eapdf.2.pom",
+      "sha256": "1dc59fab2921782026ab30462cce8bf02c764eff1dd685388d51b68db73d3e8d"
     }
   ],
-  "output_timestamp": "2026-12-01T00:00:00Z",
+  "output_timestamp": "2027-01-01T00:00:00Z",
   "packaging": "normalize-jar-v1: fixed ZIP order/time/mode, deterministic Bnd-LastModified/Built-By, omit Build-Jdk patch version; class/resource/source bytes unchanged",
   "layout_guard": {
     "patch": {
@@ -67,30 +67,30 @@
     },
     "base_artifacts": [
       {
-        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.2.1-eapdf.1/openhtmltopdf-core-1.2.1-eapdf.1-sources.jar",
-        "sha256": "e77b8d50b5edc49aa41ff734f85f0f1858dca27e054caa68c8929e4bc99b4f04"
+        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.5.8-eapdf.1/openhtmltopdf-core-1.5.8-eapdf.1-sources.jar",
+        "sha256": "10cdd87705d7d75071edd56d9c0bcd800e66bbb992cddeb0b8edaebbbad14f59"
       },
       {
-        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.2.1-eapdf.1/openhtmltopdf-core-1.2.1-eapdf.1.jar",
-        "sha256": "221088eb075f290ab77be3e2389a8f85e96dc4ccaba9136b32257e25879a5459"
+        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.5.8-eapdf.1/openhtmltopdf-core-1.5.8-eapdf.1.jar",
+        "sha256": "949b45dd9a2b7254113a39e7b1f51f47c9a7501fb73435c26058158f3d288320"
       },
       {
-        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.2.1-eapdf.1/openhtmltopdf-core-1.2.1-eapdf.1.pom",
-        "sha256": "9c4d18b972b6e592fd1322202538633875387cbd5856067efccf4433dffa010b"
+        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-core/1.5.8-eapdf.1/openhtmltopdf-core-1.5.8-eapdf.1.pom",
+        "sha256": "0c06c0975e261fc1210dd6336d3fff6dafdb81b0a12cd5b3472c3bffe3d2361c"
       },
       {
-        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.2.1-eapdf.1/openhtmltopdf-pdfbox-1.2.1-eapdf.1-sources.jar",
-        "sha256": "4619ff75bda7e8a3b5595fe62c7694175932d51c6e11068a816e16a9807ed555"
+        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.5.8-eapdf.1/openhtmltopdf-pdfbox-1.5.8-eapdf.1-sources.jar",
+        "sha256": "03c03e3167010c784e946e422c9ba1eb499e9555fcd4babea5007b15e4554db0"
       },
       {
-        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.2.1-eapdf.1/openhtmltopdf-pdfbox-1.2.1-eapdf.1.jar",
-        "sha256": "22d435bcbbb8d01bb7ea4e989fb9dd76ff44435c2617bf90743514707541185d"
+        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.5.8-eapdf.1/openhtmltopdf-pdfbox-1.5.8-eapdf.1.jar",
+        "sha256": "200d0ae49e628a1c86a12db1f499c3006315e97bfa52baa425a426c65c7fdb0a"
       },
       {
-        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.2.1-eapdf.1/openhtmltopdf-pdfbox-1.2.1-eapdf.1.pom",
-        "sha256": "6a5ac4f0027240847c3a0a838ad18993464ab14c83d6e425c5a38dfd268e0648"
+        "path": "third_party/maven/io/github/openhtmltopdf/openhtmltopdf-pdfbox/1.5.8-eapdf.1/openhtmltopdf-pdfbox-1.5.8-eapdf.1.pom",
+        "sha256": "f0f7872c3cebd368ba6a64eaa0926dc19f59b93d8e93720833fd64e454664f8e"
       }
     ],
-    "base_version": "1.2.1-eapdf.1"
+    "base_version": "1.5.8-eapdf.1"
   }
 }

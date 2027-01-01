@@ -45,3 +45,6 @@ with 2.144% to 7.085% of pixels differing. The two attachment pages had no
 changes at the comparison threshold. All source and attachment fidelity,
 page-count, and standalone Java validation checks passed. The four reviewed
 reference images use the existing rasterizer and comparison threshold.
+
+On January 1, 2027, PyMuPDF 2.1, 2.2, and 2.3 produced identical pixels on
+all six pages of the retained EA-PDF Main 2.8.0-beta.3 acceptance PDFs.

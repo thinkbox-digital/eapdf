@@ -21,7 +21,7 @@ card and reopen the viewer tab.
 
 ## Build and contribute
 
-Use Java 21 and Maven:
+Use Java 21 and Maven 3.9 or later:
 
 ```sh
 mvn -Deapdf.build.directory=/tmp/eapdf-build verify

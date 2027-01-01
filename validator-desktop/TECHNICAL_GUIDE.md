@@ -147,7 +147,7 @@ On Linux, run the desktop smoke test in a virtual display with
 `xvfb-run -a -s '-screen 0 2200x1300x24 -nolisten tcp'` before the Maven command.
 The test runner needs access to the local X11 socket.
 
-The app bundles veraPDF core 1.31.61, pdf-model 1.31.15, parser 1.31.77 and
-validation-model 1.31.250.
+The app bundles veraPDF core 1.31.66, pdf-model 1.31.16, parser 1.31.83 and
+validation-model 1.31.265.
 Versions and the unchanged rule/profile hashes are checked before use. The
 PDF/A library runs directly in Java; no CLI installation is needed.

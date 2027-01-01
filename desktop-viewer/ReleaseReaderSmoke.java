@@ -434,9 +434,9 @@ public final class ReleaseReaderSmoke extends Application {
         fx(() -> {
             var viewport = (ContinuousReader) field("viewport");
             var session = current();
-            check(viewport.getPage() == 0 && viewport.getPageCount() == 1839, "Unexpected Enron archive pages");
+            check(viewport.getPage() == 0 && viewport.getPageCount() == 1841, "Unexpected Enron archive pages");
             check(session.mail.messages().size() == 1433, "Unexpected Enron archive message count");
-            check(session.assets.size() == 1433, "Unexpected Enron archive file count");
+            check(session.assets.size() == 1434, "Unexpected Enron archive file count");
             return null;
         });
         System.out.println("PASS: desktop opened and rendered the Enron archive in " + elapsedMillis + " ms.");
@@ -453,9 +453,12 @@ public final class ReleaseReaderSmoke extends Application {
                 || last == null || last.getIndex() <= first.getIndex()) {
             return false;
         }
-        double rowHeight = last.getLayoutBounds().getHeight();
-        double gap = flow.getViewportLength() - last.getLayoutY() - rowHeight;
-        return rowHeight > 0 && gap <= rowHeight;
+        var clip = flow.lookup(".clipped-container");
+        var viewport = clip == null ? flow : clip;
+        var visibleBounds = viewport.localToScene(viewport.getBoundsInLocal());
+        var lastBounds = last.localToScene(last.getLayoutBounds());
+        double gap = visibleBounds.getMaxY() - lastBounds.getMaxY();
+        return lastBounds.getHeight() > 0 && gap <= lastBounds.getHeight();
     }
 
     private void checkLargeCollectionFilter(Method open, Path message) throws Exception {

@@ -14,7 +14,7 @@ reader controls. The former web service has been removed.
 - PST and MSG compressed RTF headers and stored sizes are checked **before**
   expansion. Nested MSG storage has depth/count bounds before Outlook parsing.
   Existing message/body limits apply; oversized content stops with an explanation.
-  The local POI 6.0.0 `CompressedRTF` override keeps LZFu padding out of the
+  The local POI `CompressedRTF` override keeps LZFu padding out of the
   bytes returned to the MSG parser.
 - The creator checks MSG compound headers and PST index offsets before using
   them. EML and MBOX parsing accepts a leading UTF-8 byte-order mark without
@@ -79,9 +79,9 @@ resource controls use util-linux `prlimit`; other platforms have different contr
 
 [EA-PDF Main 2.8.0-beta.1](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.1)
 includes CycloneDX SBOMs for the published packages. The checked-in
-[runtime inventories](runtime-inventory/DEPENDENCY_LICENSES.md) record an earlier
-build. The SBOMs identify pre-shading JAR hashes separately from application
-artifact hashes. Both extension builds include SBOMs, notices, license source
+[runtime inventories](runtime-inventory/DEPENDENCY_LICENSES.md) record the
+1 January 2027 local maintenance build. The SBOMs identify pre-shading JAR
+hashes separately from application artifact hashes. Both extension builds include SBOMs, notices, license source
 material and hashes. Font and proprietary-branding notices remain
 in `third_party_licenses/`; local renderer corresponding source and replacement
 instructions remain in `docs/RENDERER.md`.

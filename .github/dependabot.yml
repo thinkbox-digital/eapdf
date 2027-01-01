@@ -1,7 +1,7 @@
 version: 2
 updates:
   - package-ecosystem: maven
-    directories: ["/", "/validator-desktop"]
+    directories: ["/", "/desktop-viewer", "/validator-desktop"]
     schedule:
       interval: weekly
     groups:

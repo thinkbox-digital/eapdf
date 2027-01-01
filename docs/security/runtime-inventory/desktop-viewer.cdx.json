@@ -132,13 +132,13 @@
       "type": "library",
       "group": "com.google.errorprone",
       "name": "error_prone_annotations",
-      "version": "2.53.0",
-      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
-      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
+      "version": "2.54.0",
+      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.54.0",
+      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.54.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644"
+          "content": "9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829"
         }
       ],
       "properties": [
@@ -412,13 +412,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-base",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-base@23.0.2",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-base@23.0.2",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-base@21.0.13",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-base@21.0.13",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9a12c46e92d617785fc296251754ae4b406494110d44cbc2a0a018cabe189c5c"
+          "content": "709bbc95904092b7d324403306ad302a5f887294f29948fc2ae291c16cf2e595"
         }
       ],
       "properties": [
@@ -440,13 +440,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-base",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-base@23.0.2?classifier=linux",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-base@23.0.2?classifier=linux",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-base@21.0.13?classifier=linux",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-base@21.0.13?classifier=linux",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "93cf67fe6f0e2c0b6f6b3134aa218b576b144cb5e114d210651b2594a9d15640"
+          "content": "2e48f3e7db2dd60187087fe660167854e4a55f9489f2dce7b5fb920bf3f730bb"
         }
       ],
       "properties": [
@@ -468,13 +468,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-controls",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-controls@23.0.2",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-controls@23.0.2",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-controls@21.0.13",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-controls@21.0.13",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "c83957342e7d3bc858ace6219a091e324fbde29f48f47a785ba313685c17f0e4"
+          "content": "c87221f287e5bafcc0230d7e83f9a04b9e1d208872b35353d1de88887eddf4a3"
         }
       ],
       "properties": [
@@ -496,13 +496,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-controls",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-controls@23.0.2?classifier=linux",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-controls@23.0.2?classifier=linux",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-controls@21.0.13?classifier=linux",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-controls@21.0.13?classifier=linux",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2c10d1e7e9354e1cd573bde2e47a16c72cfb8e86604830ac29cd2b65523fd1ec"
+          "content": "b9689b32529274bd512aaf0028871c857a0e25c723ca3263cb0f79d3b10f4699"
         }
       ],
       "properties": [
@@ -524,13 +524,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-swing",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-swing@23.0.2",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-swing@23.0.2",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-swing@21.0.13",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-swing@21.0.13",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "dd89cf3dcbd633338311981ce117f9b2bdf617f8e5210bebad2a4c6c7ffc7313"
+          "content": "5a44fe4a13e9e11923dbedaac9805b321807250dec06004ea6c0f762afbe70ad"
         }
       ],
       "properties": [
@@ -552,13 +552,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-swing",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-swing@23.0.2?classifier=linux",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-swing@23.0.2?classifier=linux",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-swing@21.0.13?classifier=linux",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-swing@21.0.13?classifier=linux",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "c55286b39f996e53390920a9839293c74eb360650ed38bbe6ecc7fb74ea5160c"
+          "content": "5fa772cdc68b784be6c86eac8139ada2fc14aa8d2733687aa7cbe20687b77257"
         }
       ],
       "properties": [
@@ -608,13 +608,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-graphics",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=linux-aarch64",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=linux-aarch64",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=linux-aarch64",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=linux-aarch64",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b379010b2933a57a3a277f87111dfffa99af37a43250029916dc8d331599ae96"
+          "content": "5d919675ccbd3a2fa3af5fefa13af36d525b4b0927521b89ef8ad160dca4c68d"
         }
       ]
     },
@@ -622,13 +622,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-graphics",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=linux",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=linux",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=linux",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=linux",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "809376faff637c5bbbacbdff710e2e1f9d523c1e344020124a2735aca04daa28"
+          "content": "106f3969512c1279a456a3b931bcfff367d7a916e02d71492adad84651fb1f3f"
         }
       ]
     },
@@ -636,13 +636,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-graphics",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=mac-aarch64",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=mac-aarch64",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=mac-aarch64",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=mac-aarch64",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "774f9d4980980730573e5b56f335203507522b7961953d8ed9a7a32b064c201e"
+          "content": "0b57b97cf0515f5798d775ca9adb01f160cf6d8ab10e3216a015fa27a0ee3317"
         }
       ]
     },
@@ -650,13 +650,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-graphics",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=mac",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=mac",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=mac",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=mac",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b7e1185342dc9a32df7a5ebe9bdee3f4172b619653eb744a3271f64faa1202dc"
+          "content": "7b8949e3867d617c5355737c6000f8b1a424f3470c0b74017bc2bfe659bbb2a9"
         }
       ]
     },
@@ -664,13 +664,13 @@
       "type": "library",
       "group": "org.openjfx",
       "name": "javafx-graphics",
-      "version": "23.0.2",
-      "purl": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=win",
-      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@23.0.2?classifier=win",
+      "version": "21.0.13",
+      "purl": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=win",
+      "bom-ref": "pkg:maven/org.openjfx/javafx-graphics@21.0.13?classifier=win",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "6b5b3041f2735508a8aad23c5795e745d5bf78a0a6aa920bae43ab41ec22d8c2"
+          "content": "42d59a74a1d0fcfae03ecd440db185e76f08b7a65dfc870a0a7eb5bad6d8f2d7"
         }
       ]
     },
@@ -704,12 +704,12 @@
     },
     {
       "type": "file",
-      "name": "eapdf-desktop-viewer-0.13.0.jar",
-      "bom-ref": "artifact:eapdf-desktop-viewer-0.13.0.jar",
+      "name": "eapdf-desktop-viewer-full-0.13.0.jar",
+      "bom-ref": "artifact:eapdf-desktop-viewer-full-0.13.0.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b34dc88a4db33a812d64886649a38638134c77a82c328f02c421fa4513afe716"
+          "content": "749164242e1194ec339b742370bf0580f3fad356e81f016ed046b193b82dd192"
         }
       ]
     }

@@ -26,8 +26,8 @@ PDF.js confirms these are unmodified 1.07.4 fonts in its
 [pinned source README](https://github.com/mozilla/pdf.js/blob/0a4153349dc473ba950fc17941c5ca7eda43c1de/external/standard_fonts/README.md).
 Retain the separate notices and source archive when redistributing the extension.
 
-Development tools are not copied into the extension: TypeScript 7.0.2,
-Playwright and playwright-core 1.65.2 are Apache-2.0. Acorn 8.19.0 is MIT and is used only to select development tests. PDF.js's optional Node canvas
+Development-only dependencies include TypeScript 7.1.2, Playwright 1.66.1, and
+playwright-core 1.66.1 under Apache-2.0. Acorn 8.19.2 uses the MIT license and selects development tests. PDF.js's optional Node canvas
 packages are MIT according to their npm manifests; they are not used or shipped
 by this browser application. Platform-specific optional dependencies remain
 recorded in package-lock.json. Playwright's bundled NOTICE files and third-party

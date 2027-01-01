@@ -8,7 +8,11 @@ on:
 permissions:
   contents: read
 env:
-  MAVEN_ARGS: --settings ${{ github.workspace }}/.github/maven-central-settings.xml
+  MAVEN_ARGS: >-
+    --settings ${{ github.workspace }}/.github/maven-central-settings.xml
+    -Daether.connector.http.retryHandler.count.google-maven-central=5
+    -Daether.connector.http.retryHandler.interval.google-maven-central=10000
+    -Daether.connector.http.retryHandler.intervalMax.google-maven-central=60000
 concurrency:
   group: quality-${{ github.ref }}
   cancel-in-progress: true
@@ -51,9 +55,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.19.0'
+          node-version-file: browser-viewer/.nvmrc
       - run: npm run verify:pdfjs
         working-directory: browser-viewer
       - run: node --test tests/pdfjs-pin.test.mjs
@@ -64,9 +68,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.19.0'
+          node-version-file: browser-viewer/.nvmrc
           cache: npm
           cache-dependency-path: browser-viewer/package-lock.json
       - run: npm ci --ignore-scripts
@@ -98,9 +102,9 @@ jobs:
         browser: [chromium, firefox]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '24.19.0'
+          node-version-file: browser-viewer/.nvmrc
           cache: npm
           cache-dependency-path: browser-viewer/package-lock.json
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

@@ -76,13 +76,13 @@
       "type": "library",
       "group": "com.fasterxml.jackson.core",
       "name": "jackson-core",
-      "version": "2.23.0",
-      "purl": "pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0",
-      "bom-ref": "pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.0",
+      "version": "2.23.1",
+      "purl": "pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.1",
+      "bom-ref": "pkg:maven/com.fasterxml.jackson.core/jackson-core@2.23.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "449798beb4c4ec26de9cc25b39ca2198036883fb905ca968cbef7136d19a25d9"
+          "content": "1c12e69c46a89eef0d503b7e34bf9c9571e7e1d1b01e700b64bfea6f09c9b0c2"
         }
       ],
       "properties": [
@@ -104,13 +104,13 @@
       "type": "library",
       "group": "com.fasterxml.jackson.core",
       "name": "jackson-databind",
-      "version": "2.23.0",
-      "purl": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0",
-      "bom-ref": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.0",
+      "version": "2.23.1",
+      "purl": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.1",
+      "bom-ref": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.23.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "abd1edd2736c764da03fe6cb7a9de70d48dd0a198aed131604c564bff62f9cc1"
+          "content": "cf26cec378c03dd1608031508327240b1c639d12d0a9d1570120ce4c5e3cfb14"
         }
       ],
       "properties": [
@@ -160,13 +160,13 @@
       "type": "library",
       "group": "com.google.errorprone",
       "name": "error_prone_annotations",
-      "version": "2.53.0",
-      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
-      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.53.0",
+      "version": "2.54.0",
+      "purl": "pkg:maven/com.google.errorprone/error_prone_annotations@2.54.0",
+      "bom-ref": "pkg:maven/com.google.errorprone/error_prone_annotations@2.54.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cd2d6921538eaa749a38b026c7a2bebad8c4d461add3177ddc07187755fac644"
+          "content": "9f3877ad183ae1bd881f5fa609e3a912652e93b7b60029aa3b416c28adfa2829"
         }
       ],
       "properties": [
@@ -188,13 +188,13 @@
       "type": "library",
       "group": "com.sun.istack",
       "name": "istack-commons-runtime",
-      "version": "4.2.0",
-      "purl": "pkg:maven/com.sun.istack/istack-commons-runtime@4.2.0",
-      "bom-ref": "pkg:maven/com.sun.istack/istack-commons-runtime@4.2.0",
+      "version": "4.2.1",
+      "purl": "pkg:maven/com.sun.istack/istack-commons-runtime@4.2.1",
+      "bom-ref": "pkg:maven/com.sun.istack/istack-commons-runtime@4.2.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "21025b7a096ef93f74de659c1be5990fa0c24e59a0f98a706e392e7088725ff6"
+          "content": "ec9c4342ae69cff3f77c556250ec1dddedd46de479b7f484d17695e396bd1fb9"
         }
       ],
       "properties": [
@@ -706,13 +706,13 @@
       "type": "library",
       "group": "org.apache.poi",
       "name": "poi",
-      "version": "6.0.0",
-      "purl": "pkg:maven/org.apache.poi/poi@6.0.0",
-      "bom-ref": "pkg:maven/org.apache.poi/poi@6.0.0",
+      "version": "6.0.1",
+      "purl": "pkg:maven/org.apache.poi/poi@6.0.1",
+      "bom-ref": "pkg:maven/org.apache.poi/poi@6.0.1",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "4977f1ae04e1c77e42c81dd94cca008e0d81ff8d0daa8b85e2a0740c3c1da3cc"
+          "content": "fbe7a04ba7e060b12422ac23186ca004f99055d9fcfb3a895be42c887a4fa54d"
         }
       ],
       "properties": [
@@ -830,13 +830,13 @@
       "type": "library",
       "group": "org.verapdf",
       "name": "core",
-      "version": "1.31.61",
-      "purl": "pkg:maven/org.verapdf/core@1.31.61",
-      "bom-ref": "pkg:maven/org.verapdf/core@1.31.61",
+      "version": "1.31.66",
+      "purl": "pkg:maven/org.verapdf/core@1.31.66",
+      "bom-ref": "pkg:maven/org.verapdf/core@1.31.66",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ab2ac1f9d7a84b64f0ab19c27e060a57552fc6dfe9f9c2587add05900ab95b3b"
+          "content": "0a1efd4724dc21c3262a7b68b3d9a38d2a1947ad6108724d4e96e41d0d0c4e8b"
         }
       ],
       "properties": [
@@ -864,13 +864,13 @@
       "type": "library",
       "group": "org.verapdf",
       "name": "feature-reporting",
-      "version": "1.31.250",
-      "purl": "pkg:maven/org.verapdf/feature-reporting@1.31.250",
-      "bom-ref": "pkg:maven/org.verapdf/feature-reporting@1.31.250",
+      "version": "1.31.265",
+      "purl": "pkg:maven/org.verapdf/feature-reporting@1.31.265",
+      "bom-ref": "pkg:maven/org.verapdf/feature-reporting@1.31.265",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "efc0b07d1c11268f3813ff8723946b498ce90095bc47b30367d4c766a9da6dc0"
+          "content": "cc961d878e0a4199a3aeb56135713ab2be071dd37f814fd0986470ae0044a246"
         }
       ],
       "properties": [
@@ -898,13 +898,13 @@
       "type": "library",
       "group": "org.verapdf",
       "name": "metadata-fixer",
-      "version": "1.31.250",
-      "purl": "pkg:maven/org.verapdf/metadata-fixer@1.31.250",
-      "bom-ref": "pkg:maven/org.verapdf/metadata-fixer@1.31.250",
+      "version": "1.31.265",
+      "purl": "pkg:maven/org.verapdf/metadata-fixer@1.31.265",
+      "bom-ref": "pkg:maven/org.verapdf/metadata-fixer@1.31.265",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "a55c7e8939d885f6d5ed5aa45eade4b9af8161ac015079db0b1f1b197f5debc4"
+          "content": "5f8cdb2c7ac072e80d2dd044042143be4cb0eab0621e95b243a5f4d8846748ed"
         }
       ],
       "properties": [
@@ -932,13 +932,13 @@
       "type": "library",
       "group": "org.verapdf",
       "name": "parser",
-      "version": "1.31.77",
-      "purl": "pkg:maven/org.verapdf/parser@1.31.77",
-      "bom-ref": "pkg:maven/org.verapdf/parser@1.31.77",
+      "version": "1.31.83",
+      "purl": "pkg:maven/org.verapdf/parser@1.31.83",
+      "bom-ref": "pkg:maven/org.verapdf/parser@1.31.83",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "dc647312845649869964fd35724f2e6fe63c4416cd4fd5921fd859dc9fe9ed37"
+          "content": "da2ec607fabe4a0309e777f76970046a23901bf30a820d1b053098c74ee337b0"
         }
       ],
       "properties": [
@@ -966,13 +966,13 @@
       "type": "library",
       "group": "org.verapdf",
       "name": "pdf-model",
-      "version": "1.31.15",
-      "purl": "pkg:maven/org.verapdf/pdf-model@1.31.15",
-      "bom-ref": "pkg:maven/org.verapdf/pdf-model@1.31.15",
+      "version": "1.31.16",
+      "purl": "pkg:maven/org.verapdf/pdf-model@1.31.16",
+      "bom-ref": "pkg:maven/org.verapdf/pdf-model@1.31.16",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "592f589721ac82e09b11fe89125984e15b5e7f16ea21372636beada6d008e35a"
+          "content": "a0e95db7b238ca030d3a92972666995d134784f38eb962a5eabc069a51569715"
         }
       ],
       "properties": [
@@ -1000,13 +1000,13 @@
       "type": "library",
       "group": "org.verapdf",
       "name": "validation-model",
-      "version": "1.31.250",
-      "purl": "pkg:maven/org.verapdf/validation-model@1.31.250",
-      "bom-ref": "pkg:maven/org.verapdf/validation-model@1.31.250",
+      "version": "1.31.265",
+      "purl": "pkg:maven/org.verapdf/validation-model@1.31.265",
+      "bom-ref": "pkg:maven/org.verapdf/validation-model@1.31.265",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e33ba3032d7f98151a5eb5b60793a9c6936db0d72588c2ff1c1b3be2e750b4fe"
+          "content": "758e1ec5f660147df65ecd472c9f401b07b944fa5bdfaadbaa95f85745863f7d"
         }
       ],
       "properties": [
@@ -1034,13 +1034,13 @@
       "type": "library",
       "group": "org.verapdf",
       "name": "verapdf-xmp-core",
-      "version": "1.31.61",
-      "purl": "pkg:maven/org.verapdf/verapdf-xmp-core@1.31.61",
-      "bom-ref": "pkg:maven/org.verapdf/verapdf-xmp-core@1.31.61",
+      "version": "1.31.66",
+      "purl": "pkg:maven/org.verapdf/verapdf-xmp-core@1.31.66",
+      "bom-ref": "pkg:maven/org.verapdf/verapdf-xmp-core@1.31.66",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "baf9f1cc152d27d99557228bd929cdfdf8fb56c1530e2ed2cb7f320a6ee6092f"
+          "content": "2417fea32d7bffae344cd555f3f0995dcf6bd22c1c10f0d8af7ef49a98519aec"
         }
       ],
       "properties": [
@@ -1149,7 +1149,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f411d5533649bc1f60a2a9296476c8586a5ba75d4c8a74606f6b2083a2ae4ac1"
+          "content": "7071ff9383c3ac4f52223641653e00bef1e61def9a33d9c2ade4053252e1542a"
         }
       ]
     }

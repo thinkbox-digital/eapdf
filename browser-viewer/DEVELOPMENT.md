@@ -17,14 +17,19 @@ npm test
 npm run package:beta
 ```
 
+If the agent's Node runtime configures a read-only npm cache, run the commands
+with `NPM_CONFIG_CACHE=/tmp/eapdf-npm-cache` to use a writable cache.
+
 Full Chromium and Firefox packages appear in `releases/`. Run
 `npm run build:even-more-lite` to build the Even More Lite variant from Main.
 
 ## Tests
 
 `npm test` runs the full unit and Chromium suites. `npm run test:firefox` covers
-Firefox. The independent PDF inspection checks use Python and
-`reference/requirements.txt`; run them with `npm run test:m1`.
+Firefox. Run the independent PDF inspection checks with `npm run test:m1` using
+the Python pins in `reference/requirements.txt`.
+Activate an environment with those Python requirements before `npm test` so the
+Chromium smoke tests can generate their PDF fixtures.
 The inspection provenance records exact package versions and source hashes. After
 changing those requirements, install the complete pins in an isolated CPython 3.12
 environment and run `python -B reference/fixtures.py --write`. Review the manifest

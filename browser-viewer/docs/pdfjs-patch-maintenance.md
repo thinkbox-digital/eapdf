@@ -37,7 +37,7 @@ upstream 931-package development toolchain. The extension is entirely local.
 
 ## Clean source reproduction
 
-Use Node 24.19.0 and npm 11.17.0, with Git, curl and tar available:
+Use Node 24.24.0 and npm 11.21.3, with Git, curl and tar available:
 
 ```sh
 npm run verify:pdfjs
