@@ -68,7 +68,7 @@ twice. Redistribution/source/relinking review remains release-specific.
 
 ### LGPL 2.1 or later
 
-- `io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.2.1-eapdf.2`
+- `io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.5.8-eapdf.2`
 
 This is the one runtime dependency that makes commercial redistribution more
 complex than a pure Apache/MIT/EPL stack. The project itself can still be
@@ -191,9 +191,9 @@ The creator and Java validator bundle FontBox 3.0.8-eapdf.1 under Apache License
 
 ## Patched OpenHTMLtoPDF build
 
-EA-PDF builds the OpenHTMLtoPDF 1.2.1 core and PDFBox modules with four
+EA-PDF builds the OpenHTMLtoPDF 1.5.8 core and PDFBox modules with four
 rebased rendering patches and a layout allocation guard. Version
-`1.2.1-eapdf.2` identifies the patched build.
+`1.5.8-eapdf.2` identifies the patched build.
 Patch sources, immutable provenance, checksums and corresponding source JARs
 are supplied under `third_party/openhtmltopdf/` and `third_party/maven/`.
 The upstream LGPL-2.1-or-later license continues to apply. Rebuilding and

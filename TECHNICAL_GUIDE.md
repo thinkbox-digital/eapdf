@@ -1,7 +1,7 @@
 # Technical guide
 
-[EA-PDF Main 2.8.0-beta.3](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.3)
-includes the Creator, Validator, Desktop Viewer 0.15.2, and Full browser reader 1.24.0.
+[EA-PDF Main 2.8.0-beta.4](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.4)
+includes the Creator, Validator, Desktop Viewer 0.15.3, and Full browser reader 1.25.0.
 
 ## From the command line
 
@@ -21,7 +21,7 @@ card and reopen the viewer tab.
 
 ## Build and contribute
 
-Use Java 21 and Maven:
+Use Java 21 and Maven 3.9 or later:
 
 ```sh
 mvn -Deapdf.build.directory=/tmp/eapdf-build verify
@@ -30,6 +30,8 @@ mvn -Deapdf.build.directory=/tmp/eapdf-build verify
 On the local Linux workstation, if `mvn` is missing from PATH, use
 Java 21 from `/usr/lib/jvm/java-21-openjdk-amd64` and Maven from
 `/media/lepore/Work/thinkbox/idea-IU-262.10968.63/plugins/maven-plugin/lib/maven3/bin`.
+The Maven 3.9.10 wrapper distribution under `~/.m2/wrapper/dists` can package
+all three desktop apps offline after the current dependencies have been cached.
 If Maven 3.9.16 cannot resolve its default plugins offline, copy each POM
 beside its original and pass the copy to Maven with `-f`. Pin
 `maven-resources-plugin` to 3.3.1 and, for the viewer, pin

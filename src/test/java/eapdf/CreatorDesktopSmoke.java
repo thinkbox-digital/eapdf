@@ -70,6 +70,9 @@ public final class CreatorDesktopSmoke {
         .filter(candidate -> findOrNull(candidate, JButton.class, b -> b.getText().equals("Convert Local Input")) != null)
         .findFirst().orElseThrow(() -> new AssertionError("Creator did not show its window")));
     try {
+      JLabel heading = onEdt(() -> find(frame, JLabel.class, label -> "EA-PDF Desktop Converter".equals(label.getText())));
+      require(onEdt(() -> heading.getFont().isBold() && heading.getFont().getSize() == 24),
+          "Creator must retain the standard-print heading");
       Container local = onEdt(() -> {
         JTabbedPane tabs = find(frame, JTabbedPane.class, t -> t.indexOfTab("Local Email") >= 0);
         return (Container) tabs.getComponentAt(tabs.indexOfTab("Local Email"));
@@ -97,7 +100,8 @@ public final class CreatorDesktopSmoke {
         require(!mailbox.isEnabled(), "EML input enabled mailbox embedding");
         profile.setSelectedIndex(0);
         input.setText("");
-        find(local, JCheckBox.class, box -> box.getText().startsWith("Accessibility")).setSelected(true);
+        find(local, JCheckBox.class, box -> box.getText().startsWith("Accessibility")).setSelected(false);
+        find(local, JCheckBox.class, box -> box.getText().equals("Embed searchable index")).setSelected(false);
         find(local, JCheckBox.class, box -> box.getText().equals("Sign output")).setSelected(false);
       });
       require(errorDialog(frame, run::doClick).contains("Choose a local email"), "Creator accepted empty input");

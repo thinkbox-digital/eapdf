@@ -44,18 +44,20 @@ Remove these task-owned temporary directories when finished.
 
 ## Publish
 
-The **Documentation** Actions workflow builds pull requests without publishing.
-A push to `main` builds the current Full Desktop Viewer, opens the Planning
-Meeting 1c collection, and captures its first email. GitHub Pages deploys the screenshot
-with the website homepage. The repository README displays the checked-in capture.
+The **Documentation** Actions workflow builds the current Full Desktop Viewer,
+opens the Planning Meeting 1c collection, and captures its first email on pull
+requests and pushes to `main`. GitHub Pages deploys the screenshot with the website
+homepage. The repository README displays the checked-in capture.
 Maintainers can also run it manually. The deployment job alone has Pages and OIDC
 write permissions; it runs only from `main`, never from pull requests.
 
 To refresh the checked-in README image on x86-64 Linux with a graphical display,
 build the current viewer with `desktop-viewer/package.sh`, then run
 `bash scripts/manual/capture-readme.sh /path/to/full-desktop-viewer.jar`.
-The script uses default viewer settings. For Xvfb, use a 1920×1200×24 screen
-as in the workflow. Use a temporary `EAPDF_VIEWER_DIST` when refreshing the screenshot.
+The script uses default viewer settings and software rendering. For Xvfb, use
+`-screen 0 1920x1200x24 -nolisten tcp -noreset -extension GLX` as in the workflow.
+Disabling GLX avoids NVIDIA EGL startup crashes on affected hosts. Use a temporary
+`EAPDF_VIEWER_DIST` when refreshing the screenshot.
 
 Pages settings must use **GitHub Actions** as the build source. The `github-pages`
 environment records deployments. A failed build does not replace the live site.

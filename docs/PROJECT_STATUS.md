@@ -1,26 +1,38 @@
 # Project status
 
+The Creator, Validator, and Desktop Viewer use KDialog for file selection on
+KDE. The Creator gives conversion status its own row, and the Desktop Viewer
+wraps its toolbar and footer on narrow windows. The Validator shows the
+expected rule and the observed values in its Finding pane.
+
 The desktop viewer opens a configured PDF Portfolio member before revealing the PDF pane. The shared first-frame fixture also exercises a missing member.
 The standalone browser build records the source revision and exposes the same reader interface as the unified viewer.
 
-**Dependency update, December 16, 2026.** Main uses Apache POI 6.0.1 and the
-December Gmail API client. The Java Validator uses veraPDF validation-model
-1.31.254, parser 1.31.78 and core 1.31.64. Its local BaseValidator now accepts
-the upstream per-job limit on displayed results while retaining lazy diagnostic
-paths and disk-backed storage. The upstream sources for the five other veraPDF
-overrides and POI’s CompressedRTF were unchanged.
-
-The standalone validator passed all four signed-index fixtures. The EML, MSG
-and MBOX conversion checks passed, including visual checks and PDF validation.
-The Full browser packages use Node 24.24.0 and npm 11.21.3 for builds, with
-Playwright 1.66.0 for testing. See the [runtime inventories](security/runtime-inventory/DEPENDENCY_LICENSES.md).
-
-The Creator retains OpenHTMLtoPDF 1.2.1-eapdf.2 with its five EA-PDF patches.
+**Dependency update, 1 January 2027.** The Creator and Validator use Apache POI
+6.0.1. The Validator uses veraPDF core and XMP core 1.31.66, parser 1.31.83,
+PDF model 1.31.16, and validation model 1.31.265. The validator's local
+`BaseValidator` implements the upstream failure-reporting limit API.
+The Creator uses OpenHTMLtoPDF 1.5.8-eapdf.2 with all five EA-PDF patches.
 See the [renderer patch review](RENDERER.md#dependency-provenance).
+Full veraPDF PDF/UA-2 machine checks passed on 24 PDFs, including all six
+profiles from fixture and real EML inputs and all eight collection children.
+Real-input regressions passed EA-PDF and PDF/A-4f validation and preserved
+extracted text and retained bytes. Compared with the previous renderer,
+24 of 26 page rasters were byte-identical. The two collection covers had
+a 0.38-point vertical shift in some text.
+
+The veraPDF parser and validation-model sources underlying the remaining
+local overrides matched their previous upstream versions.
+
+In December 2026, a clean OpenHTMLtoPDF build matched the locked artifacts.
+Arlington 1.30.4 retained both EA-PDF adapters with identical patched-source
+hashes. All three editions passed their Creator, Java Validator and Desktop
+Viewer builds, Python dependency checks, and a PDF.js canvas smoke test using
+the pinned Node and npm versions.
 
 JAXB 2.3.2 retains the established packaging. Version 2.3.9 introduces
 overlapping Istack classes and overlaps with Secure's TXW runtime.
-The Desktop Viewer remains on JavaFX 23.0.2 for Java 21 compatibility; JavaFX 27 requires JDK 25.
+The Desktop Viewer uses JavaFX 21.0.13 from the maintained JavaFX 21 LTS line and runs on Java 21.
 
 **Current bug fix.** Creator, Java validator, and Desktop Viewer builds use the
 PDFBox 3.0.8-eapdf.2 backport for CID width ranges. The viewer releases its
@@ -33,19 +45,16 @@ collection child. The gate also runs the packaged Creator and Validator GUIs and
 Viewer JAR. GitHub publication through the acceptance workflow uses the packages
 and checksums from the successful job.
 
-Main release **2.8.0-beta.3** includes the Full browser reader **1.24.0** and
-Desktop Viewer **0.15.2**.
-[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.3) ·
-[Release notes](releases/2.8.0-beta.3.md) · [Code layout](ARCHITECTURE.md)
+Main release **2.8.0-beta.4** includes the Full browser reader **1.25.0** and
+Desktop Viewer **0.15.3**.
+[Downloads](https://github.com/thinkbox-digital/eapdf/releases/tag/v2.8.0-beta.4) ·
+[Release notes](releases/2.8.0-beta.4.md) · [Code layout](ARCHITECTURE.md)
 
-The December 14 desktop checks exercised KDE file selection in the Creator,
-Validator, and Desktop Viewer. The Validator opened the sample PDF and saved a
-JSON report through the KDE picker. The Creator selected both an email file
-and a folder. Windows and macOS use their platform pickers.
-
-The 2.7.0-beta.5 qualification passed 555 Creator tests, 228 Java Validator
-tests, and 28 Python regression tests. The Creator and Validator suites skipped
-8 and 96 tests respectively.
+The 1 January 2027 maintenance build passed 571 Creator tests, 239 Java
+Validator tests including packaged JAR checks, and 28 Python regression
+tests. The Creator and Validator suites skipped 8 and 96 tests respectively.
+Local package acceptance passed all six EA-PDF profiles with the Creator and
+Validator GUIs, Desktop Viewer, and the Full reader in Chromium and Firefox.
 
 The creator removes the separate PST transport header file.
 It still reads the stored header to populate message fields and embeds the
@@ -89,6 +98,37 @@ validator and Even More Lite reader.
 - **Bug fixes.** The creator releases staged records earlier and stops stalled
   MBOX workers. Validation reports malformed stream encodings and respects
   inherited worker limits. Both viewers bound the work needed to inspect files.
+
+## Roadmap
+
+### Exchange Online import (proposed)
+
+- **Pilot.** Add read-only import from the signed-in user's primary Microsoft 365
+  mailbox. Let users select folders and a date range and use any of the six
+  existing EA-PDF profiles. Use a tenant-owned Entra app registration with
+  browser sign-in through MSAL4J, delegated `Mail.Read`, and an in-memory token
+  cache for each run. Deliver the CLI first, then use the same conversion entry
+  point in an **Exchange Online** tab in the Creator.
+- **Import.** Traverse the visible folder tree with Microsoft Graph v1.0. Follow
+  pagination, use immutable message IDs, bound concurrent downloads, and honor
+  `Retry-After`. Report failed or missing messages and flag incomplete exports.
+  Download each message as MIME via `GET /me/messages/{id}/$value`, pass it to the
+  EML reader, and preserve the Exchange folder path for collection grouping.
+  [Microsoft Graph MIME export](https://learn.microsoft.com/en-us/graph/outlook-get-mime-message)
+- **Release criteria.** Label retained `.eml` files **MIME exported from Exchange
+  Online** and verify their SHA-256 hashes against the Graph response bytes. The
+  hashes establish the integrity of the exported MIME. Fidelity to the original
+  transport message requires separate evidence. Test inline images, nested
+  messages, signed and protected mail, and cloud-linked attachments in a pilot
+  tenant. Use the standalone Java validator and fixtures to check all six
+  profiles, folder grouping, isolated output, and incomplete-export reporting.
+
+Shared mailboxes are a follow-up using delegated `Mail.Read.Shared`. For Online
+Archive and on-premises mailboxes, use EA-PDF's existing PST import where a PST
+export is available.
+[Shared mailbox access](https://learn.microsoft.com/en-us/graph/outlook-share-messages-folders) ·
+[Online Archive limitation](https://learn.microsoft.com/en-us/graph/api/resources/mail-api-overview?view=graph-rest-1.0) ·
+[Hybrid REST retirement](https://learn.microsoft.com/en-us/graph/hybrid-rest-support)
 
 ## Previous release, 25 November 2026
 
@@ -260,7 +300,7 @@ Java 21 or later and bundles JavaFX for supported host platforms.
 The tested desktop environment is mainly Linux with Java 21. Reader extensions
 are unsigned; Firefox installation is temporary. Browser-store distribution,
 other desktop platforms, live Gmail onboarding and human accessibility review
-still need separate checks. PDF/UA machine checks are not a human review.
+still need separate checks. PDF/UA-2 machine checks are not a human review.
 
 A file opening successfully does not prove preservation or conformance.
 Large-file limits are not a promise that every allowed file will fit in memory.

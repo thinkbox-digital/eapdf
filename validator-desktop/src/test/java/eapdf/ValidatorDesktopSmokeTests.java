@@ -79,7 +79,7 @@ class ValidatorDesktopSmokeTests {
         assertEquals(4, table.getColumnCount());
         var screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
         assertTrue(frame.getWidth() <= screen.width);
-        assertEquals(Math.clamp(screen.height - 60, Math.min(650, screen.height), 1320), frame.getHeight());
+        assertEquals(Math.clamp(screen.height - 60, Math.min(650, screen.height), 1100), frame.getHeight());
         assertTrue(status.isShowing());
         assertTrue(status.isOpaque());
         assertTrue(SwingUtilities.convertPoint(status, 0, 0, frame).y < SwingUtilities.convertPoint(table, 0, 0, frame).y);

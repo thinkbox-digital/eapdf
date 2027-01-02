@@ -102,7 +102,7 @@ and the beta resource/interoperability checks. Regenerate the SBOM, file hashes
 and ZIPs. Do not update dependency versions or frozen expectations merely to
 silence failures.
 
-On 2026-12-05, `npm audit` returned `found 0 vulnerabilities`. The lockfile pins
+On 2027-01-01, `npm audit` reported zero known vulnerabilities. The lockfile pins
 `pdfjs-dist` at 6.5.438, above the 6.2.108 fix for
 [CVE-2026-16633](https://github.com/mozilla/pdf.js/security/advisories/GHSA-hq66-cqwq-w95j).
 The build excludes the scripting interpreter. The lockfile also pins

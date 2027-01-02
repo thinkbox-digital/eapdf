@@ -10,10 +10,10 @@ Generated from resolved Maven POMs. Review packaged notices, local patches and c
 | Creator | com.github.bbottema:rtf-to-html | 2.0.3 | The Apache Software License, Version 2.0 |
 | Creator | com.github.virtuald:curvesapi | 1.08 | BSD License |
 | Creator | com.google.api-client:google-api-client | 2.9.4 | The Apache Software License, Version 2.0 |
-| Creator | com.google.api:api-common | 2.76.0 | BSD-3-Clause |
+| Creator | com.google.api:api-common | 2.77.0 | BSD-3-Clause |
 | Creator | com.google.apis:google-api-services-gmail | v1-rev20261201-2.9.4 | The Apache Software License, Version 2.0 |
-| Creator | com.google.auth:google-auth-library-credentials | 1.60.0 | BSD New license |
-| Creator | com.google.auth:google-auth-library-oauth2-http | 1.60.0 | BSD New license |
+| Creator | com.google.auth:google-auth-library-credentials | 1.61.0 | BSD New license |
+| Creator | com.google.auth:google-auth-library-oauth2-http | 1.61.0 | BSD New license |
 | Creator | com.google.auto.value:auto-value-annotations | 1.11.1 | Apache 2.0 |
 | Creator | com.google.code.findbugs:jsr305 | 3.0.2 | The Apache Software License, Version 2.0 |
 | Creator | com.google.code.gson:gson | 2.15.0 | Apache-2.0 |
@@ -33,8 +33,8 @@ Generated from resolved Maven POMs. Review packaged notices, local patches and c
 | Creator | commons-io:commons-io | 2.22.0 | Apache-2.0 |
 | Creator | commons-logging:commons-logging | 1.4.0 | Apache-2.0 |
 | Creator | de.rototor.pdfbox:graphics2d | 3.0.5 | Apache License, Version 2.0 |
-| Creator | io.github.openhtmltopdf:openhtmltopdf-core | 1.2.1-eapdf.2 | GNU Lesser General Public License (LGPL), version 2.1 or later |
-| Creator | io.github.openhtmltopdf:openhtmltopdf-pdfbox | 1.2.1-eapdf.2 | GNU Lesser General Public License (LGPL), version 2.1 or later |
+| Creator | io.github.openhtmltopdf:openhtmltopdf-core | 1.5.8-eapdf.2 | GNU Lesser General Public License (LGPL), version 2.1 or later |
+| Creator | io.github.openhtmltopdf:openhtmltopdf-pdfbox | 1.5.8-eapdf.2 | GNU Lesser General Public License (LGPL), version 2.1 or later |
 | Creator | io.grpc:grpc-api | 1.86.0 | Apache 2.0 |
 | Creator | io.grpc:grpc-context | 1.86.0 | Apache 2.0 |
 | Creator | io.opencensus:opencensus-api | 0.31.1 | The Apache License, Version 2.0 |
@@ -94,12 +94,12 @@ Generated from resolved Maven POMs. Review packaged notices, local patches and c
 | Java validator | org.eclipse.angus:angus-activation | 2.0.3 | EDL 1.0 |
 | Java validator | org.eclipse.angus:angus-mail | 2.0.5 | EPL 2.0; GPL2 w/ CPE; EDL 1.0 |
 | Java validator | org.mozilla:rhino | 1.7.15.1 | Mozilla Public License, Version 2.0 |
-| Java validator | org.verapdf:core | 1.31.64 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:feature-reporting | 1.31.254 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:metadata-fixer | 1.31.254 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:parser | 1.31.78 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:pdf-model | 1.31.15 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:validation-model | 1.31.254 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
-| Java validator | org.verapdf:verapdf-xmp-core | 1.31.64 | BSD 3-Clause License |
+| Java validator | org.verapdf:core | 1.31.66 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:feature-reporting | 1.31.265 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:metadata-fixer | 1.31.265 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:parser | 1.31.83 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:pdf-model | 1.31.16 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:validation-model | 1.31.265 | GNU General Public License, version 3 (GPL-3.0); Mozilla Public License 2.0 (MPL-2.0) |
+| Java validator | org.verapdf:verapdf-xmp-core | 1.31.66 | BSD 3-Clause License |
 | Java validator | org.xmlresolver:xmlresolver | 6.1.0 | Apache License version 2.0 |
 | Java validator | org.xmlresolver:xmlresolver | 6.1.0 | Apache License version 2.0 |

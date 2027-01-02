@@ -220,9 +220,10 @@ final class PortfolioView {
             table = makeTable(sort);
             layout.getSelectionModel().select(initial);
             layout.setAccessibleText("Portfolio layout");
-            filter.setPromptText("Filter files and metadata");
+            filter.setPromptText("Filter files…");
             filter.setAccessibleText("Filter portfolio files and metadata");
-            filter.setPrefColumnCount(18);
+            filter.setTooltip(new Tooltip("Filter files and metadata"));
+            filter.setPrefColumnCount(8);
             iconButton(back, "Previous folder", "left");
             iconButton(forward, "Next folder", "right");
             iconButton(up, "Up one folder", "up");

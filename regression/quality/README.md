@@ -52,3 +52,6 @@ second page and the EML and MBOX pages matched the existing images at the
 gate’s per-pixel threshold. The reviewed MSG first page is the updated
 baseline. The page counts and original email, mailbox, and attachment bytes
 passed their separate checks.
+
+On January 1, 2027, PyMuPDF 2.1, 2.2, and 2.3 produced identical pixels on
+all six pages of the retained EA-PDF Main 2.8.0-beta.3 acceptance PDFs.

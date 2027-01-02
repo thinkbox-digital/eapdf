@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Email preservation FAQ | EA-PDF Main</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; border-top: .4rem solid #216357; color: #1f343e; background: #fff; font: 1.05rem/1.6 system-ui, sans-serif; }
+    header, main, footer { max-width: 56rem; margin: auto; padding: 0 clamp(1rem, 4vw, 3rem); }
+    nav ul { display: flex; flex-wrap: wrap; gap: .3rem 1.35rem; padding: 0; list-style: none; }
+    header { padding-top: .75rem; }
+    header p, footer { color: #475d64; }
+    h1, h2, h3 { line-height: 1.22; color: #153e46; }
+    h1, h2 { font-family: Georgia, serif; }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.25rem); margin: 1.4rem 0 .35rem; }
+    h2 { font-size: 1.75rem; margin: 2.6rem 0 1.1rem; border-top: 1px solid #a8bdb7; padding-top: 1.25rem; }
+    h3 { font-size: 1.16rem; margin: 1.6rem 0 .3rem; }
+    p { margin: .4rem 0 .9rem; }
+    a { color: #185a65; text-underline-offset: .17em; }
+    a:focus-visible { outline: 3px solid #ab5325; outline-offset: 3px; }
+    code { font-size: .91em; overflow-wrap: anywhere; }
+    .scope { font-size: .91rem; }
+    .contents { background: #eef5f2; padding: .35rem 1rem; margin: 1.4rem 0; }
+    table { border-collapse: collapse; width: 100%; margin: .8rem 0; }
+    caption { text-align: left; font-weight: 650; padding-bottom: .35rem; }
+    th, td { padding: .55rem .65rem; text-align: left; vertical-align: top; border-bottom: 1px solid #c5d3ce; }
+    thead th { background: #eef5f2; } tbody th { white-space: nowrap; }
+    dt { font-weight: 650; margin-top: .65rem; } dd { margin-left: 0; }
+    footer { margin-top: 2rem; padding-top: .75rem; padding-bottom: 2rem; border-top: 1px solid #a8bdb7; }
+    @media (max-width: 36rem) { th, td { padding: .35rem; } }
+    @media print {
+      body { border: 0; font-size: 10.5pt; } header, main, footer { max-width: none; padding: 0; }
+      nav, footer { display: none; } h1, h2, h3, caption { break-after: avoid; }
+      tr { break-inside: avoid; } a { color: inherit; } h2 { margin-top: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <nav aria-label="Preservation guides"><ul>
+    <li><a href="#main">Skip to questions</a></li>
+    <li><a href="best-practices.html">Best practices</a></li>
+    <li><a href="manual/user-manual.html">User manual</a></li>
+  </ul></nav>
+  <h1>Email preservation FAQ</h1>
+  <p class="scope">EA-PDF Main · Checkout <code>2ee5248</code>, version 2.8.0-beta.1 · Reviewed 9 December 2026</p>
+</header>
+<main id="main">
+  <p>Keep the email as it arrived, the PDF made from it, and the evidence connecting the two. Each answers a different question a future researcher may ask about the record.</p>
+  <nav class="contents" aria-label="Question topics"><ul>
+    <li><a href="#capture">Capture and profile choice</a></li>
+    <li><a href="#fidelity">Fidelity and context</a></li>
+    <li><a href="#assessment">Validation and trust</a></li>
+    <li><a href="#access">Researcher access</a></li>
+    <li><a href="#appraisal">Questions for the repository</a></li>
+  </ul></nav>
+
+  <section id="capture">
+    <h2>Capture and profile choice</h2>
+    <h3>What should we accession when a donor delivers a mailbox?</h3>
+    <p>Keep the delivered file, its transfer and access terms, and a checksum taken at intake. Main creates a PDF 2.0 representation targeting PDF/A-4f, with email metadata and links between messages and files. The original mailbox can answer later questions about native properties, folder membership or a message the export missed. Record which object your repository treats as authoritative for each purpose. <a href="manual/user-manual.html#basics">Main format guide</a> · <a href="https://pdfa.org/resource/ea-pdf/">PDF Association EA-PDF specification</a></p>
+
+    <h3 id="source-by-format">Which bytes does a retained-source profile actually carry?</h3>
+    <table>
+      <caption>Source available in a successful 1s, 1m or 1c conversion</caption>
+      <thead><tr><th scope="col">Input</th><th scope="col">What the source represents</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">EML</th><td>The original message file, including its MIME encoding. Compare the extracted source with the intake file by SHA-256.</td></tr>
+        <tr><th scope="row">MSG</th><td>The original Outlook message file. Its rendered body and mapped addresses are interpretations of the stored properties. Check those separately.</td></tr>
+        <tr><th scope="row">MBOX</th><td>An EML exported from each mailbox entry. Entry framing, padding and quoting belong to the container. Main records the entry position and hashes for the raw and exported representations.</td></tr>
+        <tr><th scope="row">PST</th><td>An EML reconstructed from each selected Outlook message. Native properties can carry more detail. For example, the reconstructed Sent value can lose fractional seconds.</td></tr>
+        <tr><th scope="row">Gmail</th><td>The raw message returned by the Gmail API for each selected ID. Keep acquisition evidence for the account, selection and labels to explain the scope of the export.</td></tr>
+      </tbody>
+    </table>
+    <p>For local PST or MBOX input, Main can also embed the complete mailbox in <strong>1m or 1c</strong>. Select <strong>Embed source mailbox</strong> or pass <code>--embed-source-mailbox</code>. This is opt-in and can substantially enlarge the PDF or expose other mailbox contents. Keep the separately accessioned container and verify an embedded copy against its hash. <a href="manual/user-manual.html#command-line">Creator options</a> · <a href="../src/main/java/eapdf/MboxReadInventory.java">MBOX inventory checks</a></p>
+
+    <h3 id="profiles">Which profile fits the intended use?</h3>
+    <table>
+      <caption>Choose a reading arrangement, then decide which payloads may travel</caption>
+      <thead><tr><th scope="col">Arrangement</th><th scope="col">With source and available native attachments</th><th scope="col">Isolated</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Single</th><td><strong>1s</strong> · One PDF per message. Useful for item-level access conditions.</td><td><strong>1si</strong> · Same layout.</td></tr>
+        <tr><th scope="row">Merged</th><td><strong>1m</strong> · Two or more messages in one continuous PDF for sequential reading.</td><td><strong>1mi</strong> · Same layout.</td></tr>
+        <tr><th scope="row">Collection</th><td><strong>1c</strong> · An outer PDF with separately openable email PDFs. Useful for navigating folders and members.</td><td><strong>1ci</strong> · Same layout.</td></tr>
+      </tbody>
+    </table>
+    <p>In the three isolated profiles Main omits source messages and native attachment contents. Descriptions, zero-byte placeholders and images rendered on the page can remain. Apply your disclosure review to the actual output. <a href="manual/user-manual.html#basics">Profile definitions</a> · <a href="#disclosure">Disclosure review</a></p>
+
+    <h3>Can we reconstruct the selection after an interrupted Gmail export?</h3>
+    <p>Record the account identifier, label selection, unread filter, message limit, capture time and selected message IDs. Read-only OAuth governs access to Gmail. With a private resume directory configured, Main freezes the selected IDs and their order, stages raw messages, and checks completed individual PDFs against recorded hashes on retry. A later acquisition of newly arrived mail needs a fresh selection. The checkpoint can retain private mail after success. Restrict it and manage its disposal separately from the accession. <a href="GMAIL.md">Gmail capture and resume</a></p>
+  </section>
+
+  <section id="fidelity">
+    <h2>Fidelity and context</h2>
+    <h3>How would we discover a missing message, a duplicate or a lost folder?</h3>
+    <p>Inventory occurrences before conversion. Give each a locator such as the mailbox identifier plus entry ordinal or folder and native item identifier. Reconcile the expected occurrences and all folder or label memberships with the PDF messages and collection children. Retain duplicate occurrences and record intentional exclusions. Two messages can share a Message-ID or lack one, and a single Gmail message can have several labels. Identical attachment hashes can also belong to different messages. Keep that ownership in the inventory. <a href="specification-review/README.md">Specification review of occurrence identity</a> · <a href="../src/main/java/eapdf/PreservationInventory.java">Creator inventory</a></p>
+
+    <h3>What should a blank Bcc, an Exchange address or a missing Sent date mean?</h3>
+    <p>Describe what the source supplies. An absent Bcc leaves the blind recipients unknown. An Exchange-only address can survive in a raw address field. Keep the original header text and time-zone offset when available, and record conflicting values or reduced precision. A PDF creation time describes conversion. Substituting it for a missing send time would change the historical record. <a href="CONVERSION_OPERATIONS.md#non-smtp-email-addresses">Raw address handling</a> · <a href="specification-review/README.md">Date and Bcc questions for the specification authors</a></p>
+
+    <h3>What may change between the original message and the page?</h3>
+    <p>Main can recover text using another character encoding, select a plain-text body when HTML rendering fails, or omit a MIME part it cannot decode. Remote images are blocked during rendering. An encrypted body can produce a notice while its plaintext stays unavailable. Read <code>conversion_diagnostics</code> in <code>progress.json</code>, match entries to the message, and compare the affected text, images or attachments with the original. An intact source hash and an incomplete rendering can both be accurate observations. <a href="CONVERSION_OPERATIONS.md#conversion-diagnostics">Diagnostic codes and effects</a> · <a href="../src/main/java/eapdf/EmlReader.java">EML body handling</a></p>
+  </section>
+
+  <section id="assessment">
+    <h2>Validation and trust</h2>
+    <h3>What evidence does a creation receipt provide?</h3>
+    <p>It identifies the produced bytes by size and SHA-256, records publication and creator checks, and can report a comparison against the reader’s normalized records. Content missed during extraction can also be absent from those records. Its <code>pdfa_validation</code> and <code>eapdf_validation</code> fields say <code>NOT_RUN</code>. Run the standalone Java Validator on the finished PDF, save its full JSON report, and retain the source inventory for comparison. <a href="../src/main/java/eapdf/ConversionProgress.java">Receipt fields</a> · <a href="manual/user-manual.html#java-validator">Standalone Validator</a></p>
+
+    <h3 id="verdicts">Can a PDF pass PDF/A and still fail EA-PDF or need archival review?</h3>
+    <p>Yes. The Main example with a missing Date passes PDF/A but fails the EA-PDF rule <code>MESSAGE_SENT_XMP</code>. It preserves the uncertainty an archivist needs to see. For a collection, read the outer report and the recursive results for its email PDF children. Evaluate source warnings even when every applicable format check passes. <a href="../examples/README.md">Documented missing-Date example</a> · <a href="VALIDATOR_COVERAGE.md">Checks and limits</a></p>
+    <dl>
+      <dt>PASS</dt><dd>The applicable implemented checks completed successfully. Continue with source reconciliation and the repository’s access review.</dd>
+      <dt>FAIL</dt><dd>At least one check found a violation. Retain the finding with the affected file and decide how to describe, restrict or regenerate the derivative.</dd>
+      <dt>INCOMPLETE</dt><dd>A required check could not finish or lacked evidence. Record the reason. A resource-limited run may be retried. An unavailable original may require an archival exception.</dd>
+    </dl>
+    <p>A warning can accompany PASS. A rule marked N/A lies outside that file’s applicable checks. <a href="best-practices.html#disposition">Batch acceptance decisions</a></p>
+
+    <h3>Whose identity does an optional PDF signature establish?</h3>
+    <p>Main can sign the outer PDF after conversion. Its embedded bytes fall within the signed file. Attributes about the email sender still come from the source. Main uses the computer clock and performs an integrity check. For an identity claim, preserve evidence of certificate trust, revocation status and time under your signing policy, and evaluate any original email signature separately. Chain of custody begins with acquisition. <a href="DIGITAL_SIGNATURES.md#what-is-checked">Signature coverage and limits</a></p>
+  </section>
+
+  <section id="access">
+    <h2>Researcher access</h2>
+    <h3 id="disclosure">Can we release a 1si file, a CSV or one message’s XMP to the public?</h3>
+    <p>Review each proposed access copy against its restrictions. Isolated pages can still reveal names, addresses, quoted conversations and inline images. Filenames and metadata can disclose withheld material. The Full browser reader’s CSV can include Bcc. Its original XMP export preserves a whole metadata packet, which can describe other messages even when one message is selected. Inspect the actual exported bytes and all collection members in scope before approving release. <a href="manual/user-manual.html#viewer">Viewer exports</a> · <a href="site/privacy.md">Project privacy guide</a></p>
+
+    <h3>Can a reader export or search result serve as our message inventory?</h3>
+    <p>The Desktop Viewer and Full browser reader let researchers navigate messages and attachments. In the Full reader, CSV omits Message-ID and Mail GUID. A message PDF download can be a page extract that drops embedded files, metadata and tags. Search can fall back to page scanning, can be incomplete and performs no OCR. A conversation inferred from matching subjects is a discovery aid. Cite preserved source headers for reply relationships and reconcile holdings against the accession inventory. <a href="manual/user-manual.html#viewer">Reader behavior</a> · <a href="FEATURES.md#reader">Conversation and export scope</a></p>
+
+    <h3>What evidence supports a claim that readers can use the PDF accessibly?</h3>
+    <p>Record whether Accessibility (PDF/UA-2) was enabled and save the machine results that apply. Then ask a reader using assistive technology to follow the headers into the body, read a table, interpret meaningful images, and open a collection child or attachment using the keyboard. Record the file, language, reader version, assistive technology and barriers encountered. Tags and a PDF/UA-2 identifier alone cannot establish that experience. <a href="VALIDATOR_COVERAGE.md#limits">Accessibility assessment limits</a></p>
+  </section>
+
+  <section id="appraisal">
+    <h2>Questions for the repository</h2>
+    <p>Record the answers with the accession. These decisions depend on the collection and the institution.</p>
+    <ul>
+      <li>Which folders, labels, drafts, duplicates and attachments did the transfer agreement cover? Who can explain a gap between the transfer inventory and the export?</li>
+      <li>Which properties matter most for this collection: original bytes, folder order, native timestamps, appearance, searchable text or assistive reading? What loss would trigger a hold?</li>
+      <li>Who may see a complete mailbox, blind recipients, quoted third-party mail and diagnostic logs? Who reviews a derivative when restrictions expire?</li>
+      <li>Which identifier will still join a source occurrence, its PDF and its reports after a rename or migration? Who can authorize an exception or retire an older derivative?</li>
+    </ul>
+    <p>The companion guide gives a sample evidence package, acceptance decisions and the open issues from this Main review. <a href="best-practices.html#deposit">Deposit evidence</a> · <a href="best-practices.html#parking-lot">Project parking lot</a></p>
+  </section>
+</main>
+<footer><a href="#main">Back to questions</a> · <a href="best-practices.html">Email preservation best practices</a></footer>
+</body>
+</html>

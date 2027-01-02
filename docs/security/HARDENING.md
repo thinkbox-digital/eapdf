@@ -79,8 +79,8 @@ resource controls use util-linux `prlimit`; other platforms have different contr
 
 The release acceptance workflow retains CycloneDX SBOMs for the published
 packages in its `release-acceptance-evidence` artifact. The checked-in
-[runtime inventories](runtime-inventory/DEPENDENCY_LICENSES.md) record an earlier
-build. The SBOMs identify pre-shading JAR hashes separately from application
+[runtime inventories](runtime-inventory/DEPENDENCY_LICENSES.md) record the
+2 January 2027 release candidate build. The SBOMs identify pre-shading JAR hashes separately from application
 artifact hashes. Both extension builds include SBOMs, notices, license source
 material and hashes. Font and proprietary-branding notices remain
 in `third_party_licenses/`; local renderer corresponding source and replacement
@@ -96,8 +96,8 @@ Build into separate `/tmp` directories, then run:
 python scripts/security_inventory.py \
   --creator-dependencies /tmp/creator-dependencies.txt \
   --validator-dependencies /tmp/validator-dependencies.txt \
-  --creator-jar /tmp/creator-build/emailtopdfa-2.8.0-beta.3.jar \
-  --validator-jar /tmp/validator-build/eapdf-validator-2.8.0-beta.3.jar \
+  --creator-jar /tmp/creator-build/emailtopdfa-2.8.0-beta.4.jar \
+  --validator-jar /tmp/validator-build/eapdf-validator-2.8.0-beta.4.jar \
   --output docs/security/runtime-inventory
 ```
 

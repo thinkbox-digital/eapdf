@@ -1,6 +1,6 @@
 # EA-PDF contributor guidance
 
-Build with Java 21 and `mvn package`. For verification in a temporary build directory, run `mvn -Deapdf.build.directory=/tmp/eapdf-build verify`. Start with the [Where to work map](docs/ARCHITECTURE.md#where-to-work) for creator, validator, and reader code.
+Build with Java 21 and Maven 3.9 or later using `mvn package`. For verification in a temporary build directory, run `mvn -Deapdf.build.directory=/tmp/eapdf-build verify`. Start with the [Where to work map](docs/ARCHITECTURE.md#where-to-work) for creator, validator, and reader code.
 
 ## Development
 
@@ -11,7 +11,7 @@ Build with Java 21 and `mvn package`. For verification in a temporary build dire
 
 ## Conversion and validation
 
-- Leave optional conversion features off in GUI runs, CLI runs, custom configurations, and regeneration unless the user explicitly requests each feature. This includes Accessibility (PDF/UA), embedded metadata and full-text search indexes, digital signing, C2PA provenance, and PREMIS where supported. Use regeneration helpers that respect these choices.
+- Leave optional conversion features off in GUI runs, CLI runs, custom configurations, and regeneration unless the user explicitly requests each feature. This includes Accessibility (PDF/UA-2), embedded metadata and full-text search indexes, digital signing, C2PA provenance, and PREMIS where supported. Use regeneration helpers that respect these choices.
 - Use bounded parallelism where supported and validate with the standalone Java validator.
 - Use the real inputs under `in/` for conversion regressions. Preserve originals, record source hashes, retain logs and Java validation reports, and identify rejected or incomplete files. Use synthetic fixtures to isolate additional edge cases.
 - Append the export profile to PDF filenames. Store published examples under `examples/<input-type>/` with a lower-case type prefix, such as `eml_sample_1s.pdf`.
