@@ -5,6 +5,8 @@ Start with the [user guide](manual/user-manual.html) or [PDF manual](EA-PDF_User
 | Need | Read |
 | --- | --- |
 | Current release and limits | [Project status](PROJECT_STATUS.md) |
+| Proposed work | [Roadmap](PROJECT_STATUS.md#roadmap) |
+| Email preservation | [Best practices](best-practices.html) · [FAQ](faq.html) |
 | Code ownership | [Code layout](ARCHITECTURE.md) |
 | Desktop Viewer setup and use | [User manual](manual/user-manual.html#desktop-viewer) |
 | Reader installation and use | [Reader guide](../browser-viewer/README.md) |

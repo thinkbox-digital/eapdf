@@ -216,8 +216,9 @@ class RefinedRuleTests {
     assertTrue(specification.contains("Strength: SHALL")); assertTrue(specification.contains("Evidence needed:"));
     assertTrue(specification.contains("Prerequisite:")); assertTrue(specification.contains("Required" ) || specification.contains("preserve"));
     var group = ValidatorGui.groupFindings(List.of(new ValidatorGui.Finding("PASS", "ASSET_NUMBERMESSAGES_TYPE", "Integer syntax was checked.", "declared=2"))).getFirst();
-    assertTrue(group.detailText().contains("Other occurrences of this rule may have separate results"));
-    assertTrue(group.detailText().contains("Integer syntax was checked.")); assertTrue(group.detailText().contains("declared=2"));
+    assertTrue(group.detailText().contains("Expected\nInteger syntax was checked."));
+    assertTrue(group.detailText().contains("Found\ndeclared=2"));
+    assertTrue(group.detailText().contains("Occurrences: 1"));
   }
 
   @Test void sourceValueFailureDoesNotInvalidateItsTextTypeOrSourceCoverage() throws Exception {
@@ -368,6 +369,16 @@ class RefinedRuleTests {
       var report = new JavaValidation.Report("duplicate-source-occurrences");
       var checks = new MetadataChecks(report, List.of(firstFile, secondFile), List.of(source, second), List.of(), List.of(asset, duplicate), List.of(), "c");
       checks.assets();
+      if ("distinct".equals(scenario)) {
+        var matches = rows(report, "ASSET_MATCH");
+        assertEquals(List.of(firstFile.name(), secondFile.name()), matches.stream()
+            .map(row -> row.getAsJsonObject("details").get("file").getAsString()).toList());
+        for (var match : matches) {
+          String displayed = ValidatorGui.Result.finding(match).details();
+          assertTrue(displayed.contains("Filename: "));
+          assertFalse(displayed.lines().anyMatch(line -> line.startsWith("File: ")));
+        }
+      }
       JsonObject child = JavaValidation.validate(SAMPLE); assertEquals("PASS", child.getAsJsonObject("summary").get("status").getAsString());
       checks.childCounts(child);
       JsonObject another = child.deepCopy();

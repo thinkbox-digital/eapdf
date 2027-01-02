@@ -5,10 +5,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import eapdf.dialog.KdeFileDialog;
+import eapdf.dialog.KdeSwingDialog;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.FileDialog;
 import java.awt.FlowLayout;
 import java.awt.Insets;
 import java.awt.Graphics;
@@ -17,12 +20,16 @@ import java.awt.BasicStroke;
 import java.awt.RenderingHints;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -33,11 +40,11 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.JButton;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -47,7 +54,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.RowFilter;
-import javax.swing.JTextArea;
 import javax.swing.JTabbedPane;
 import javax.swing.Icon;
 import javax.swing.JTextField;
@@ -59,9 +65,9 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableColumn;
 import javax.swing.table.TableRowSorter;
 import javax.swing.plaf.FontUIResource;
 
@@ -170,38 +176,67 @@ public final class ValidatorGui {
     Integer ruleNumber() { return JavaValidation.ruleNumber(code); }
   }
 
+  record FindingDetail(String text, int expectedHeading, int foundHeading, int footer,
+                       List<Integer> observationHeadings) { }
+
   record FindingGroup(String level, String code, String message, List<Finding> occurrences) {
     FindingGroup { occurrences = java.util.Collections.unmodifiableList(occurrences); }
     Integer ruleNumber() { return JavaValidation.ruleNumber(code); }
     int count() { return occurrences.size(); }
-    String detailText() {
+    String detailText() { return detail().text(); }
+
+    FindingDetail detail() {
       StringBuilder text = new StringBuilder(ruleNumber() == null ? "" : "Rule " + ruleNumber() + " — ")
-          .append(code).append(" — ").append(level).append("\n\n")
-          .append(switch (level) {
-            case "PASS" -> "This check passed. Other occurrences of this rule may have separate results.\n\n";
-            case "FAIL" -> "This check found a violation.\n\n";
-            case "WARN" -> "";
-            default -> "This check did not apply.\n\n";
-          }).append(message).append("\n\nOccurrences: ").append(count());
+          .append(code).append(" — ").append(level);
       var details = new LinkedHashMap<String, Integer>();
-      int displayed = 0, characters = 0;
+      int displayed = 0, characters = 0, withoutDetails = 0;
       for (Finding occurrence : occurrences) {
         if (displayed >= 1000 || characters > 1_000_000) break;
         displayed++;
         if (!occurrence.details().isEmpty()) {
           details.merge(occurrence.details(), 1, Integer::sum);
           characters += occurrence.details().length();
-        }
+        } else withoutDetails++;
       }
+      boolean outcomeMessage = "WARN".equals(level) || "N/A".equals(level) || details.isEmpty()
+          || "OPEN".equals(code) || "PDFA_FIRST_PASS".equals(code) || "ISO32005_UPSTREAM".equals(code);
+      var rule = JavaValidation.RULES.getAsJsonObject(code);
+      String expected = switch (code) {
+        case "OPEN" -> "The input opens as a readable PDF.";
+        case "PDFA_FIRST_PASS" -> "Pass PDF/A-3a, PDF/A-3u, PDF/A-4, PDF/A-4f or PDF/A-4e validation.";
+        case "ISO32005_UPSTREAM" -> "Pass the applicable ISO 32005 logical structure checks.";
+        default -> outcomeMessage && rule != null ? JavaValidation.text(rule, "spec_excerpt") : message;
+      };
+      text.append("\n\n");
+      int expectedHeading = text.length();
+      text.append("Expected\n").append(expected).append("\n\n");
+      int foundHeading = text.length();
+      text.append("Found");
+      if (outcomeMessage && !message.equals(expected)) text.append("\n").append(message);
+      if (withoutDetails == displayed && (!outcomeMessage || message.equals(expected)))
+        text.append("\n").append(switch (level) {
+          case "PASS" -> "The check passed.";
+          case "N/A" -> "The check did not apply.";
+          default -> "The report records no additional observation.";
+        });
+      var observationHeadings = new ArrayList<Integer>();
+      for (var entry : details.entrySet()) {
+        if (details.size() > 1 || withoutDetails > 0) {
+          text.append("\n\n");
+          observationHeadings.add(text.length());
+          text.append("Observation ").append(observationHeadings.size());
+          if (entry.getValue() > 1) text.append(" (").append(entry.getValue()).append(" occurrences)");
+        }
+        text.append("\n").append(entry.getKey());
+      }
+      if (withoutDetails > 0 && !details.isEmpty())
+        text.append("\n\nOccurrences without additional observations: ").append(withoutDetails);
+      text.append("\n\n");
+      int footer = text.length();
+      text.append("Occurrences: ").append(count());
       if (displayed < occurrences.size()) text.append("\nShowing details for the first ").append(displayed)
           .append(" occurrences. Save the report for every occurrence.");
-      int index = 0;
-      for (var entry : details.entrySet()) {
-        text.append("\n\nReport details ").append(++index);
-        if (entry.getValue() > 1) text.append(" (").append(entry.getValue()).append(" occurrences)");
-        text.append(":\n").append(entry.getKey());
-      }
-      return text.toString();
+      return new FindingDetail(text.toString(), expectedHeading, foundHeading, footer, observationHeadings);
     }
   }
 
@@ -253,8 +288,10 @@ public final class ValidatorGui {
 
   private final Engine engine;
   private final boolean largeText;
+  private final Consumer<FileDialog> showFileDialog;
+  private final boolean useKdeDialog;
   private final JFrame frame = new JFrame("EA-PDF Validator");
-  private final JTextField file = new JTextField();
+  private final JTextField file = new JTextField(12);
   private final JButton browse = new JButton("Browse…");
   private final JButton validate = new JButton("Validate");
   private final JButton stop = new JButton("Stop");
@@ -271,7 +308,7 @@ public final class ValidatorGui {
   };
   private final JTable table = new JTable(rows);
   private final TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(rows);
-  private final JTextArea detail = new JTextArea();
+  private final FindingPane detail = new FindingPane();
   private final SpecificationPane specification = new SpecificationPane();
   private Result result;
   private List<FindingGroup> groups = List.of();
@@ -285,8 +322,18 @@ public final class ValidatorGui {
   }
 
   private ValidatorGui(Engine engine, boolean largeText) {
+    this(engine, largeText, dialog -> dialog.setVisible(true), KdeFileDialog.isKdeSession());
+  }
+
+  ValidatorGui(Engine engine, Consumer<FileDialog> showFileDialog) {
+    this(engine, false, showFileDialog, false);
+  }
+
+  private ValidatorGui(Engine engine, boolean largeText, Consumer<FileDialog> showFileDialog, boolean useKdeDialog) {
     this.engine = engine;
     this.largeText = largeText;
+    this.showFileDialog = showFileDialog;
+    this.useKdeDialog = useKdeDialog;
   }
 
   void show() {
@@ -302,13 +349,26 @@ public final class ValidatorGui {
     });
     JPanel content = new JPanel(new BorderLayout(8, 8));
     content.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-    JPanel input = new JPanel(new BorderLayout(10, 0));
+    JPanel pathRow = new JPanel(new BorderLayout(10, 0));
     JLabel pdfLabel = new JLabel("PDF:"); pdfLabel.setLabelFor(file);
-    input.add(pdfLabel, BorderLayout.WEST);
-    input.add(file, BorderLayout.CENTER);
+    pathRow.add(pdfLabel, BorderLayout.WEST);
+    pathRow.add(file, BorderLayout.CENTER);
     JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
     actions.add(browse); actions.add(validate); actions.add(stop); actions.add(save);
+    var inputLayout = new BorderLayout(8, 8);
+    JPanel input = new JPanel(inputLayout);
+    input.add(pathRow, BorderLayout.CENTER);
     input.add(actions, BorderLayout.EAST);
+    input.addComponentListener(new ComponentAdapter() {
+      @Override public void componentResized(ComponentEvent event) {
+        int oneRowWidth = pathRow.getPreferredSize().width + inputLayout.getHgap() + actions.getPreferredSize().width;
+        String position = input.getWidth() < oneRowWidth ? BorderLayout.SOUTH : BorderLayout.EAST;
+        if (inputLayout.getLayoutComponent(position) != actions) {
+          input.add(actions, position);
+          input.revalidate();
+        }
+      }
+    });
     validate.setIcon(new ResultIcon("PASS")); stop.setIcon(new ResultIcon("STOP"));
     save.setIcon(UIManager.getIcon("FileView.floppyDriveIcon"));
     validate.setBackground(new Color(47, 110, 163)); validate.setForeground(Color.WHITE);
@@ -325,6 +385,7 @@ public final class ValidatorGui {
     status.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
     status.setFont(largeText ? status.getFont().deriveFont(Font.PLAIN, LARGE_TEXT_FONT_SIZE)
         : status.getFont().deriveFont(Font.BOLD, GUI_FONT_SIZE));
+    status.addPropertyChangeListener("text", event -> status.setToolTipText(status.getText()));
     JPanel validationSummary = new JPanel(new BorderLayout(8, 0));
     validationSummary.add(status, BorderLayout.CENTER);
     validationSummary.add(warnings, BorderLayout.EAST);
@@ -357,17 +418,8 @@ public final class ValidatorGui {
     table.setShowHorizontalLines(false); table.setShowVerticalLines(true);
     table.setGridColor(new Color(210, 214, 218)); table.setFillsViewportHeight(true);
     table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    int resultWidth = largeText ? 155 : 115;
-    table.getColumnModel().getColumn(0).setMinWidth(resultWidth);
-    table.getColumnModel().getColumn(0).setPreferredWidth(resultWidth + 10);
-    table.getColumnModel().getColumn(0).setMaxWidth(resultWidth + 20);
-    table.getColumnModel().getColumn(1).setMaxWidth(largeText ? 125 : 90);
     table.getColumnModel().getColumn(2).setPreferredWidth(260);
     table.getColumnModel().getColumn(3).setPreferredWidth(560);
-    detail.setEditable(false);
-    detail.setLineWrap(true);
-    detail.setWrapStyleWord(true);
-    detail.setMargin(new Insets(12, 12, 12, 12));
     JScrollPane findingPane = new JScrollPane(detail);
     JTabbedPane findingTabs = new JTabbedPane(); findingTabs.addTab("Finding", findingPane);
     JScrollPane specificationPane = new JScrollPane(specification);
@@ -446,6 +498,7 @@ public final class ValidatorGui {
     frame.setContentPane(content);
     SwingUtilities.updateComponentTreeUI(frame);
     table.setRowHeight(table.getFontMetrics(table.getFont()).getHeight() + 8);
+    sizeTableColumns(renderer);
     var screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
     frame.setMinimumSize(new Dimension(Math.min(1050, screen.width), Math.min(650, screen.height)));
     frame.setSize(new Dimension(Math.min(2000, screen.width - 40), Math.min(1100, screen.height - 60)));
@@ -456,13 +509,30 @@ public final class ValidatorGui {
     filterRules();
   }
 
+  private void sizeTableColumns(DefaultTableCellRenderer renderer) {
+    TableColumn resultColumn = table.getColumnModel().getColumn(0);
+    int resultWidth = renderer.getTableCellRendererComponent(table, "WARN", false, false, 0, 0)
+        .getPreferredSize().width + 4;
+    resultColumn.setMinWidth(resultWidth);
+    resultColumn.setPreferredWidth(resultWidth + 8);
+    resultColumn.setMaxWidth(resultWidth + 16);
+    var tableHeader = table.getTableHeader();
+    TableColumn ruleNumber = table.getColumnModel().getColumn(1);
+    int headerWidth = tableHeader.getDefaultRenderer().getTableCellRendererComponent(
+        table, ruleNumber.getHeaderValue(), false, false, -1, 1).getPreferredSize().width;
+    Icon sortIcon = UIManager.getIcon("Table.ascendingSortIcon");
+    int ruleWidth = headerWidth + (sortIcon == null ? 0 : sortIcon.getIconWidth()) + 12;
+    ruleNumber.setMinWidth(ruleWidth);
+    ruleNumber.setPreferredWidth(ruleWidth);
+    ruleNumber.setMaxWidth(ruleWidth + 16);
+  }
+
   private void selectedFinding() {
     if (result == null || table.getSelectedRow() < 0) {
-      detail.setText(""); specification.showRule(null); return;
+      detail.showMessage(""); specification.showRule(null); return;
     }
     FindingGroup finding = groups.get(table.convertRowIndexToModel(table.getSelectedRow()));
-    detail.setText(finding.detailText());
-    detail.setCaretPosition(0);
+    detail.showFinding(finding);
     specification.showRule(finding.code());
   }
 
@@ -482,15 +552,14 @@ public final class ValidatorGui {
   }
 
   private void choose() {
-    JFileChooser chooser = new JFileChooser();
-    chooser.setMultiSelectionEnabled(false);
-    chooser.setFileFilter(new FileNameExtensionFilter("PDF files", "pdf"));
+    Path initial = null;
     if (!file.getText().isBlank()) {
-      try { chooser.setSelectedFile(Path.of(file.getText().strip()).toFile()); }
-      catch (RuntimeException ignored) { /* The picker still works after invalid manual input. */ }
+      try { initial = Path.of(file.getText().strip()).toAbsolutePath().normalize(); }
+      catch (InvalidPathException ignored) { /* Browse can recover from invalid manual input. */ }
     }
-    if (chooser.showOpenDialog(frame) == JFileChooser.APPROVE_OPTION) {
-      file.setText(chooser.getSelectedFile().getAbsolutePath());
+    Path selected = choosePath("Open PDF", FileDialog.LOAD, ".pdf", initial);
+    if (selected != null) {
+      file.setText(selected.toString());
       start();
     }
   }
@@ -506,7 +575,7 @@ public final class ValidatorGui {
     status.setForeground(UIManager.getColor("Label.foreground"));
     rows.setRowCount(0);
     filterRules();
-    detail.setText("");
+    detail.showMessage("");
     save.setEnabled(false);
     progress.setValue(0); groupProgress.setValue(0);
   }
@@ -521,7 +590,7 @@ public final class ValidatorGui {
       if (!Files.isRegularFile(input) || !Files.isReadable(input)) throw new IOException("The PDF cannot be read.");
     } catch (Exception error) {
       status.setText("Validation did not start.");
-      detail.setText(error.getMessage());
+      detail.showMessage(error.getMessage());
       return;
     }
     running = true;
@@ -540,7 +609,7 @@ public final class ValidatorGui {
             groups = groupFindings(result.findings());
             for (FindingGroup finding : groups) rows.addRow(new Object[]{finding.level(), finding.ruleNumber(), finding.code(), finding.message()});
             filterRules();
-            detail.setText(result.scope());
+            detail.showMessage(result.scope());
             save.setEnabled(true);
             showOutcome();
           }
@@ -563,7 +632,7 @@ public final class ValidatorGui {
 
   private void failed(Throwable error) {
     status.setText("Validation could not finish.");
-    detail.setText(error.getMessage() == null ? error.toString() : error.getMessage());
+    detail.showMessage(error.getMessage() == null ? error.toString() : error.getMessage());
   }
 
   private void setRunning(boolean value) {
@@ -588,12 +657,9 @@ public final class ValidatorGui {
 
   private void save() {
     if (result == null) return;
-    JFileChooser chooser = new JFileChooser();
-    chooser.setFileFilter(new FileNameExtensionFilter("JSON reports", "json"));
-    chooser.setSelectedFile(new java.io.File("validation-report.json"));
-    if (chooser.showSaveDialog(frame) != JFileChooser.APPROVE_OPTION) return;
-    Path destination = chooser.getSelectedFile().toPath();
-    if (!destination.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".json")) {
+    Path destination = choosePath("Save Report", FileDialog.SAVE, ".json", Path.of("validation-report.json"));
+    if (destination == null) return;
+    if (!destination.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".json")) {
       destination = destination.resolveSibling(destination.getFileName() + ".json");
     }
     try {
@@ -608,5 +674,35 @@ public final class ValidatorGui {
         "Save report", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
     try { result.save(destination); }
     catch (IOException error) { JOptionPane.showMessageDialog(frame, error.getMessage(), "Could not save report", JOptionPane.ERROR_MESSAGE); }
+  }
+
+  private Path choosePath(String title, int mode, String extension, Path initial) {
+    if (useKdeDialog) {
+      boolean open = mode == FileDialog.LOAD;
+      try {
+        return KdeSwingDialog.choose(frame, title, initial, open ? KdeFileDialog.Mode.OPEN : KdeFileDialog.Mode.SAVE,
+            open ? "*.pdf *.PDF|PDF files" : "*.json *.JSON|JSON reports");
+      } catch (IOException error) {
+        JOptionPane.showMessageDialog(frame, error.getMessage(), "Could not open KDE file picker", JOptionPane.ERROR_MESSAGE);
+        return null;
+      }
+    }
+    var dialog = new FileDialog(frame, title, mode);
+    try {
+      dialog.setFilenameFilter((directory, name) -> name.toLowerCase(Locale.ROOT).endsWith(extension));
+      if (initial != null) {
+        if (Files.isDirectory(initial)) dialog.setDirectory(initial.toString());
+        else {
+          if (initial.getParent() != null) dialog.setDirectory(initial.getParent().toString());
+          if (initial.getFileName() != null) dialog.setFile(initial.getFileName().toString());
+        }
+      }
+      showFileDialog.accept(dialog);
+      String filename = dialog.getFile();
+      return filename == null || filename.isEmpty() ? null
+          : new File(dialog.getDirectory(), filename).toPath().toAbsolutePath().normalize();
+    } finally {
+      dialog.dispose();
+    }
   }
 }

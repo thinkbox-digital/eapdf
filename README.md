@@ -1,5 +1,8 @@
 # EA-PDF Main
 
+> [!NOTE]
+> **This code was developed with AI.**
+
 **Your email—complete, authentic, accessible, structured.**
 
 [EA-PDF](https://pdfa.org/download-area/specifications/EA-PDF-v1.pdf) is a specification for archiving email in PDF/A. It supports individual messages, combined archives and collections, with attachments, email metadata and optional original source messages.
@@ -40,6 +43,11 @@ Visible text, addresses, metadata and inline images can remain in the isolated f
 For PST, MBOX and Gmail, retained sources are exported messages. For PST and MBOX conversions to 1m or 1c, select **Embed source mailbox** or pass `--embed-source-mailbox` to include the complete original mailbox. The resulting PDF may be extremely large.
 
 All formats use PDF 2.0 / PDF/A-4f. See the [format guide](docs/manual/user-manual.html#basics).
+
+> [!NOTE]
+> EA-PDF also permits PDF 1.7 with PDF/A-3a or PDF/A-3u. Both PDF/A-3 and PDF/A-4f can embed original emails and attachments. In Main's PDF 2.0 output, the Creator links embedded files directly to the document part (`DPart`) for their email. This identifies which message owns a file even when filenames repeat. PDF/A-3 permits document-part metadata in EA-PDF, but its allowed locations for Associated Files exclude `DPart`. [EA-PDF specification §9.1](https://pdfa.org/download-area/specifications/EA-PDF-v1.pdf#page=68) · [Associated Files application note](https://pdfa.org/download-area/publications/PDF20_AN002-AF.pdf#page=7)
+>
+> PDF/A-4 makes XMP extension schemas optional for custom email metadata, and PDF 2.0 supports Main's optional PDF/UA-2 accessibility target. PDF/A-3 can give older tools access to basic document properties through the PDF Info dictionary. [EA-PDF specification §7.1.1](https://pdfa.org/download-area/specifications/EA-PDF-v1.pdf#page=31) · [PDF/A and PDF/UA compatibility guide](https://pdfa.org/download-area/publications/Conforming-to-both-PDFA-%26-PDFUA.pdf#page=4)
 
 ## Project documentation
 

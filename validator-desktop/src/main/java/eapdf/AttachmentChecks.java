@@ -163,6 +163,7 @@ final class AttachmentChecks {
     PageIndex(PDDocument document) {
       for (PDPage page : document.getPages()) { indices.put(page.getCOSObject(), pages.size()); pages.add(page); }
     }
+    int number(PDPage page) { return indices.get(page.getCOSObject()) + 1; }
     List<PDPage> range(COSDictionary part) {
       int start = indices.getOrDefault(get(part, "Start"), -1);
       int end = get(part, "End") == null ? start : indices.getOrDefault(get(part, "End"), -1);
@@ -226,19 +227,39 @@ final class AttachmentChecks {
       if (applicable.isEmpty()) {
         if (knownNonbody) continue;
         if (bodies.isEmpty() || unknownBodies || !id.guid().isEmpty() && owners.isEmpty()) unavailable = true;
-        else { report.check(CODE, false, "No BodyRendering content set matches the established attachment owner.", Map.of("file", field(attachment, "Filename")));
-          report.na(VISIBLE, "No qualifying attachment/body-set association is available for the visibility check.", Map.of("file", field(attachment, "Filename"))); }
+        else {
+          var details = MetadataChecks.xmpFields(attachment, "Filename", "Mail_GUID", "Message-ID");
+          details.put("body content sets checked", bodies.size());
+          details.put("matching body content sets", 0);
+          report.check(CODE, false, "The declared attachment requires a BodyRendering content set for its owner.", details);
+          report.na(VISIBLE, "No qualifying attachment/body-set association is available for the visibility check.", details);
+        }
         continue;
       }
       for (Body body : applicable) {
         String sourceChecksum = owner != null && (!id.known() || id.matches(identity(owner))) ? metadata.sourceChecksum(attachment, owner) : null;
         List<Annotation> candidates = body.pages().stream().flatMap(page -> annotationsByPage.getOrDefault(page.getCOSObject(), List.of()).stream()).toList();
         List<Annotation> matching = candidates.stream().filter(annotation -> matches(attachment, annotation.file(), sourceChecksum, false)).toList();
-        var details = Map.of("file", field(attachment, "Filename"), "body_pages", body.pages().size());
+        var details = MetadataChecks.xmpFields(attachment, "Filename", "SizeInBytes", "Content-Type", "CheckSum");
+        details.put("attachment record form", attachment.getTagName());
+        details.put("body DPart", pdfObservation(body.part()));
+        details.put("first body page", pageIndex.number(body.pages().getFirst()));
+        details.put("last body page", pageIndex.number(body.pages().getLast()));
+        details.put("file attachment annotations checked", candidates.size());
+        details.put("qualifying annotations", matching.size());
+        if (matching.isEmpty() && !candidates.isEmpty())
+          details.put("annotation targets (first 20)", candidates.stream().limit(20)
+              .map(annotation -> annotation.file() == null ? "no readable embedded file" : nativeName(annotation.file())).toList());
         if (!matching.isEmpty()) {
           report.check(CODE, true, "A qualifying native annotation exists in this owning body content set.", details);
-          report.check(VISIBLE, matching.stream().anyMatch(AttachmentChecks::visible),
-              "At least one qualifying native annotation must be visible and wholly inside its page CropBox.", details);
+          long visibleCount = matching.stream().filter(AttachmentChecks::visible).count();
+          var visibility = new java.util.LinkedHashMap<>(details);
+          visibility.put("visible annotations inside CropBox", visibleCount);
+          if (visibleCount == 0) visibility.put("qualifying annotation geometry (first 20)", matching.stream().limit(20)
+              .map(annotation -> Map.of("page", pageIndex.number(annotation.page()), "flags", annotation.annotation().getAnnotationFlags(),
+                  "rectangle", String.valueOf(annotation.annotation().getRectangle()), "CropBox", annotation.page().getCropBox().toString())).toList());
+          report.check(VISIBLE, visibleCount > 0,
+              "At least one qualifying native annotation must be visible and wholly inside its page CropBox.", visibility);
           continue;
         }
         if (fieldElement(attachment, "CheckSum") == null && sourceChecksum == null

@@ -1,10 +1,14 @@
 package eapdf;
 
 import com.google.gson.Gson;
+import eapdf.dialog.KdeFileDialog;
+import eapdf.dialog.KdeSwingDialog;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Desktop;
+import java.awt.FileDialog;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.FlowLayout;
@@ -14,8 +18,10 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.io.File;
+import java.io.IOException;
 import java.nio.CharBuffer;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -23,13 +29,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -48,7 +56,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import javax.swing.UIManager;
-import javax.swing.filechooser.FileFilter;
 import javax.swing.plaf.FontUIResource;
 
 public class EapdfGui {
@@ -56,6 +63,9 @@ public class EapdfGui {
       "^(?:Exception in thread \"[^\"]+\" |Caused by: )([\\w.$]+)(?::\\s*(.*))?$");
   private final JFrame frame = new JFrame("ThinkBox EMailToPDF GUI");
   private final boolean largeText;
+  private final Consumer<FileDialog> showFileDialog;
+  private final FolderPicker folderPicker;
+  private final boolean useKdeDialog;
   private final JTextArea logArea = new JTextArea();
   private final JTextArea summaryArea = new JTextArea();
   private final JProgressBar progressBar = new JProgressBar();
@@ -69,6 +79,7 @@ public class EapdfGui {
   private Path lastOutputDirectory;
   private final List<JButton> runButtons = new ArrayList<>();
   private GuiConversionProcess conversionProcess;
+  private SwingWorker<Path, Void> pendingFolder;
 
   private boolean stopRequested() { return conversionProcess != null && conversionProcess.stopRequested(); }
   private boolean running;
@@ -78,12 +89,28 @@ public class EapdfGui {
   private boolean incompleteSource;
   private final Path launchDirectory = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
 
+  @FunctionalInterface
+  interface FolderPicker {
+    Path choose(JFrame owner, String title, Path initialDirectory) throws IOException, InterruptedException;
+  }
+
   public EapdfGui() {
     this(false);
   }
 
   private EapdfGui(boolean largeText) {
+    this(largeText, dialog -> dialog.setVisible(true), NativeFolderDialog::choose, KdeFileDialog.isKdeSession());
+  }
+
+  EapdfGui(Consumer<FileDialog> showFileDialog, FolderPicker folderPicker) {
+    this(false, showFileDialog, folderPicker, false);
+  }
+
+  private EapdfGui(boolean largeText, Consumer<FileDialog> showFileDialog, FolderPicker folderPicker, boolean useKdeDialog) {
     this.largeText = largeText;
+    this.showFileDialog = showFileDialog;
+    this.folderPicker = folderPicker;
+    this.useKdeDialog = useKdeDialog;
   }
 
   public static void main(String[] args) {
@@ -116,12 +143,16 @@ public class EapdfGui {
     });
   }
 
-  private void show() {
+  void show() {
     frame.setTitle("ThinkBox EMailToPDF GUI " + Common.projectVersion());
     frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
     frame.addWindowListener(new WindowAdapter() {
       @Override
       public void windowClosing(WindowEvent event) {
+        if (pendingFolder != null) {
+          pendingFolder.cancel(true);
+          return;
+        }
         if (running) {
           closeRequested = true;
           stopActiveProcess();
@@ -255,7 +286,7 @@ public class EapdfGui {
     summaryArea.setLineWrap(true);
     summaryArea.setWrapStyleWord(true);
 
-    JPanel controls = new JPanel(new BorderLayout(8, 0));
+    JPanel controls = new JPanel(new BorderLayout(8, 4));
     JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     stopButton.setToolTipText("Stop the active conversion; unfinished output is not published.");
     stopButton.setEnabled(false);
@@ -270,9 +301,9 @@ public class EapdfGui {
     progressBar.setStringPainted(true);
     progressBar.setString("0/?");
     actions.add(progressBar);
-    controls.add(actions, BorderLayout.WEST);
-    controls.add(statusLabel, BorderLayout.CENTER);
+    controls.add(actions, BorderLayout.CENTER);
     controls.add(new JLabel("Version " + Common.projectVersion()), BorderLayout.EAST);
+    controls.add(statusLabel, BorderLayout.SOUTH);
 
     JScrollPane logScroll = new JScrollPane(logArea);
     logScroll.setPreferredSize(new Dimension(960, 250));
@@ -303,8 +334,15 @@ public class EapdfGui {
     });
     RunConfigControls configControls = buildRunConfigControls();
 
-    addPathRow(panel, gc, 0, "Input file or folder", inputField, e -> choosePath(inputField, JFileChooser.FILES_AND_DIRECTORIES, false));
-    addPathRow(panel, gc, 1, "Output directory (required)", outDirField, e -> choosePath(outDirField, JFileChooser.DIRECTORIES_ONLY, false, inputField));
+    JButton inputFile = new JButton("File…");
+    inputFile.setToolTipText("Choose an EML, MSG, PST or MBOX file.");
+    inputFile.addActionListener(event -> chooseFile(inputField, "Open Email File", true));
+    JButton inputFolder = new JButton("Folder…");
+    inputFolder.setToolTipText("Choose a folder of email files.");
+    inputFolder.addActionListener(event -> chooseFolder(inputField, "Choose Input Folder"));
+    addPathRow(panel, gc, 0, "Input file or folder", inputField, inlinePanel(inputFile, inputFolder));
+    addPathRow(panel, gc, 1, "Output directory (required)", outDirField,
+        e -> chooseFolder(outDirField, "Choose Output Folder", inputField));
     addRow(panel, gc, 2, "Output format", buildProfilePicker(profileBox, true));
 
     JCheckBox embedMailbox = new JCheckBox("Embed source mailbox");
@@ -449,11 +487,12 @@ public class EapdfGui {
     ((JSpinner.DefaultEditor) limitSpinner.getEditor()).getTextField().setToolTipText(limitSpinner.getToolTipText());
 
     addRow(panel, gc, 0, "Email address", userField);
-    addPathRow(panel, gc, 1, "Credentials JSON", credentialsField, e -> choosePath(credentialsField, JFileChooser.FILES_ONLY, false));
-    addPathRow(panel, gc, 2, "Token directory", tokenDirField, e -> choosePath(tokenDirField, JFileChooser.DIRECTORIES_ONLY, false, credentialsField));
+    addPathRow(panel, gc, 1, "Credentials JSON", credentialsField, e -> chooseFile(credentialsField, "Open Gmail Credentials", false));
+    addPathRow(panel, gc, 2, "Token directory", tokenDirField, e -> chooseFolder(tokenDirField, "Choose Token Folder", credentialsField));
     addRow(panel, gc, 3, "Sign-in", rememberGmailSignIn);
     addRow(panel, gc, 4, "Folder / label", folderField);
-    addPathRow(panel, gc, 5, "Output directory (required)", outDirField, e -> choosePath(outDirField, JFileChooser.DIRECTORIES_ONLY, false, credentialsField, tokenDirField));
+    addPathRow(panel, gc, 5, "Output directory (required)", outDirField,
+        e -> chooseFolder(outDirField, "Choose Output Folder", credentialsField, tokenDirField));
     addRow(panel, gc, 6, "Output format", buildProfilePicker(profileBox, false));
     addRow(panel, gc, 7, "Limit (0 = all)", limitSpinner);
     addRow(panel, gc, 8, "Unread filter", unreadOnlyBox);
@@ -866,8 +905,7 @@ public class EapdfGui {
       JPanel settings = new JPanel(new GridBagLayout());
       GridBagConstraints gc = new GridBagConstraints();
       gc.insets = new Insets(5, 5, 5, 5);
-      addPathRow(settings, gc, 0, "Certificate (.p12 or .pfx)", path,
-          e -> choosePath(path, JFileChooser.FILES_ONLY, false));
+      addPathRow(settings, gc, 0, "Certificate (.p12 or .pfx)", path, e -> chooseFile(path, "Open Signing Certificate", false));
       addRow(settings, gc, 1, "Key alias (optional)", alias);
       addRow(settings, gc, 2, "Reason (optional)", reason);
       addRow(settings, gc, 3, "", new JLabel("The password is requested when conversion starts."));
@@ -908,9 +946,13 @@ public class EapdfGui {
     JButton browse = new JButton("Browse...");
     browse.setToolTipText("Choose " + label.toLowerCase(java.util.Locale.ROOT) + ".");
     browse.addActionListener(browseAction);
+    addPathRow(panel, gc, row, label, field, browse);
+  }
+
+  private void addPathRow(JPanel panel, GridBagConstraints gc, int row, String label, JTextField field, Component actions) {
     JPanel pathPanel = new JPanel(new BorderLayout(8, 0));
     pathPanel.add(field, BorderLayout.CENTER);
-    pathPanel.add(browse, BorderLayout.EAST);
+    pathPanel.add(actions, BorderLayout.EAST);
     addRow(panel, gc, row, label, pathPanel);
   }
 
@@ -987,32 +1029,69 @@ public class EapdfGui {
     return gc;
   }
 
-  private void choosePath(JTextField field, int selectionMode, boolean saveDialog, JTextField... anchorFields) {
-    JFileChooser chooser = new JFileChooser();
-    chooser.setFileSelectionMode(selectionMode);
-    if (selectionMode == JFileChooser.FILES_AND_DIRECTORIES) {
-      chooser.setAcceptAllFileFilterUsed(true);
-      chooser.setFileFilter(new FileFilter() {
-        @Override public boolean accept(File file) {
-          return file.isDirectory() || EmailToPDFA.inputKind(file.toPath()) != EmailToPDFA.InputKind.UNSUPPORTED;
-        }
-
-        @Override public String getDescription() { return "Email files (EML, MSG, PST, MBOX)"; }
-      });
+  private void chooseFile(JTextField field, String title, boolean emailFiles) {
+    var owner = SwingUtilities.getWindowAncestor(field);
+    Path start = chooseStartPath(field);
+    Path current = fieldPath(field);
+    boolean hasFilename = current != null && start.equals(current.getParent());
+    if (useKdeDialog) {
+      String filter = emailFiles ? "*.eml *.EML *.msg *.MSG *.pst *.PST *.mbox *.MBOX|Email files\n*|All files" : null;
+      try {
+        Path selected = KdeSwingDialog.choose(owner == null ? frame : owner, title, hasFilename ? current : start,
+            KdeFileDialog.Mode.OPEN, filter);
+        if (selected != null) field.setText(selected.toString());
+      } catch (IOException error) {
+        showError(error.getMessage());
+      }
+      return;
     }
+    var dialog = owner instanceof Dialog parent ? new FileDialog(parent, title, FileDialog.LOAD)
+        : new FileDialog(frame, title, FileDialog.LOAD);
+    try {
+      dialog.setDirectory(start.toString());
+      if (hasFilename) dialog.setFile(current.getFileName().toString());
+      if (emailFiles) dialog.setFilenameFilter((directory, name) ->
+          EmailToPDFA.inputKind(new File(directory, name).toPath()) != EmailToPDFA.InputKind.UNSUPPORTED);
+      showFileDialog.accept(dialog);
+      String filename = dialog.getFile();
+      if (filename != null && !filename.isEmpty()) {
+        field.setText(new File(dialog.getDirectory(), filename).toPath().toAbsolutePath().normalize().toString());
+      }
+    } finally {
+      dialog.dispose();
+    }
+  }
+
+  private void chooseFolder(JTextField field, String title, JTextField... anchorFields) {
+    if (pendingFolder != null) return;
     Path start = chooseStartPath(field, anchorFields);
-    chooser.setCurrentDirectory(start.toFile());
+    if (!NativeFolderDialog.requiresWorker()) {
+      try { applyFolderSelection(field, folderPicker.choose(frame, title, start)); }
+      catch (IOException error) { showError(error.getMessage()); }
+      catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+      return;
+    }
+    frame.setEnabled(false);
+    pendingFolder = new SwingWorker<>() {
+      @Override protected Path doInBackground() throws IOException, InterruptedException {
+        return folderPicker.choose(frame, title, start);
+      }
 
-    String current = field.getText().trim();
-    if (!current.isBlank()) {
-      chooser.setSelectedFile(new File(current));
-    } else if (saveDialog && selectionMode == JFileChooser.FILES_ONLY) {
-      chooser.setSelectedFile(start.resolve("output.pdf").toFile());
-    }
-    int result = saveDialog ? chooser.showSaveDialog(frame) : chooser.showOpenDialog(frame);
-    if (result == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-      field.setText(chooser.getSelectedFile().getPath());
-    }
+      @Override protected void done() {
+        pendingFolder = null;
+        frame.setEnabled(true);
+        frame.toFront();
+        try { applyFolderSelection(field, get()); }
+        catch (CancellationException ignored) { }
+        catch (InterruptedException error) { Thread.currentThread().interrupt(); }
+        catch (ExecutionException error) { showError(error.getCause().getMessage()); }
+      }
+    };
+    pendingFolder.execute();
+  }
+
+  private static void applyFolderSelection(JTextField field, Path selected) {
+    if (selected != null) field.setText(selected.toAbsolutePath().normalize().toString());
   }
 
   private Path chooseStartPath(JTextField field, JTextField... anchorFields) {
@@ -1028,14 +1107,18 @@ public class EapdfGui {
   }
 
   private Path pathFromField(JTextField field) {
-    if (field == null) return null;
-    String value = field.getText().trim();
-    if (value.isBlank()) return null;
-    Path path = Paths.get(value).toAbsolutePath().normalize();
+    Path path = fieldPath(field);
+    if (path == null) return null;
     if (Files.isDirectory(path)) return path;
     Path parent = path.getParent();
-    if (parent != null && Files.exists(parent)) return parent;
+    if (parent != null && Files.isDirectory(parent)) return parent;
     return null;
+  }
+
+  private static Path fieldPath(JTextField field) {
+    if (field == null || field.getText().isBlank()) return null;
+    try { return Path.of(field.getText().strip()).toAbsolutePath().normalize(); }
+    catch (InvalidPathException ignored) { return null; }
   }
 
   private void putFlag(List<String> args, String flag, String value, String defaultValue) {

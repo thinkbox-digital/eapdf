@@ -12,6 +12,7 @@ import static eapdf.viewer.ViewerUi.toggle;
 import com.dlsc.pdfviewfx.PDFBoxDocument;
 import com.dlsc.pdfviewfx.PDFView;
 import com.sun.javafx.stage.WindowHelper;
+import eapdf.dialog.KdeFileDialog;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -37,6 +38,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.concurrent.Task;
+import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.geometry.Point2D;
@@ -116,7 +118,7 @@ public final class ViewerApplication extends Application {
     private boolean archiveOverview;
     private boolean busy;
     private boolean viewerInputBlocked;
-    private Task<Path> portalPicker;
+    private Task<Path> linuxPicker;
     private boolean syncing;
     private boolean showMessages = true;
     private boolean showFiles = true;
@@ -211,13 +213,17 @@ public final class ViewerApplication extends Application {
         buildControls();
         buildWelcome();
         var viewerVersion = styled(new Label("viewer " + VERSION), "status-message");
-        viewerVersion.setMinWidth(Region.USE_PREF_SIZE);
-        var statusBar = styled(new HBox(12, status, containerFormat, documentFormat, archiveStats, spacer(), viewerVersion),
+        status.setMaxWidth(470);
+        status.visibleProperty().bind(status.textProperty().isNotEmpty());
+        status.managedProperty().bind(status.visibleProperty());
+        var statusDetail = new Tooltip();
+        statusDetail.textProperty().bind(status.textProperty());
+        status.setTooltip(statusDetail);
+        var statusBar = styled(new FlowPane(16, 4, status, containerFormat, documentFormat, archiveStats, viewerVersion),
                 "viewer-status");
-        statusBar.setAlignment(Pos.CENTER_LEFT);
         paneRestorers = styled(new HBox(8, messagesToggle, filesToggle), "reader-heading");
         reader.setTop(new VBox(paneRestorers, controls));
-        shell.setTop(new VBox(buildHeader()));
+        shell.setTop(buildHeader());
         shell.setCenter(workspace);
         shell.setBottom(statusBar);
         shell.widthProperty().addListener((obs, before, after) -> {
@@ -285,7 +291,7 @@ public final class ViewerApplication extends Application {
     @Override
     public void stop() {
         openingOverlay.dismiss();
-        if (portalPicker != null) portalPicker.cancel(true);
+        if (linuxPicker != null) linuxPicker.cancel(true);
         Runnable cleanup;
         synchronized (openingCompletionLock) {
             stopping = true;
@@ -308,7 +314,7 @@ public final class ViewerApplication extends Application {
         open.getStyleClass().add("primary-button");
         open.setGraphic(ViewerGlyph.icon("folder", 17));
         tools.setGraphic(ViewerGlyph.icon("download", 17));
-        close.setGraphic(ViewerGlyph.icon("close", 19));
+        iconButton(close, "close");
         fileName.setMinWidth(0);
         fileName.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(fileName, Priority.ALWAYS);
@@ -317,26 +323,15 @@ public final class ViewerApplication extends Application {
         documentLocation.setMinWidth(0);
         documentLocation.getChildren().setAll(fileName, breadcrumbs);
         HBox.setHgrow(documentLocation, Priority.ALWAYS);
-        var global = styled(group(portfolioToggle, searchPane.openButton(), tools, close), "global-actions");
-        var gap = spacer();
-        var header = styled(new HBox(12, brand, open, gap, documentLocation, global), "viewer-toolbar");
-        header.setAlignment(Pos.CENTER_LEFT);
-        var filenameRow = styled(new HBox(), "viewer-filename-row");
-        Runnable arrange = () -> {
-            boolean narrow = shell.getWidth() > 0 && shell.getWidth() < 1200;
-            if (narrow && documentLocation.getParent() == header) {
-                header.getChildren().remove(documentLocation);
-                filenameRow.getChildren().add(documentLocation);
-            } else if (!narrow && documentLocation.getParent() == filenameRow) {
-                filenameRow.getChildren().remove(documentLocation);
-                header.getChildren().add(header.getChildren().indexOf(global), documentLocation);
-            }
-            toggle(gap, narrow);
-            toggle(filenameRow, narrow && !fileName.getText().isBlank());
-        };
-        shell.widthProperty().addListener((obs, old, width) -> arrange.run());
-        fileName.textProperty().addListener((obs, old, filename) -> arrange.run());
-        arrange.run();
+        var actions = new FlowPane(12, 8, brand, open, portfolioToggle, searchPane.openButton(), tools);
+        actions.setAlignment(Pos.CENTER_LEFT);
+        var header = styled(new BorderPane(actions), "viewer-toolbar");
+        header.setRight(close);
+        BorderPane.setAlignment(close, Pos.CENTER_RIGHT);
+        BorderPane.setMargin(close, new Insets(0, 0, 0, 12));
+        var filenameRow = styled(new HBox(documentLocation), "viewer-filename-row");
+        filenameRow.visibleProperty().bind(fileName.textProperty().isNotEmpty());
+        filenameRow.managedProperty().bind(filenameRow.visibleProperty());
         return new VBox(header, filenameRow);
     }
 
@@ -370,7 +365,8 @@ public final class ViewerApplication extends Application {
         iconButton(scaleUp, "plus");
         iconButton(parentButton, "arrowUp");
         downloadMessage.setGraphic(ViewerGlyph.icon("download", 17));
-        tools = new MenuButton("Export metadata…");
+        tools = new MenuButton("Export…");
+        tools.setTooltip(new Tooltip("Export metadata or print"));
         tools.getItems().addAll(menu("Export message CSV…", this::exportCsv),
                 menu("Export original XMP…", xmpActions::exportOriginal),
                 menu("Browse and export XMP streams…", this::browseXmp),
@@ -471,8 +467,9 @@ public final class ViewerApplication extends Application {
                 if (row.asset() != null && !row.asset().isCollectionPdf()) openNavigationAsset(row.asset());
             }
         });
-        filter.setPromptText("Filter subject, sender or date");
+        filter.setPromptText("Filter messages");
         filter.setAccessibleText("Filter messages");
+        filter.setTooltip(new Tooltip("Filter by subject, sender or date"));
         filter.textProperty().addListener((obs, before, value) -> populateTree());
         var clearFilter = styled(button("", "Clear message filter", () -> {
             filter.clear();
@@ -621,7 +618,7 @@ public final class ViewerApplication extends Application {
 
     private Path choosePath(String title, String suggestedName) {
         if (viewerInputBlocked) return null;
-        if (LINUX) return choosePortalPath(title, suggestedName);
+        if (LINUX) return chooseLinuxPath(title, suggestedName);
         return chooseNativePath(stage, title, suggestedName);
     }
 
@@ -639,33 +636,39 @@ public final class ViewerApplication extends Application {
         return choice == null ? null : choice.toPath();
     }
 
-    private Path choosePortalPath(String title, String suggestedName) {
+    private Path chooseLinuxPath(String title, String suggestedName) {
         var owner = Window.getWindows().stream().filter(Window::isFocused).findFirst().orElse(stage);
+        boolean kde = KdeFileDialog.isKdeSession();
         // The Linux JavaFX backend creates X11 windows, including under XWayland.
-        var peer = WindowHelper.getPeer(owner);
+        var peer = kde ? null : WindowHelper.getPeer(owner);
         long xid = peer == null ? 0 : peer.getRawHandle();
         String parentWindow = xid == 0 ? "" : "x11:" + Long.toHexString(xid);
         var picker = new Task<Path>() {
             @Override
-            protected Path call() throws IOException {
+            protected Path call() throws IOException, InterruptedException {
+                if (kde) {
+                    return suggestedName == null
+                            ? KdeFileDialog.choose(title, null, KdeFileDialog.Mode.OPEN, "*.pdf *.PDF|PDF files")
+                            : KdeFileDialog.choose(title, Path.of(suggestedName), KdeFileDialog.Mode.SAVE, null);
+                }
                 return XdgFileChooser.choose(parentWindow, title, suggestedName);
             }
         };
         picker.setOnSucceeded(event -> Platform.exitNestedEventLoop(picker, null));
         picker.setOnFailed(event -> Platform.exitNestedEventLoop(picker, null));
         picker.setOnCancelled(event -> Platform.exitNestedEventLoop(picker, null));
-        portalPicker = picker;
+        linuxPicker = picker;
         try {
             withViewerInputBlocked(owner, () -> {
                 Thread.ofVirtual().start(picker);
                 return Platform.enterNestedEventLoop(picker);
             });
         } finally {
-            portalPicker = null;
+            linuxPicker = null;
         }
         if (picker.isCancelled()) return null;
         var failure = picker.getException();
-        if (failure instanceof IOException) {
+        if (!kde && failure instanceof IOException) {
             return chooseNativePath(owner, title, suggestedName);
         }
         if (failure != null) {
@@ -678,13 +681,13 @@ public final class ViewerApplication extends Application {
     private void filterViewerInput(Stage window, Scene scene) {
         scene.addEventFilter(InputEvent.ANY, event -> {
             if (!viewerInputBlocked) return;
-            if (portalPicker != null && event instanceof KeyEvent key && key.getEventType() == KeyEvent.KEY_PRESSED
-                    && key.getCode() == KeyCode.ESCAPE) portalPicker.cancel(true);
+            if (linuxPicker != null && event instanceof KeyEvent key && key.getEventType() == KeyEvent.KEY_PRESSED
+                    && key.getCode() == KeyCode.ESCAPE) linuxPicker.cancel(true);
             event.consume();
         });
         window.addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, event -> {
             if (!viewerInputBlocked) return;
-            if (portalPicker != null) portalPicker.cancel(true);
+            if (linuxPicker != null) linuxPicker.cancel(true);
             event.consume();
         });
     }
@@ -977,8 +980,8 @@ public final class ViewerApplication extends Application {
         updateControls();
         if (session == null) report("Open or drop a PDF to begin.");
         else if (!session.mail.diagnostics().isEmpty() || session.pdf.assetsIncomplete()) {
-            report(readingStatus(session) + " · Some document information is unavailable");
-        } else report(readingStatus(session));
+            report("Some document information is unavailable.");
+        } else report("");
     }
 
     private static void updateFormat(Label label, ViewerSession session, String prefix) {
@@ -1016,10 +1019,6 @@ public final class ViewerApplication extends Application {
 
     private static boolean isArchive(ViewerSession session) {
         return session != null && List.of("m", "mi", "c", "ci").contains(session.mail.profile());
-    }
-
-    private String readingStatus(ViewerSession session) {
-        return session.name + " · Page " + (viewport.getPage() + 1) + " of " + pageCount();
     }
 
     private void updateBreadcrumbs(ViewerSession session) {
@@ -1507,7 +1506,7 @@ public final class ViewerApplication extends Application {
             syncing = false;
         }
         updateControls();
-        if (!busy) report(readingStatus(current));
+        if (!busy) report("");
     }
 
     private void setZoom(String value) {

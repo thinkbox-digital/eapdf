@@ -1,5 +1,10 @@
 # Project status
 
+The Creator, Validator, and Desktop Viewer use KDialog for file selection on
+KDE. The Creator gives conversion status its own row, and the Desktop Viewer
+wraps its toolbar and footer on narrow windows. The Validator shows the
+expected rule and the observed values in its Finding pane.
+
 The desktop viewer opens a configured PDF Portfolio member before revealing the PDF pane. The shared first-frame fixture also exercises a missing member.
 The standalone browser build records the source revision and exposes the same reader interface as the unified viewer.
 
@@ -71,6 +76,37 @@ validator and Even More Lite reader.
 - **Bug fixes.** The creator releases staged records earlier and stops stalled
   MBOX workers. Validation reports malformed stream encodings and respects
   inherited worker limits. Both viewers bound the work needed to inspect files.
+
+## Roadmap
+
+### Exchange Online import (proposed)
+
+- **Pilot.** Add read-only import from the signed-in user's primary Microsoft 365
+  mailbox. Let users select folders and a date range and use any of the six
+  existing EA-PDF profiles. Use a tenant-owned Entra app registration with
+  browser sign-in through MSAL4J, delegated `Mail.Read`, and an in-memory token
+  cache for each run. Deliver the CLI first, then use the same conversion entry
+  point in an **Exchange Online** tab in the Creator.
+- **Import.** Traverse the visible folder tree with Microsoft Graph v1.0. Follow
+  pagination, use immutable message IDs, bound concurrent downloads, and honor
+  `Retry-After`. Report failed or missing messages and flag incomplete exports.
+  Download each message as MIME via `GET /me/messages/{id}/$value`, pass it to the
+  EML reader, and preserve the Exchange folder path for collection grouping.
+  [Microsoft Graph MIME export](https://learn.microsoft.com/en-us/graph/outlook-get-mime-message)
+- **Release criteria.** Label retained `.eml` files **MIME exported from Exchange
+  Online** and verify their SHA-256 hashes against the Graph response bytes. The
+  hashes establish the integrity of the exported MIME. Fidelity to the original
+  transport message requires separate evidence. Test inline images, nested
+  messages, signed and protected mail, and cloud-linked attachments in a pilot
+  tenant. Use the standalone Java validator and fixtures to check all six
+  profiles, folder grouping, isolated output, and incomplete-export reporting.
+
+Shared mailboxes are a follow-up using delegated `Mail.Read.Shared`. For Online
+Archive and on-premises mailboxes, use EA-PDF's existing PST import where a PST
+export is available.
+[Shared mailbox access](https://learn.microsoft.com/en-us/graph/outlook-share-messages-folders) ·
+[Online Archive limitation](https://learn.microsoft.com/en-us/graph/api/resources/mail-api-overview?view=graph-rest-1.0) ·
+[Hybrid REST retirement](https://learn.microsoft.com/en-us/graph/hybrid-rest-support)
 
 ## Previous release, 25 November 2026
 
