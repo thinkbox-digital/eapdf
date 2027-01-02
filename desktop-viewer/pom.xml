@@ -14,7 +14,7 @@
     <maven.compiler.release>21</maven.compiler.release>
     <eapdf.build.directory>${project.basedir}/target</eapdf.build.directory>
     <viewer.main.class>eapdf.viewer.ViewerLauncher</viewer.main.class>
-    <javafx.version>21.0.13</javafx.version>
+    <javafx.version>27.0.1.1</javafx.version>
   </properties>
 
   <repositories>
