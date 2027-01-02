@@ -101,13 +101,7 @@ final class NativeFolderDialog {
       return KdeFileDialog.choose(title, initialDirectory, KdeFileDialog.Mode.DIRECTORY, null);
     }
     Path zenity = zenityExecutable();
-    if (zenity == null) {
-      try {
-        return KdeFileDialog.choose(title, initialDirectory, KdeFileDialog.Mode.DIRECTORY, null);
-      } catch (IOException failure) {
-        throw new IOException("Install Zenity or KDialog to open the system folder picker.\n" + failure.getMessage(), failure);
-      }
-    }
+    if (zenity == null) throw new IOException("Zenity is required to open the system folder picker on this desktop.");
     String start = initialDirectory == null ? "" : initialDirectory.toAbsolutePath().toString();
     if (!start.isEmpty() && !start.endsWith("/")) start += "/";
     var command = new ProcessBuilder(zenity.toString(), "--file-selection", "--directory", "--title=" + title, "--filename=" + start);

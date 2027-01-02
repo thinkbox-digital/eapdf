@@ -289,7 +289,7 @@ public class EapdfGui {
     summaryArea.setLineWrap(true);
     summaryArea.setWrapStyleWord(true);
 
-    JPanel controls = new JPanel(new BorderLayout(8, 0));
+    JPanel controls = new JPanel(new BorderLayout(8, 4));
     JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     stopButton.setToolTipText("Stop the active conversion; unfinished output is not published.");
     stopButton.setEnabled(false);
@@ -307,9 +307,9 @@ public class EapdfGui {
     progressBar.setStringPainted(true);
     progressBar.setString("0/?");
     actions.add(progressBar);
-    controls.add(actions, BorderLayout.WEST);
-    controls.add(statusLabel, BorderLayout.CENTER);
+    controls.add(actions, BorderLayout.CENTER);
     controls.add(new JLabel("Version " + Common.projectVersion()), BorderLayout.EAST);
+    controls.add(statusLabel, BorderLayout.SOUTH);
 
     JScrollPane logScroll = new JScrollPane(logArea);
     logScroll.setPreferredSize(new Dimension(960, 250));
@@ -924,9 +924,9 @@ public class EapdfGui {
     EapdfConfig cfg = EapdfConfig.normalize(EapdfConfig.get());
     JCheckBox searchIndex = new JCheckBox("Embed searchable index");
     searchIndex.setToolTipText("Embed a compact message-filter index and a separate full-text index for faster offline filtering and searches. Full-text generation uses built-in PDFBox extraction; unsupported outputs retain ordinary search.");
-    JCheckBox pdfUa = new JCheckBox("Accessibility (PDF/UA)");
+    JCheckBox pdfUa = new JCheckBox("Accessibility (PDF/UA-2)");
 
-    pdfUa.setToolTipText("Enable accessibility features. This does not establish PDF/UA conformance.");
+    pdfUa.setToolTipText("Add accessibility features targeting PDF/UA-2 (ISO 14289-2:2024). Full conformance requires machine checks and human review.");
 
     return new RunConfigControls(pdfUa, searchIndex, cfg.signing);
   }

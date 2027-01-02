@@ -1,4 +1,4 @@
-From 40b3c6b26ca40d41739078d35850e5990d15c073 Mon Sep 17 00:00:00 2001
+From d908aa070a352b13597514643b61de64a2eb29d0 Mon Sep 17 00:00:00 2001
 From: Jia Liang <hojialiang@protonmail.com>
 Date: Tue, 23 Jun 2026 03:13:55 +0800
 Subject: [PATCH] Add PDF/UA-2 conformance support
@@ -13,7 +13,7 @@ Subject: [PATCH] Add PDF/UA-2 conformance support
  6 files changed, 175 insertions(+), 20 deletions(-)
 
 diff --git a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxAccessibilityHelper.java b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxAccessibilityHelper.java
-index b6168932..482d0366 100644
+index be2ac2c..cf1bb57 100644
 --- a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxAccessibilityHelper.java
 +++ b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxAccessibilityHelper.java
 @@ -65,6 +65,12 @@ public class PdfBoxAccessibilityHelper {
@@ -44,7 +44,7 @@ index b6168932..482d0366 100644
          this._root = new GenericStructualElement();
          this._root.box = root;
          root.setAccessiblityObject(this._root);
-@@ -1390,16 +1401,67 @@ public class PdfBoxAccessibilityHelper {
+@@ -1395,16 +1406,67 @@ public class PdfBoxAccessibilityHelper {
       * Given a box, gets its structual element.
       */
      public static PDStructureElement getStructualElementForBox(Box targetBox) {
@@ -116,7 +116,7 @@ index b6168932..482d0366 100644
      public void finishPdfUa() {
          PDStructureTreeRoot root = _od.getWriter().getDocumentCatalog().getStructureTreeRoot();
          if (root == null) {
-@@ -1422,6 +1484,9 @@ public class PdfBoxAccessibilityHelper {
+@@ -1427,6 +1489,9 @@ public class PdfBoxAccessibilityHelper {
              roleMap.put("Underline", "Span");
              root.setRoleMap(roleMap);
  
@@ -126,7 +126,7 @@ index b6168932..482d0366 100644
              PDStructureElement rootElem = new PDStructureElement(StandardStructureTypes.DOCUMENT, null);
  
              String lang = _doc.getDocumentElement().getAttribute("lang");
-@@ -1433,6 +1498,11 @@ public class PdfBoxAccessibilityHelper {
+@@ -1438,6 +1503,11 @@ public class PdfBoxAccessibilityHelper {
              sortChildrenByDomOrder(_root);
              finishTreeItems(_root.children, _root);
  
@@ -139,7 +139,7 @@ index b6168932..482d0366 100644
          }
      }
 diff --git a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxBookmarkManager.java b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxBookmarkManager.java
-index b19804b6..c1d35bc7 100644
+index b19804b..c1d35bc 100644
 --- a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxBookmarkManager.java
 +++ b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxBookmarkManager.java
 @@ -7,6 +7,11 @@ import java.util.List;
@@ -216,10 +216,10 @@ index b19804b6..c1d35bc7 100644
       * Creates a <code>PDPageXYZDestination</code> with the Y set to the min Y of the border box and 
       * the X and Z set to null. Takes into account any transforms set for the box as well as inserted overflow pages.
 diff --git a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxFastOutputDevice.java b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxFastOutputDevice.java
-index b7e2215c..e3315897 100644
+index 9bc2c5c..f48e4eb 100644
 --- a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxFastOutputDevice.java
 +++ b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxFastOutputDevice.java
-@@ -225,7 +225,8 @@ public class PdfBoxFastOutputDevice extends AbstractOutputDevice implements Outp
+@@ -236,7 +236,8 @@ public class PdfBoxFastOutputDevice extends AbstractOutputDevice implements Outp
      // If we are attempting to be PDF/UA compliant (ie tagged pdf), a helper, otherwise null.
      private PdfBoxAccessibilityHelper _pdfUa;
      private final boolean _pdfUaConform;
@@ -229,7 +229,7 @@ index b7e2215c..e3315897 100644
      private final boolean _pdfAConform;
  
      private final PdfRendererBuilder.PdfAConformance _pdfAConformance;
-@@ -268,18 +269,24 @@ public class PdfBoxFastOutputDevice extends AbstractOutputDevice implements Outp
+@@ -284,18 +285,24 @@ public class PdfBoxFastOutputDevice extends AbstractOutputDevice implements Outp
      public PdfBoxFastOutputDevice(float dotsPerPoint, boolean testMode, boolean pdfUaConform, boolean pdfAConform) {
          // Without knowing the PDF/A part, conservatively assume PDF/A-1 which
          // does not allow transparency.
@@ -256,7 +256,7 @@ index b7e2215c..e3315897 100644
      /**
       * A left-to-right run in a kerned font is drawn with the runs
       * {@link PdfBoxTextRenderer} measured it with; all other text as before.
-@@ -1218,7 +1225,7 @@ public class PdfBoxFastOutputDevice extends AbstractOutputDevice implements Outp
+@@ -1502,7 +1509,7 @@ public class PdfBoxFastOutputDevice extends AbstractOutputDevice implements Outp
          loadMetadata(doc);
          
          if (_pdfUaConform) {
@@ -266,10 +266,10 @@ index b7e2215c..e3315897 100644
      }
  
 diff --git a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxRenderer.java b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxRenderer.java
-index fd84c97f..de39be65 100644
+index 8ef6b83..3dba8bc 100644
 --- a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxRenderer.java
 +++ b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfBoxRenderer.java
-@@ -121,6 +121,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
+@@ -123,6 +123,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
  
      private PdfAConformance _pdfAConformance;
      private boolean _pdfUaConformance;
@@ -277,7 +277,7 @@ index fd84c97f..de39be65 100644
  
      private byte[] _colorProfile;
  
-@@ -173,6 +174,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
+@@ -175,6 +176,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
  
              _pdfAConformance = state._pdfAConformance;
              _pdfUaConformance = state._pdfUaConform;
@@ -285,7 +285,7 @@ index fd84c97f..de39be65 100644
              _colorProfile = state._colorProfile;
  
              _hyphenator = state._hyphenator;
-@@ -182,6 +184,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
+@@ -184,6 +186,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
              _outputDevice =
                      new PdfBoxFastOutputDevice(DEFAULT_DOTS_PER_POINT, _testMode,
                              state._pdfUaConform || state._pdfAConformance.getConformanceValue().equals("A"),
@@ -293,7 +293,7 @@ index fd84c97f..de39be65 100644
                              state._pdfAConformance);
              _outputDevice.setWriter(_pdfDoc);
              _outputDevice.setStartPageNo(_pdfDoc.getNumberOfPages());
-@@ -599,7 +602,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
+@@ -610,7 +613,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
                      PDDocumentInformation info = setDidValues(doc); // set PDF header fields from meta data
  
                      if (_pdfUaConformance || _pdfAConformance != PdfAConformance.NONE) {
@@ -302,7 +302,7 @@ index fd84c97f..de39be65 100644
                      }
  
                      if (_colorProfile != null) {
-@@ -688,7 +691,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
+@@ -699,7 +702,7 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
  
      // Kindly provided by GurpusMaximus at:
      // https://stackoverflow.com/questions/49682339/how-can-i-create-an-accessible-pdf-with-java-pdfbox-2-0-8-library-that-is-also-v
@@ -311,7 +311,7 @@ index fd84c97f..de39be65 100644
          XMPMetadata metadata = XMPMetadata.createXMPMetadata();
  
          try {
-@@ -791,14 +794,28 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
+@@ -802,14 +805,28 @@ public class PdfBoxRenderer implements Closeable, PageSupplier {
  
              if (isPdfUa) {
                  // Description of PDF/UA
@@ -347,7 +347,7 @@ index fd84c97f..de39be65 100644
  
              PDMetadata metadataStream = new PDMetadata(document);
 diff --git a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfRendererBuilder.java b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfRendererBuilder.java
-index cfe7c4fd..6a63c1d1 100644
+index 6ae77cb..a1088e5 100644
 --- a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfRendererBuilder.java
 +++ b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfRendererBuilder.java
 @@ -213,6 +213,23 @@ public class PdfRendererBuilder extends BaseRendererBuilder<PdfRendererBuilder,
@@ -375,7 +375,7 @@ index cfe7c4fd..6a63c1d1 100644
       * Whether text with <code>font-kerning: auto</code>, the initial value, is
       * kerned. <code>font-kerning: normal</code> and <code>none</code> turn kerning
 diff --git a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfRendererBuilderState.java b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfRendererBuilderState.java
-index 705762d1..a29185d4 100644
+index 1535a06..f7b7e13 100644
 --- a/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfRendererBuilderState.java
 +++ b/openhtmltopdf-pdfbox/src/main/java/com/openhtmltopdf/pdfboxout/PdfRendererBuilderState.java
 @@ -28,6 +28,7 @@ public class PdfRendererBuilderState extends BaseRendererBuilder.BaseRendererBui
@@ -385,4 +385,4 @@ index 705762d1..a29185d4 100644
 +	public int _pdfUaVersion = 1;
  	public boolean _useFontKerning = false;
  	public boolean _useStandard14Fonts = true;
- 	public byte[] _colorProfile;
+ 	public int _dotsPerPixel = PdfBoxRenderer.DEFAULT_DOTS_PER_PIXEL;

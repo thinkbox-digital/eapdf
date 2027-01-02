@@ -12,7 +12,7 @@ on:
       - 'docs/**'
       - 'browser-viewer/README.md'
       - 'browser-viewer/docs/**'
-      - 'desktop-viewer/README.md'
+      - 'desktop-viewer/**'
       - 'examples/eml/eml_seating_archive_1m.pdf'
       - 'examples/eml/eml_planning_meeting_archive_1c.pdf'
       - 'scripts/check_public_docs.py'
@@ -70,9 +70,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb xauth
           viewer=$(EAPDF_VIEWER_DIST="$RUNNER_TEMP/readme-desktop-viewer" bash desktop-viewer/package.sh -DskipTests)
-          xvfb-run -a -s '-screen 0 1920x1200x24 -nolisten tcp -noreset' \
+          xvfb-run -a -s '-screen 0 1920x1200x24 -nolisten tcp -noreset -extension GLX' \
             bash scripts/manual/capture-readme.sh "$viewer" "$RUNNER_TEMP/eapdf-site/screenshots/readme-viewer-1c.png"
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: ${{ runner.temp }}/eapdf-site

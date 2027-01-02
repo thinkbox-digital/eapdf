@@ -42,7 +42,7 @@ From the repository root, using Java 21 and Maven:
 mvn -f validator-desktop/pom.xml verify
 ```
 
-On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.8.0-beta.3.jar`.
+On Linux, the JAR is written to `/tmp/eapdf-validator-build/eapdf-validator-2.8.0-beta.4.jar`.
 Override the build directory with `-Deapdf.build.directory=/tmp/your-build`.
 No build files are written to the creator's `target/` directory.
 `verify` checks the final shaded JAR's manifest, ZIP CRCs, bundled runtime classes,
@@ -53,16 +53,16 @@ To build, verify and atomically replace the distributable:
 
 ```sh
 python3 scripts/package_validator.py
-sha256sum dist/eapdf-validator-2.8.0-beta.3.jar
+sha256sum dist/eapdf-validator-2.8.0-beta.4.jar
 ```
 
-Publish the shaded executable `eapdf-validator-2.8.0-beta.3.jar`.
+Publish the shaded executable `eapdf-validator-2.8.0-beta.4.jar`.
 The packaging command verifies the build before replacing the distributable.
 
 ## Run
 
 ```sh
-java -jar /path/to/eapdf-validator-2.8.0-beta.3.jar
+java -jar /path/to/eapdf-validator-2.8.0-beta.4.jar
 ```
 
 The JAR includes its runtime libraries, rules and specification references; only
@@ -70,8 +70,7 @@ a Java 21 desktop runtime is needed. On Linux/Crostini it needs the normal graph
 desktop session; a headless session cannot show the Swing window. No Maven cache,
 repository checkout, Python or separate veraPDF installation is used at runtime.
 
-The window uses 26-point interface text and opens up to 1,320 pixels tall, depending
-on the available screen area.
+The window opens up to 2,000 × 1,100 pixels with 16-point text.
 
 **Browse** opens the system file dialog and starts validation after you choose a PDF.
 You can also enter a path and press **Validate**. Select a row to read its details,
@@ -157,7 +156,7 @@ socket access. For concurrent verification runs, set `-Djava.io.tmpdir` to a
 different existing private directory for each run so the desktop cleanup check
 can observe its own temporary files.
 
-The app bundles veraPDF core 1.31.64, pdf-model 1.31.15, parser 1.31.78 and
-validation-model 1.31.254.
+The app bundles veraPDF core 1.31.66, pdf-model 1.31.16, parser 1.31.83 and
+validation-model 1.31.265.
 Versions and the unchanged rule/profile hashes are checked before use. The
 PDF/A library runs directly in Java; no CLI installation is needed.

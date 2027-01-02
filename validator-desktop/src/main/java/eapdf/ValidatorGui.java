@@ -81,7 +81,8 @@ import javax.swing.plaf.FontUIResource;
 
 /** Desktop interface for checking one EA-PDF with the bundled Java validation engine. */
 public final class ValidatorGui {
-  static final float GUI_FONT_SIZE = 26f;
+  static final float GUI_FONT_SIZE = 16f;
+  private static final float LARGE_TEXT_FONT_SIZE = 26f;
 
   static String projectVersion() {
     try (InputStream resource = ValidatorGui.class.getResourceAsStream("/eapdf-validator-build.properties")) {
@@ -100,13 +101,25 @@ public final class ValidatorGui {
     for (Object key : new ArrayList<>(UIManager.getDefaults().keySet())) {
       Object value = UIManager.get(key);
       if (value instanceof Font font) {
-        Font resized = font.deriveFont(Font.PLAIN, GUI_FONT_SIZE);
+        Font resized = largeText ? font.deriveFont(Font.PLAIN, LARGE_TEXT_FONT_SIZE) : font.deriveFont(GUI_FONT_SIZE);
         UIManager.put(key, new FontUIResource(resized));
       }
     }
   }
 
   public static void main(String[] args) {
+    launch(args, false);
+  }
+
+  public static final class LargeText {
+    private LargeText() {}
+
+    public static void main(String[] args) {
+      launch(args, true);
+    }
+  }
+
+  private static void launch(String[] args, boolean largeText) {
     if (JavaValidation.helpRequested(args)) {
       System.out.print(JavaValidation.CLI_USAGE);
       return;
@@ -118,16 +131,8 @@ public final class ValidatorGui {
     SwingUtilities.invokeLater(() -> {
       try { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()); }
       catch (Exception ignored) { }
-      new ValidatorGui(new JavaValidatorEngine()).show();
+      new ValidatorGui(new JavaValidatorEngine(), largeText).show();
     });
-  }
-
-  public static final class LargeText {
-    private LargeText() {}
-
-    public static void main(String[] args) {
-      ValidatorGui.main(args);
-    }
   }
   private static final class ResultIcon implements Icon {
     private final String state;
@@ -216,8 +221,8 @@ public final class ValidatorGui {
 
   private void showOutcome() {
     String state = result.status();
-    status.setText("Result: " + state + "  PDF/A: " + result.pdfaStatus()
-        + (result.profile().isBlank() ? "" : "  EA-PDF: " + result.profile()));
+    status.setText("Result: " + state + "    PDF/A: " + result.pdfaStatus()
+        + (result.profile().isBlank() ? "" : "    EA-PDF: " + result.profile()));
     status.setBackground(switch (state) {
       case "PASS" -> new Color(49, 118, 51);
       case "FAIL" -> new Color(172, 49, 39);
@@ -226,7 +231,7 @@ public final class ValidatorGui {
     status.setForeground(Color.WHITE);
     status.setOpaque(true);
     long count = groups.stream().filter(group -> "WARN".equals(group.level())).mapToLong(FindingGroup::count).sum();
-    warnings.setText("Warnings (" + count + ")");
+    warnings.setText("Show warnings (" + count + ")");
     warnings.setVisible(count > 0);
   }
 
@@ -355,6 +360,7 @@ public final class ValidatorGui {
   }
 
   private final Engine engine;
+  private final boolean largeText;
   private final Consumer<FileDialog> showFileDialog;
   private final boolean useKdeDialog;
   private final JFrame frame = new JFrame("EA-PDF Validator");
@@ -385,15 +391,20 @@ public final class ValidatorGui {
   private Path checkedInput;
 
   ValidatorGui(Engine engine) {
-    this(engine, dialog -> dialog.setVisible(true), KdeFileDialog.isKdeSession());
+    this(engine, false);
+  }
+
+  private ValidatorGui(Engine engine, boolean largeText) {
+    this(engine, largeText, dialog -> dialog.setVisible(true), KdeFileDialog.isKdeSession());
   }
 
   ValidatorGui(Engine engine, Consumer<FileDialog> showFileDialog) {
-    this(engine, showFileDialog, false);
+    this(engine, false, showFileDialog, false);
   }
 
-  private ValidatorGui(Engine engine, Consumer<FileDialog> showFileDialog, boolean useKdeDialog) {
+  private ValidatorGui(Engine engine, boolean largeText, Consumer<FileDialog> showFileDialog, boolean useKdeDialog) {
     this.engine = engine;
+    this.largeText = largeText;
     this.showFileDialog = showFileDialog;
     this.useKdeDialog = useKdeDialog;
   }
@@ -448,6 +459,8 @@ public final class ValidatorGui {
     warnings.setToolTipText("Toggle warnings-only view. Rule keywords still apply.");
     warnings.setVisible(false);
     status.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+    status.setFont(largeText ? status.getFont().deriveFont(Font.PLAIN, LARGE_TEXT_FONT_SIZE)
+        : status.getFont().deriveFont(Font.BOLD, GUI_FONT_SIZE));
     status.addPropertyChangeListener("text", event -> status.setToolTipText(status.getText()));
     JPanel validationSummary = new JPanel(new BorderLayout(8, 0));
     validationSummary.add(status, BorderLayout.CENTER);
@@ -455,6 +468,7 @@ public final class ValidatorGui {
     JPanel header = new JPanel(new BorderLayout(0, 10));
     header.add(input, BorderLayout.NORTH);
     header.add(validationSummary, BorderLayout.CENTER);
+    header.add(new JLabel("EA-PDF, PDF/A and applicable ISO 32005 checks run locally."), BorderLayout.SOUTH);
     content.add(header, BorderLayout.NORTH);
     table.setRowSorter(sorter);
     DefaultTableCellRenderer renderer = new DefaultTableCellRenderer() {
@@ -480,7 +494,7 @@ public final class ValidatorGui {
     table.setShowHorizontalLines(false); table.setShowVerticalLines(true);
     table.setGridColor(new Color(210, 214, 218)); table.setFillsViewportHeight(true);
     table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-    table.getColumnModel().getColumn(2).setPreferredWidth(320);
+    table.getColumnModel().getColumn(2).setPreferredWidth(260);
     table.getColumnModel().getColumn(3).setPreferredWidth(560);
     JScrollPane findingPane = new JScrollPane(detail);
     JTabbedPane findingTabs = new JTabbedPane(); findingTabs.addTab("Finding", findingPane);
@@ -491,11 +505,13 @@ public final class ValidatorGui {
     information.setResizeWeight(0.4);
     JPanel findings = new JPanel(new BorderLayout(8, 8));
     JPanel filter = new JPanel(new BorderLayout(8, 8));
+    filter.setBorder(BorderFactory.createTitledBorder("Search / Filter"));
     JLabel keywordLabel = new JLabel("Keyword in Rule:"); keywordLabel.setLabelFor(ruleFilter);
     filter.add(keywordLabel, BorderLayout.WEST);
     filter.add(ruleFilter, BorderLayout.CENTER);
     JPanel groupStatus = new JPanel(new BorderLayout(8, 0));
-    groupProgress.setPreferredSize(new Dimension(100, 18));
+    groupStatus.setBorder(BorderFactory.createTitledBorder("Groups / Progress"));
+    groupProgress.setPreferredSize(new Dimension(130, 18));
     groupStatus.add(groupProgress, BorderLayout.WEST); groupStatus.add(visibleCount, BorderLayout.CENTER);
     JPanel filters = new JPanel(new BorderLayout(8, 0));
     filters.add(filter, BorderLayout.CENTER); filters.add(groupStatus, BorderLayout.EAST);
@@ -561,7 +577,7 @@ public final class ValidatorGui {
     sizeTableColumns(renderer);
     var screen = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
     frame.setMinimumSize(new Dimension(Math.min(1050, screen.width), Math.min(650, screen.height)));
-    frame.setSize(new Dimension(Math.min(2000, screen.width - 40), Math.min(1320, screen.height - 60)));
+    frame.setSize(new Dimension(Math.min(2000, screen.width - 40), Math.min(1100, screen.height - 60)));
     frame.setLocationRelativeTo(null);
     frame.setVisible(true);
     split.setDividerLocation(0.55);
@@ -638,6 +654,7 @@ public final class ValidatorGui {
     conversionButton.setText("Conversion Findings");
     conversionButton.setEnabled(false);
     filterRules();
+    detail.showMessage("");
     save.setEnabled(false);
     progress.setValue(0); groupProgress.setValue(0);
   }

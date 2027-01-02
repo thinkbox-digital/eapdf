@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "EA-PDF creator",
-      "version": "2.8.0-beta.3"
+      "version": "2.8.0-beta.4"
     },
     "properties": [
       {
@@ -188,13 +188,13 @@
       "type": "library",
       "group": "com.google.api",
       "name": "api-common",
-      "version": "2.76.0",
-      "purl": "pkg:maven/com.google.api/api-common@2.76.0",
-      "bom-ref": "pkg:maven/com.google.api/api-common@2.76.0",
+      "version": "2.77.0",
+      "purl": "pkg:maven/com.google.api/api-common@2.77.0",
+      "bom-ref": "pkg:maven/com.google.api/api-common@2.77.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2b71efcd13033a4483170446e7a618f83924777986c51c619dbd2c38e442c994"
+          "content": "6f1c8a47123b8094582096f44d1da0e4d4643f2f40636cb96005c674e955be1a"
         }
       ],
       "properties": [
@@ -244,13 +244,13 @@
       "type": "library",
       "group": "com.google.auth",
       "name": "google-auth-library-credentials",
-      "version": "1.60.0",
-      "purl": "pkg:maven/com.google.auth/google-auth-library-credentials@1.60.0",
-      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-credentials@1.60.0",
+      "version": "1.61.0",
+      "purl": "pkg:maven/com.google.auth/google-auth-library-credentials@1.61.0",
+      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-credentials@1.61.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "9a82399dc320d4214b347306914913e7d6599dd2c9ad395130fd184d340fbcf1"
+          "content": "837b756f206272285be5cd93c102792bdcbb8cac0ee82edae32c689b4b741227"
         }
       ],
       "properties": [
@@ -272,13 +272,13 @@
       "type": "library",
       "group": "com.google.auth",
       "name": "google-auth-library-oauth2-http",
-      "version": "1.60.0",
-      "purl": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.60.0",
-      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.60.0",
+      "version": "1.61.0",
+      "purl": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.61.0",
+      "bom-ref": "pkg:maven/com.google.auth/google-auth-library-oauth2-http@1.61.0",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1116b7226423167df292f5de63eb26120cbf68e4b49c805ee6c01c0560a18280"
+          "content": "203c23ce2f5df9416631ddcd2d899e692b6c163dbda38d8675d061f88201bf86"
         }
       ],
       "properties": [
@@ -832,13 +832,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-core",
-      "version": "1.2.1-eapdf.2",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.2.1-eapdf.2",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.2.1-eapdf.2",
+      "version": "1.5.8-eapdf.2",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.5.8-eapdf.2",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.5.8-eapdf.2",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ea32df2284794b9a4ea507f8e5329f433939421d920692fac9449dff59d1342f"
+          "content": "b15f82f98bee9415a552c93dafff4cb82c8975898a6c4f2e7d8521b5d72b0772"
         }
       ],
       "properties": [
@@ -860,13 +860,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-pdfbox",
-      "version": "1.2.1-eapdf.2",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.2.1-eapdf.2",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.2.1-eapdf.2",
+      "version": "1.5.8-eapdf.2",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.5.8-eapdf.2",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.5.8-eapdf.2",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2dcc0fc88509a0e95bc081c4d05b043c1b925ad7bdf089299fd57627fee26cd8"
+          "content": "9d28bbe0a3ee243ab003e3fb34c841aeeb5d079362b6de83d478033fc77749f8"
         }
       ],
       "properties": [
@@ -1798,13 +1798,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-core",
-      "version": "1.2.1",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.2.1",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.2.1",
+      "version": "1.5.8",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.5.8",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-core@1.5.8",
       "properties": [
         {
           "name": "eapdf:scope",
-          "value": "Upstream advisory matching for 1.2.1-eapdf.2"
+          "value": "Upstream advisory matching for 1.5.8-eapdf.2"
         }
       ]
     },
@@ -1812,13 +1812,13 @@
       "type": "library",
       "group": "io.github.openhtmltopdf",
       "name": "openhtmltopdf-pdfbox",
-      "version": "1.2.1",
-      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.2.1",
-      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.2.1",
+      "version": "1.5.8",
+      "purl": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.5.8",
+      "bom-ref": "pkg:maven/io.github.openhtmltopdf/openhtmltopdf-pdfbox@1.5.8",
       "properties": [
         {
           "name": "eapdf:scope",
-          "value": "Upstream advisory matching for 1.2.1-eapdf.2"
+          "value": "Upstream advisory matching for 1.5.8-eapdf.2"
         }
       ]
     },
@@ -1852,23 +1852,23 @@
     },
     {
       "type": "file",
-      "name": "emailtopdfa-2.8.0-beta.3.jar",
-      "bom-ref": "artifact:emailtopdfa-2.8.0-beta.3.jar",
+      "name": "emailtopdfa-2.8.0-beta.4.jar",
+      "bom-ref": "artifact:emailtopdfa-2.8.0-beta.4.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3db3644662e2747fc137039993db0ce94aee92da08da584bfab1e9362cac6d99"
+          "content": "5222f32bc1cd412fa72493d2dd0c8bdc9c87f4029f191002d1d990d6f9aad829"
         }
       ]
     },
     {
       "type": "file",
-      "name": "emailtopdfa-2.8.0-beta.3-gui.jar",
-      "bom-ref": "artifact:emailtopdfa-2.8.0-beta.3-gui.jar",
+      "name": "emailtopdfa-2.8.0-beta.4-gui.jar",
+      "bom-ref": "artifact:emailtopdfa-2.8.0-beta.4-gui.jar",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "50ef21075da0d680201ab86b03edc85c3277a9205fff66ace95ca1d40340f4ce"
+          "content": "036ed3cdf169ad2e26a9c9dd4b13ec2a98ef9566791895b0034ad956d7896739"
         }
       ]
     }

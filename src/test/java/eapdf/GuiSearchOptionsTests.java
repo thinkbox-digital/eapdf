@@ -17,7 +17,7 @@ class GuiSearchOptionsTests {
    config.signing.enabled=true;
    var controls=EapdfGui.buildRunConfigControls();assertEquals("Embed searchable index",controls.searchIndex.getText());
    assertFalse(controls.searchIndex.isSelected());
-   assertEquals("Accessibility (PDF/UA)",controls.pdfUa.getText());
+   assertEquals("Accessibility (PDF/UA-2)",controls.pdfUa.getText());
    assertFalse(controls.pdfUa.isSelected());
    assertFalse(controls.signOutput.isSelected());
    for(boolean enabled:new boolean[]{false,true}){

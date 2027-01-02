@@ -37,11 +37,7 @@
 
 .viewer-toolbar {
     -fx-padding: 8px 16px;
-    -fx-spacing: 12px;
-    -fx-hgap: 12px;
-    -fx-vgap: 8px;
     -fx-min-height: 60px;
-    -fx-alignment: center-left;
 }
 
 .viewer-controls {
@@ -85,11 +81,6 @@
     -fx-padding: 0 0 0 8px;
 }
 
-.global-actions {
-    -fx-spacing: 8px;
-    -fx-alignment: center-right;
-}
-
 .viewer-brand {
     -fx-spacing: 8px;
     -fx-alignment: center-left;
@@ -119,9 +110,6 @@
 .document-location {
     -fx-alignment: center-left;
     -fx-min-height: 28px;
-    -fx-padding: 0 0 0 12px;
-    -fx-border-color: -ea-line;
-    -fx-border-width: 0 0 0 1px;
 }
 
 .document-title {
@@ -441,7 +429,6 @@
     -fx-padding: 8px 16px;
     -fx-border-width: 1px 0 0 0;
     -fx-min-height: 34px;
-    -fx-spacing: 12px;
 }
 
 .viewer-status .label, .tooltip {
@@ -450,12 +437,6 @@
 
 .viewer-status .label {
     -fx-text-fill: -ea-muted;
-}
-
-.document-format, .archive-stats {
-    -fx-border-color: -ea-line;
-    -fx-border-width: 0 0 0 1px;
-    -fx-padding: 0 0 0 12px;
 }
 
 .reader-pane, .welcome-pane, .preview-window {

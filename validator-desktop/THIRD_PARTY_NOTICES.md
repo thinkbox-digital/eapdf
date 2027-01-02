@@ -9,8 +9,8 @@ This app bundles these Java components:
 - jutf7 1.0.0: MIT, legacy UTF-7 source email decoding. Copyright and permission
   notice: META-INF/eapdf/third-party/jutf7-MIT.txt.
   Source: https://jutf7.sourceforge.net/.
-- veraPDF core 1.31.64, pdf-model 1.31.15, parser 1.31.78, validation-model
-  1.31.254, feature-reporting 1.31.254 and metadata-fixer 1.31.254:
+- veraPDF core 1.31.66, pdf-model 1.31.16, parser 1.31.83, validation-model
+  1.31.265, feature-reporting 1.31.265 and metadata-fixer 1.31.265:
   MPL 2.0 / GPL 3 dual licensing. This integration
   uses the MPL option. The local BaseValidator adaptation replaces the
   visited-object identity set with exact disk-backed storage after 100,000 IDs,
@@ -27,11 +27,11 @@ This app bundles these Java components:
   https://github.com/veraPDF/veraPDF-parser,
   https://github.com/veraPDF/veraPDF-validation and
   https://github.com/veraPDF/veraPDF-model.
-- `verapdf-xmp-core` 1.31.64 uses BSD-3-Clause. The 2009 Adobe copyright
+- `verapdf-xmp-core` 1.31.66 uses BSD-3-Clause. The 2009 Adobe copyright
   and license text are included in the JAR at
   `META-INF/eapdf/third-party/veraPDF-XMP-Core-BSD-3-Clause.txt` and in
   the [repository license directory](../third_party_licenses/veraPDF-XMP-Core-BSD-3-Clause.txt).
-  [Upstream license](https://github.com/veraPDF/veraPDF-library/blob/v1.31.64/xmp-core/LICENSE.txt).
+  [Upstream license](https://github.com/veraPDF/veraPDF-library/blob/v1.31.66/xmp-core/LICENSE.txt).
 - The selected ISO 32005 XML profile: veraPDF Consortium, CC BY 4.0.
   Original attribution is retained in the XML. Source selection and provenance
   are documented in the repository's config/verapdf/README.md and
@@ -52,7 +52,7 @@ This app bundles these Java components:
   License 1.0 (BSD-3-Clause).
 - Saxon-HE 13.1: MPL 2.0. Sources: https://github.com/Saxonica/Saxon-HE.
 - Rhino 1.7.15.1: MPL 2.0. Sources: https://github.com/mozilla/rhino.
-- XML Resolver 5.3.3 and its data: Apache License 2.0, with retained upstream
+- XML Resolver 6.1.0 and its data: Apache License 2.0, with retained upstream
   notices for the bundled schema data.
 - StAX utilities 20070216: BSD-style upstream terms.
 
@@ -67,7 +67,7 @@ the Apache License 2.0. The source retains its license header and shares one
 object-key index per file, using the same loader as the creator checks.
 
 The local `StructureElementAccessObject` adaptation was based on veraPDF parser
-1.31.71 and rechecked with 1.31.78. It reuses the same parent-number-tree lookup wrapper within an immutable document.
+1.31.71 and rechecked with 1.31.83. It reuses the same parent-number-tree lookup wrapper within an immutable document.
 It preserves number-tree lookup and malformed-tree behavior, and clears the
 thread-local reference after each upstream check. The adapted MPL 2.0 source is
 bundled under META-INF/eapdf/modified-verapdf-sources.
@@ -79,7 +79,7 @@ are unchanged. Rules using any other expression keep the original model. The
 modified MPL 2.0 sources are bundled in the JAR.
 
 The bundled `org.verapdf.parser.XrefStreamParser` adaptation was based on veraPDF
-parser 1.31.71 and rechecked with 1.31.78. It shifts xref field bytes as `long`, preserving unsigned four-byte
+parser 1.31.71 and rechecked with 1.31.83. It shifts xref field bytes as `long`, preserving unsigned four-byte
 offsets above 2 GiB and wider fields. The original file's MPLv2+/GPLv3+ notice
 is retained, and modified source is embedded in the JAR under
 `META-INF/eapdf/modified-verapdf-sources/`. Validation rules are unchanged.

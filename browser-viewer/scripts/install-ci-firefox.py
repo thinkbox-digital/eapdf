@@ -8,8 +8,8 @@ import urllib.request
 
 root = Path(sys.argv[1]); root.mkdir(parents=True, exist_ok=True)
 artifacts = [
-    ('firefox.tar.xz', 'https://archive.mozilla.org/pub/firefox/releases/158.0.1/linux-x86_64/en-US/firefox-158.0.1.tar.xz', 'sha512', 'f15f8b281c4ead2ef35d0b56c59a0ead825521d7243d16f3e7c36f0c2732101ae1f564e044a7aad1e04c310f70064611d13434fb24d052a662356ce068d7d3ec'),
-    ('geckodriver.tar.gz', 'https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-linux64.tar.gz', 'sha256', '0bde38707eb0a686a20c6bd50f4adcc7d60d4f73c60eb83ee9e0db8f65823e04'),
+    ('firefox.tar.xz', 'https://archive.mozilla.org/pub/firefox/releases/162.0.2/linux-x86_64/en-US/firefox-162.0.2.tar.xz', 'sha512', '838bb64bf6d99e525fcff914ee0cbfe3a27c2644299eb1af717a50a6653301abf3f92d65c7ec8ef74b9c54c32cb9d01bfdb7eac14c02bc56a6804c6ac79b39aa'),
+    ('geckodriver.tar.gz', 'https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-linux64.tar.gz', 'sha256', 'e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e'),
 ]
 for name, url, algorithm, expected in artifacts:
     archive = root / name

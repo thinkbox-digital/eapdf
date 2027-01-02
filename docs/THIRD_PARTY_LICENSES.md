@@ -22,7 +22,7 @@ unreleased dependency changes.
 
 ## Renderer and patched dependencies
 
-The creator uses **OpenHTMLtoPDF 1.2.1-eapdf.2** under LGPL-2.1-or-later. [Renderer provenance](RENDERER.md) records pinned
+The creator uses **OpenHTMLtoPDF 1.5.8-eapdf.2** under LGPL-2.1-or-later. [Renderer provenance](RENDERER.md) records pinned
 upstream/patch commits, builds and replacement instructions; [library packages](PACKAGES.md)
 describes distribution of maintained patched libraries. Keep the applicable
 license, modification/corresponding-source records and replacement/relinking
@@ -56,7 +56,7 @@ release bytes; do not carry forward an old packaging result as a new audit.
 
 ## Python and ancillary tools
 
-Release fixture inspection uses hash-locked pikepdf 10.18.4. See each tool’s
+Release fixture inspection uses hash-locked pikepdf 10.21.0. See each tool’s
 dependency list for exact versions and declared licenses.
 
 ReportLab records a BSD-family license and pikepdf records MPL-2.0. Confirm transitive dependencies and bundled/native

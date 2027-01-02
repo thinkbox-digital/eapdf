@@ -461,9 +461,12 @@ public final class ReleaseReaderSmoke extends Application {
                 || last == null || last.getIndex() <= first.getIndex()) {
             return false;
         }
-        double rowHeight = last.getLayoutBounds().getHeight();
-        double gap = flow.getViewportLength() - last.getLayoutY() - rowHeight;
-        return rowHeight > 0 && gap <= rowHeight;
+        var clip = flow.lookup(".clipped-container");
+        var viewport = clip == null ? flow : clip;
+        var visibleBounds = viewport.localToScene(viewport.getBoundsInLocal());
+        var lastBounds = last.localToScene(last.getLayoutBounds());
+        double gap = visibleBounds.getMaxY() - lastBounds.getMaxY();
+        return lastBounds.getHeight() > 0 && gap <= lastBounds.getHeight();
     }
 
     private void checkLargeCollectionFilter(Method open, Path message) throws Exception {

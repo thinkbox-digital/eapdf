@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Email preservation best practices | EA-PDF Main</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; border-top: .4rem solid #216357; color: #1f343e; background: #fff; font: 1.05rem/1.6 system-ui, sans-serif; }
+    header, main, footer { max-width: 56rem; margin: auto; padding: 0 clamp(1rem, 4vw, 3rem); }
+    nav ul { display: flex; flex-wrap: wrap; gap: .3rem 1.35rem; padding: 0; list-style: none; }
+    header { padding-top: .75rem; }
+    header p, footer { color: #475d64; }
+    h1, h2, h3 { line-height: 1.22; color: #153e46; }
+    h1, h2 { font-family: Georgia, serif; }
+    h1 { font-size: clamp(2.2rem, 5vw, 3.25rem); margin: 1.4rem 0 .35rem; }
+    h2 { font-size: 1.75rem; margin: 2.6rem 0 1.1rem; border-top: 1px solid #a8bdb7; padding-top: 1.25rem; }
+    h3 { font-size: 1.16rem; margin: 1.6rem 0 .3rem; }
+    p { margin: .4rem 0 .9rem; }
+    a { color: #185a65; text-underline-offset: .17em; }
+    a:focus-visible { outline: 3px solid #ab5325; outline-offset: 3px; }
+    code { font-size: .91em; overflow-wrap: anywhere; }
+    .scope { font-size: .91rem; }
+    .contents, .case { background: #eef5f2; padding: .35rem 1rem; margin: 1.4rem 0; }
+    .case { border-left: .25rem solid #367062; padding: .75rem 1rem; }
+    li + li { margin-top: .3rem; } nav li + li { margin-top: 0; }
+    table { border-collapse: collapse; width: 100%; margin: .8rem 0; }
+    caption { text-align: left; font-weight: 650; padding-bottom: .35rem; }
+    th, td { padding: .55rem .65rem; text-align: left; vertical-align: top; border-bottom: 1px solid #c5d3ce; }
+    thead th { background: #eef5f2; }
+    footer { margin-top: 2rem; padding-top: .75rem; padding-bottom: 2rem; border-top: 1px solid #a8bdb7; }
+    @media (max-width: 36rem) { th, td { padding: .35rem; } }
+    @media print {
+      body { border: 0; font-size: 10.5pt; } header, main, footer { max-width: none; padding: 0; }
+      nav, footer { display: none; } h1, h2, h3, caption { break-after: avoid; }
+      tr { break-inside: avoid; } a { color: inherit; } h2 { margin-top: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <nav aria-label="Preservation guides"><ul>
+    <li><a href="#main">Skip to practices</a></li>
+    <li><a href="faq.html">Preservation FAQ</a></li>
+    <li><a href="manual/user-manual.html">User manual</a></li>
+  </ul></nav>
+  <h1>Email preservation best practices</h1>
+  <p class="scope">EA-PDF Main · Checkout <code>2ee5248</code>, version 2.8.0-beta.1 · Reviewed 9 December 2026</p>
+</header>
+<main id="main">
+  <p>Accept a conversion when you can account for the selected messages, verify the bytes you will keep, and explain any losses to the next custodian. Make the access decision separately for the exact copy a researcher will receive.</p>
+  <nav class="contents" aria-label="Guide sections"><ul>
+    <li><a href="#intake">Intake</a></li>
+    <li><a href="#conversion">Conversion</a></li>
+    <li><a href="#disposition">Acceptance</a></li>
+    <li><a href="#deposit">Deposit and access</a></li>
+    <li><a href="#parking-lot">Project parking lot</a></li>
+  </ul></nav>
+
+  <section id="intake">
+    <h2>Inventory the transfer before conversion</h2>
+    <ol>
+      <li><strong>Establish custody.</strong> Assign an accession ID. Record the depositor or custodian, transfer date and method, authority to preserve and provide access, and restrictions or retention terms. Write down the folders, dates, labels and exclusions agreed for this transfer.</li>
+      <li><strong>Fix the starting point.</strong> Preserve the delivered EML, MSG, PST or MBOX in restricted storage. Record its filename, byte length and SHA-256 at receipt. Verify the working copy against that digest. For Gmail, record the capture time, account and selection, and retain the raw messages obtained under the agreement.</li>
+      <li><strong>Count occurrences.</strong> Record expected messages by source and folder, with a locator for each occurrence where available. Count unique Gmail IDs separately from label memberships. Inventory attachment names, sizes, owners and available hashes. Mark unknown counts as unknown and name the inventory method.</li>
+      <li><strong>Define what must survive.</strong> Ask the curator whether native headers, sender and recipient roles, timestamp offsets, folder context, attachment bytes or a particular rendering are essential. Include a representative difficult item in the pilot, such as a nested message, a draft with no Sent date or a right-to-left table. <a href="faq.html#appraisal">Appraisal questions</a></li>
+    </ol>
+  </section>
+
+  <section id="conversion">
+    <h2>Make the conversion repeatable</h2>
+    <p>Use a fresh output directory for each run. Record the actual Creator and Validator versions and JAR hashes, the selected profile, the responsible organization in the Creator identity field, and the effective settings. Save a credential-free configuration or a record of the GUI choices. Capture the time with its offset. An upgrade or a changed selection starts a new run.</p>
+    <ul>
+      <li>Choose 1s for an individual record, 1m for continuous reading of two or more messages, or 1c for separately openable members. Use an isolated variant when policy calls for omitting native content. For PST or MBOX, record whether the complete mailbox was embedded, then verify its presence or absence. <a href="faq.html#profiles">Profile and source choices</a></li>
+      <li>Set accessibility, metadata indexing, full-text indexing and signing explicitly. The GUI, CLI configuration and bulk helper can produce different settings. Keep the normal creation checks enabled and retain any record of skipped checks. <a href="../config/README.md">Configuration</a> · <a href="#settings-evidence">Differences between entry points</a></li>
+      <li>Save <code>progress.json</code>, the conversion log, per-PDF warnings when available, and the creation receipts before another run reuses the directory. Warnings can contain names, subjects or paths. Protect this evidence with the source. <a href="CONVERSION_OPERATIONS.md#conversion-diagnostics">Conversion diagnostics</a></li>
+      <li>After interruption, reconcile the published PDFs with the plan. Completed files can survive a failed batch. A completed multi-file job has an immutable generation manifest with per-file sizes and SHA-256 values. Retain that job’s manifest because <code>current.json</code> can still refer to an earlier job or later point to a newer one. <a href="CONVERSION_OPERATIONS.md#output-transaction">Publication and recovery</a></li>
+    </ul>
+  </section>
+
+  <section id="disposition">
+    <h2>Decide which outputs to accept</h2>
+    <ol>
+      <li><strong>Match the files.</strong> Independently recompute the PDF digests and compare them with the published receipts or manifest. Match every selected occurrence to its output, collection member or recorded exception. A two-message collection normally produces one outer PDF. Count the messages inside it.</li>
+      <li><strong>Check fidelity.</strong> Extract retained EML or MSG sources and native attachments and compare their hashes with independent intake evidence where available. Associate each attachment with its owning message, including repeated names. For PST and MBOX, compare exported messages with the source inventory and hash any embedded whole mailbox against its own intake digest. For isolated copies, check the planned omissions and the visible result.</li>
+      <li><strong>Read the independent report.</strong> Open the final PDF in the standalone Java Validator and choose <strong>Save Report…</strong> to retain the full JSON. Read the EA-PDF, PDF/A and applicable ISO 32005 results and every collection child’s verdict. For CLI automation, exit 0 means PASS, exit 2 covers FAIL and INCOMPLETE, and exit 1 can indicate an unreadable input or command error. Read <code>summary.status</code> and match the report to this run. <a href="manual/user-manual.html#java-validator">Validator instructions</a> · <a href="../validator-desktop/TECHNICAL_GUIDE.md">Report and sidecar handling</a></li>
+      <li><strong>Read the email.</strong> Check flagged messages and sample the rest across source types, languages, layouts and attachment types. Compare headers, body alternatives, text order, inline images and links with the source. Open a collection child and recover a known attachment in the intended reader. Record what was sampled and who reviewed it. <a href="VALIDATOR_COVERAGE.md#limits">Limits of automated assessment</a></li>
+    </ol>
+    <table>
+      <caption>Recommended repository disposition</caption>
+      <thead><tr><th scope="col">Evidence</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">PASS and reconciled</th><td>Accept the identified PDF for its documented purpose once significant properties and warnings have been reviewed. Keep access restrictions with the record.</td></tr>
+        <tr><th scope="row">PASS with source loss</th><td>Hold for appraisal. Identify the affected message and property. If the curator accepts a limited derivative, retain the original, warning, rationale and reviewer.</td></tr>
+        <tr><th scope="row">FAIL</th><td>Hold the derivative and preserve the rule, report and original bytes. Correct a recoverable conversion issue in a new run. A source-driven failure can warrant a clearly described research copy.</td></tr>
+        <tr><th scope="row">INCOMPLETE or no report</th><td>Record the missing evidence or resource limit. Retry with suitable resources or obtain the source. Keep the assessment open when the comparison still cannot be made.</td></tr>
+        <tr><th scope="row">Skipped or no PDF</th><td>Keep the source in the accession inventory and assign follow-up. Count it explicitly in the batch reconciliation even if every PDF that was produced passed.</td></tr>
+      </tbody>
+    </table>
+    <p class="case"><strong>Example decision.</strong> A message with no recoverable send date can produce a readable PDF and a passing PDF/A result. Main’s published missing-Date example records an EA-PDF failure. Keep the undated source, the output hash and <code>MESSAGE_SENT_XMP</code> together. If access is approved, describe the date as unknown and retain the original verdict. <a href="../examples/README.md">Example and expected finding</a></p>
+  </section>
+
+  <section id="deposit">
+    <h2>Deposit the evidence and prepare access copies</h2>
+    <table>
+      <caption>What another custodian needs to reconstruct an accession decision</caption>
+      <thead><tr><th scope="col">Record</th><th scope="col">Retain together or link by stable repository ID</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Acquisition</th><td>Originals, source identifiers, transfer agreement, acquisition scope, intake inventory, sizes, hashes and custody events.</td></tr>
+        <tr><th scope="row">Derivation</th><td>Run identifier and time, software versions and hashes, effective settings, profile, source-to-message and message-to-attachment mapping, planned exclusions, PDF bytes and digests.</td></tr>
+        <tr><th scope="row">Assessment</th><td>Receipts, conversion diagnostics, full Validator reports including children, comparison and access-test results, exceptions, reviewer, decision and date.</td></tr>
+        <tr><th scope="row">Access and succession</th><td>Restrictions, authorized audience, approved derivative and its hash, review date or trigger, and links to earlier and later versions. Store credentials and signing keys separately.</td></tr>
+      </tbody>
+    </table>
+    <p>Main has removed PREMIS generation. If the repository uses PREMIS, record acquisition, conversion, validation, fixity checks and migration as events in its own system. Link each event to the objects, agents and outcome and associate the applicable rights. <a href="FEATURES.md#creator">Main feature inventory</a> · <a href="https://www.loc.gov/standards/premis/v3/index.html">Library of Congress PREMIS Data Dictionary</a></p>
+    <p>Maintain independent copies in separate locations. Verify fixity at ingest, after transfer or restoration, and on the repository’s recorded schedule. Test a restore that includes a PDF, its source and its evidence. When regenerating or migrating, assign the new derivative an identifier and hash, repeat validation, and record its relationship to the earlier copy. <a href="https://www.ndsa.org/publications/levels-of-digital-preservation/">NDSA Levels of Digital Preservation</a></p>
+    <p>Prepare public access in a separate workspace. Inspect page text, inline images, Bcc, attachment descriptions, collection children, original XMP and any search indexes for restricted information. Review shared XMP packets and extracted files individually. Apply the repository’s attachment safety procedures before opening native content. Test keyboard use, reading order and image descriptions on the actual access copy. Record the approved copy’s hash and reviewer. <a href="faq.html#disclosure">Disclosure and exports</a> · <a href="security/HARDENING.md">Attachment and viewer boundaries</a></p>
+  </section>
+
+  <section id="parking-lot">
+    <h2>Project parking lot</h2>
+    <p>These findings come from a review of Main’s Creator, standalone Validator, readers, configuration, regression coverage and saved run evidence on 9 December 2026. The suggested leads identify who could supply closure evidence. Collection policy decisions belong to the holding repository.</p>
+
+    <h3 id="example-provenance">Reconcile the build credited for the example PDFs</h3>
+    <p>The example catalogue credits 2.8.0-beta.1. All 24 primary PDFs in this checkout identify <code>EmailToPDFA 2.7.0-beta.7</code> in <code>xmp:CreatorTool</code>. Their SHA-256 values match the four per-format manifests from 7 December, which record the older Creator and PASS for EA-PDF, PDF/A and selected ISO structure checks. Attribute those results to the recorded run. <a href="../examples/README.md">Example catalogue</a> · <a href="../scripts/regenerate_email_samples.py">Example manifest generator</a></p>
+    <p><strong>Before citing release evidence:</strong> the release maintainer can close this by aligning the catalogue with the verified bytes, or by regenerating with identified release binaries and publishing matching hashes, producer metadata and reports.</p>
+
+    <h3 id="batch-exceptions">Account for failed, incomplete and skipped mailbox work</h3>
+    <p>The separate Main bulk run beginning 7 December at 15:11:46 UTC used Creator and Validator 2.7.0-beta.7. Of 184 profile jobs, 165 passed, 16 failed and 3 were incomplete. Twelve PST jobs produced no PDF. Four MBOX jobs produced a PDF and reported incomplete or omitted source data. The three incomplete jobs used MSG inputs. Seven PST files over the bulk helper’s 250 MB selection limit were skipped before job creation. These are job counts across profiles, so one input can contribute multiple outcomes.</p>
+    <p><strong>Before claiming batch coverage:</strong> the ingest lead can reconcile <code>plan.json</code>, <code>sources.json</code>, <code>runtime-jars.json</code> and <code>summary.json</code> for that run. Close with a reason and disposition for each exception, a newly versioned rerun where feasible, and a separate route for out-of-scope sizes. The public visual regression corpus covers a small EML, MSG and MBOX set. Add representative PST and large-mailbox evidence before extending those results to them. <a href="CONVERSION_OPERATIONS.md#regenerating-local-outputs">Bulk selection and quarantine</a> · <a href="../regression/quality/README.md">Public corpus scope</a></p>
+
+    <h3 id="settings-evidence">Make the effective settings predictable across entry points</h3>
+    <p>The GUI starts its index and accessibility checkboxes clear. The checked-in CLI configuration enables both indexes and PDF/UA-2 features. The bulk regeneration helper explicitly turns those settings on and signing off. An instruction to “use the defaults” can therefore produce PDFs with different content and metadata. <a href="../src/main/java/eapdf/GuiRunConfiguration.java">GUI run settings</a> · <a href="../config/eapdf_config.json">CLI configuration</a> · <a href="../scripts/regenerate_out.py">Bulk overrides</a></p>
+    <p><strong>Before repeating a conversion:</strong> the conversion maintainer can document one explicit settings matrix, exercise each entry point with it, and retain the effective configuration and observed output for each run.</p>
+
+    <h3 id="mailbox-evidence">Resolve conflicting guidance about whole mailboxes</h3>
+    <p>The operations guide’s diagnostics section says native PST and MBOX containers are omitted. Main’s CLI and manual support opt-in whole-mailbox embedding for 1m and 1c. Confusing the per-message export with the container can result in discarding a source or disclosing an entire mailbox. <a href="CONVERSION_OPERATIONS.md#conversion-diagnostics">Operations wording</a> · <a href="../src/main/java/eapdf/EmailToPDFA.java">CLI eligibility</a> · <a href="manual/user-manual.html#command-line">Manual instructions</a></p>
+    <p><strong>Before a retention or disclosure decision:</strong> the documentation maintainer can align the guides and show a retained-profile pair with embedding off and on. The record should identify the per-message sources and show the whole container’s SHA-256 wherever it was included.</p>
+
+    <h3 id="ambiguous-evidence">Agree how to describe absent or ambiguous source evidence</h3>
+    <p>The project’s November specification review asks how to represent an unknown Sent date (Q04), identify repeated source or attachment occurrences (Q18), and assess a partial attachment inventory (Q25b). These cases affect whether an archivist can explain a missing value or attribute a payload to a particular message. The review records proposed interpretations. The PDF Association specification is the authority. <a href="specification-review/expert-questions.json">Dated expert questions</a> · <a href="https://pdfa.org/resource/ea-pdf/">EA-PDF v1.0</a></p>
+    <p><strong>Before adopting an exception policy:</strong> the preservation lead and validator maintainer can document each local disposition with an anonymized fixture, expected finding and source comparison. Record any later specification clarification with its date.</p>
+
+    <h3 id="reader-evidence">Qualify access on the platforms and accounts the repository uses</h3>
+    <p>Main’s recorded desktop testing is mainly on Linux with Java 21. The status report calls out other desktop platforms, live Gmail onboarding and human accessibility review. A passing PDF/A report cannot reveal whether a researcher can follow a multilingual message with a screen reader or retrieve a child’s attachment. <a href="PROJECT_STATUS.md">Main project status</a> · <a href="VALIDATOR_COVERAGE.md#limits">Human review limits</a></p>
+    <p><strong>Before promising a service:</strong> the access lead can retain a dated test on each supported reader and platform for opening a child, exporting the correct attachment, keyboard navigation and assistive reading. For Gmail acquisition, add an authorized test of selection, interruption and resume with reconciled IDs.</p>
+
+    <h3 id="trust-evidence">Define the evidence needed for long-term signature trust</h3>
+    <p>Main signs the outer PDF and verifies its signed bytes before publication. Signing time comes from the system clock. Trusted timestamps, revocation checks and long-term validation material require a separate workflow. The receiving repository must decide what assurance it needs and who will maintain the evidence. <a href="DIGITAL_SIGNATURES.md#current-limits">Signing limits</a></p>
+    <p><strong>Before making a signer-identity claim:</strong> the repository’s trust-policy owner can name the accepted trust anchors and time policy, retain the verification result and evidence, and demonstrate that a later custodian can repeat the assessment.</p>
+  </section>
+</main>
+<footer><a href="#main">Back to practices</a> · <a href="faq.html">Email preservation FAQ</a></footer>
+</body>
+</html>

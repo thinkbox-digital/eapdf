@@ -369,6 +369,16 @@ class RefinedRuleTests {
       var report = new JavaValidation.Report("duplicate-source-occurrences");
       var checks = new MetadataChecks(report, List.of(firstFile, secondFile), List.of(source, second), List.of(), List.of(asset, duplicate), List.of(), "c");
       checks.assets();
+      if ("distinct".equals(scenario)) {
+        var matches = rows(report, "ASSET_MATCH");
+        assertEquals(List.of(firstFile.name(), secondFile.name()), matches.stream()
+            .map(row -> row.getAsJsonObject("details").get("file").getAsString()).toList());
+        for (var match : matches) {
+          String displayed = ValidatorGui.Result.finding(match).details();
+          assertTrue(displayed.contains("Filename: "));
+          assertFalse(displayed.lines().anyMatch(line -> line.startsWith("File: ")));
+        }
+      }
       JsonObject child = JavaValidation.validate(SAMPLE); assertEquals("PASS", child.getAsJsonObject("summary").get("status").getAsString());
       checks.childCounts(child);
       JsonObject another = child.deepCopy();

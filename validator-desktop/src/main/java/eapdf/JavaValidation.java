@@ -111,7 +111,7 @@ public final class JavaValidation {
 
   static synchronized void initialise() {
     if (!initialised) {
-      Map<String, String> pins = Map.of("core", "1.31.64", "validation-model", "1.31.254", "parser", "1.31.78", "pdf-model", "1.31.15");
+      Map<String, String> pins = Map.of("core", "1.31.66", "validation-model", "1.31.265", "parser", "1.31.83", "pdf-model", "1.31.16");
       pins.forEach((artifact, expected) -> {
         try (InputStream input = JavaValidation.class.getResourceAsStream("/META-INF/maven/org.verapdf/" + artifact + "/pom.properties")) {
           if (input == null) throw new IOException("Missing bundled version information for " + artifact);
